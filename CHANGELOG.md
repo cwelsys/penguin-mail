@@ -7,6 +7,9 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- Microsoft 365 messages open when Outlook asks the app to slow down, instead of staying blank.
+- Moving or renaming a folder keeps its Favorites and order, and the app no longer stops showing new mail and other changes afterwards until it restarts.
+- On macOS, Command+C copies selected message text, and the Copy menu item shows its shortcut.
 - A recipient chip no longer runs its background past its Remove button when a longer chip sits beside it.
 - Large unread counts are centered and easier to read on the inbox categories and the Mail and Calendar switch.
 - Closing Customize Mailboxes releases its folder lists.
@@ -21,6 +24,10 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### New
 
+- Contacts is a third mode beside Mail and Calendar: one row per person across your accounts, VIPs and groups, people found only in mail, and duplicates you can merge within an account or link across accounts, with Undo for each change. You can add, edit and delete contacts with their groups, birthdays, addresses, websites, notes, custom fields and photos.
+- Accounts with no contacts server, such as plain IMAP and POP3, keep their contacts on this computer, and a Google account linked through GNOME Online Accounts reads its contacts over Google's CardDAV.
+- Turn Off Contacts for one account from its row or from the foot of its list. The app asks first, names the account, and offers Undo. Google accounts read through CardDAV keep their groups on this computer, because Google drops them, and keep a birthday without a year.
+- See your contacts' birthdays in the calendar, with the age they turn when the year is known.
 - Penguin Mail runs on Windows 10 and later: mail pages draw with WebView2, a tray icon keeps it working in the background, toast notifications carry their action buttons, the taskbar button shows the unread count, Preferences can start it at sign-in, and PGP and S/MIME work with Gpg4win installed.
 - On Windows, a per-user installer sets up the app, its Start Menu entry and its mail and calendar file associations, and removes all of it on uninstall.
 - On Windows, Penguin Mail updates itself from About, like on Linux, and brings its own spell checking dictionaries.

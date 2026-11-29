@@ -306,6 +306,9 @@ pub struct Sidebar {
     foot: gtk::Box,
     /// Whether the Mail space shows, which the next-event card needs.
     mail_showing: Cell<bool>,
+    /// Whether the Contacts space shows.
+    contacts_showing: Cell<bool>,
+    calendar_offered: Cell<bool>,
     /// Switches between the mail and the calendar. Its toggles are named
     /// `mail` and `calendar`; it hides while no account offers a
     /// calendar, and "Mailboxes" shows in its place, since a switch to a
@@ -313,7 +316,7 @@ pub struct Sidebar {
     /// too while no account has mail, and "Calendars" shows in its place.
     pub switch: adw::ToggleGroup,
     /// The badge on the Mail toggle and on the Calendar one.
-    badges: [(Space, CountBadge); 2],
+    badges: [(Space, CountBadge); 3],
     /// Unread mail in the unified inbox, for the Mail toggle's badge.
     unread: Cell<i64>,
     /// Invitations waiting for an answer, for the Calendar toggle's.
@@ -447,19 +450,27 @@ impl Sidebar {
                 gettext("Calendar"),
                 "x-office-calendar-symbolic",
             ),
+            (
+                Space::Contacts,
+                "contacts",
+                gettext("Contacts"),
+                "penguin-mail-ct-person-symbolic",
+            ),
         ]
         .map(|(space, name, label, icon)| {
             let content = gtk::Image::from_icon_name(icon);
             // Each toggle counts what waits in the other space, in a small
-            // accent pill after its icon, while that space is away.
+            // accent pill on the corner of its icon while that space is away,
+            // so the count takes no width from the switch.
             let badge = glib::Object::builder::<CountBadge>()
                 .property("css-classes", ["space-badge"].as_slice())
-                .property("valign", gtk::Align::Center)
+                .property("halign", gtk::Align::End)
+                .property("valign", gtk::Align::Start)
+                .property("can-target", false)
                 .property("visible", false)
                 .build();
-            let child = gtk::Box::builder().spacing(6).build();
-            child.append(&content);
-            child.append(&badge);
+            let child = gtk::Overlay::builder().child(&content).build();
+            child.add_overlay(&badge);
             let toggle = adw::Toggle::builder()
                 .name(name)
                 .label(&label)
@@ -516,6 +527,8 @@ impl Sidebar {
             undo,
             foot,
             mail_showing: Cell::new(true),
+            contacts_showing: Cell::new(false),
+            calendar_offered: Cell::new(false),
             switch,
             badges,
             unread: Cell::new(0),
@@ -758,6 +771,34 @@ impl Sidebar {
         self.title.set_visible(!visible);
     }
 
+    /// Shows or hides the Calendar toggle: no account offering a calendar
+    /// leaves nothing for it to show.
+    pub fn set_calendar_offered(&self, offered: bool) {
+        self.calendar_offered.set(offered);
+        if let Some(toggle) = self.switch.toggle_by_name("calendar") {
+            toggle.set_enabled(offered);
+        }
+    }
+
+    /// Whether some account offers a calendar.
+    pub fn calendar_offered(&self) -> bool {
+        self.calendar_offered.get()
+    }
+
+    /// Puts the contacts' own sidebar, `content`, in place of the
+    /// mailbox list, with no next-event card, as the calendar has none.
+    pub fn show_contacts(&self, content: &gtk::Widget) {
+        if self.content.child_by_name("contacts").is_none() {
+            self.content.add_named(content, Some("contacts"));
+        }
+        self.content.set_visible_child_name("contacts");
+        self.contacts_showing.set(true);
+        self.mail_showing.set(false);
+        self.title.set_label(&gettext("Contacts"));
+        self.sync_foot();
+        self.sync_badges();
+    }
+
     /// Puts the calendar's own sidebar, `content`, in place of the
     /// mailbox list. The foot, shared by both spaces, stays below it, but
     /// the next-event card belongs to Mail alone: the calendar shows the
@@ -765,6 +806,7 @@ impl Sidebar {
     pub fn show_calendar(&self, content: &gtk::Widget) {
         self.hold_calendar(content);
         self.content.set_visible_child_name("calendar");
+        self.contacts_showing.set(false);
         self.mail_showing.set(false);
         self.title.set_label(&gettext("Calendars"));
         self.sync_foot();
@@ -782,6 +824,7 @@ impl Sidebar {
     /// Puts the mailbox list back.
     pub fn show_mail(&self) {
         self.content.set_visible_child_name("mail");
+        self.contacts_showing.set(false);
         self.mail_showing.set(true);
         self.title.set_label(&gettext("Mailboxes"));
         self.sync_foot();
@@ -805,6 +848,8 @@ impl Sidebar {
     fn sync_badges(&self) {
         let on_screen = if self.mail_showing.get() {
             Space::Mail
+        } else if self.contacts_showing.get() {
+            Space::Contacts
         } else {
             Space::Calendar
         };
@@ -820,6 +865,7 @@ impl Sidebar {
             let count = match space {
                 Space::Mail => badges.mail,
                 Space::Calendar => badges.calendar,
+                Space::Contacts => 0,
             };
             let text = badge_text(count);
             badge.set_label(text.as_deref().unwrap_or_default());
@@ -1313,7 +1359,7 @@ impl Sidebar {
                         emails: vec![email.clone()],
                         name: name.clone(),
                     };
-                    let row = self.add_mailbox(person, name, "avatar-default-symbolic", 1);
+                    let row = self.add_mailbox(person, name, "penguin-mail-ct-person-symbolic", 1);
                     let menu = gio::Menu::new();
                     let item = gio::MenuItem::new(Some(&gettext("Remove from VIPs")), None);
                     item.set_action_and_target_value(
@@ -1755,12 +1801,12 @@ pub struct SpaceBadges {
 
 pub fn space_badges(on_screen: Space, unread: i64, waiting: i64) -> SpaceBadges {
     SpaceBadges {
-        mail: if on_screen == Space::Calendar {
-            unread
+        mail: if on_screen != Space::Mail { unread } else { 0 },
+        calendar: if on_screen != Space::Calendar {
+            waiting
         } else {
             0
         },
-        calendar: if on_screen == Space::Mail { waiting } else { 0 },
     }
 }
 
@@ -1780,6 +1826,7 @@ pub fn toggle_name(space: Space, count: i64) -> String {
     match (space, count > 0) {
         (Space::Mail, false) => gettext("Mail"),
         (Space::Calendar, false) => gettext("Calendar"),
+        (Space::Contacts, _) => gettext("Contacts"),
         (Space::Mail, true) => fill_plural(
             "Mail, {count} unread",
             "Mail, {count} unread",
