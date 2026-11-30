@@ -39,11 +39,11 @@ use crate::compose::{
     opening_identity,
 };
 use crate::core::Core;
-use crate::format::{future_date, human_size, send_later_presets};
 use crate::protection::{self, Held, Standard};
 use crate::settings::ComposeFormat;
 use crate::web::WebView;
 use mailrs_client::attachcheck::Promise;
+use mailrs_client::format::{future_date, human_size, send_later_presets};
 use mailrs_client::richtext::{BlockKind, RichBody};
 use mailrs_client::stray_markdown;
 use mailrs_client::templates::{self, Filling};
@@ -1187,7 +1187,15 @@ impl Composer {
         add("<Primary><Shift>a", Box::new(|c| c.pick_files()));
         add("<Primary><Shift>p", Box::new(|c| c.pick_images()));
         add("<Primary>s", Box::new(|c| c.save_draft(false)));
-        add("Escape", Box::new(|c| c.window.close()));
+        add(
+            "Escape",
+            Box::new(|c| {
+                // Escape ends a chip's throw first, and closes only when none is going.
+                if !c.to.cancel_throw() {
+                    c.window.close();
+                }
+            }),
+        );
         self.window.add_controller(shortcuts);
 
         // Formatting keys run before the text view's own bindings.

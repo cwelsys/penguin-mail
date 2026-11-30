@@ -6,9 +6,6 @@ use gtk::gdk;
 use gtk::prelude::*;
 use std::sync::Mutex;
 
-/// The page's colour variables as last resolved, or empty before the
-/// first page. Pages are built from a `Theme` that cannot carry them.
-static PAGE: Mutex<String> = Mutex::new(String::new());
 static VIEW_BG: Mutex<Option<gdk::RGBA>> = Mutex::new(None);
 
 pub fn load(display: &gdk::Display) {
@@ -65,7 +62,7 @@ pub fn follow() {
     if adw::StyleManager::default().is_dark() {
         css.push_str(&dark_avatars());
     }
-    *PAGE.lock().unwrap() = css;
+    mailrs_client::page_palette::set(css);
     *VIEW_BG.lock().unwrap() = Some(bg);
 }
 
@@ -92,11 +89,6 @@ fn dark_avatars() -> String {
             format!(".avatar[style*=\"{from}\"]{{background:{to}!important;color:#11111b}}")
         })
         .collect()
-}
-
-/// CSS appended to the page's own, overriding its colour variables.
-pub fn page() -> String {
-    PAGE.lock().unwrap().clone()
 }
 
 /// The WebView's ground, shown before a page paints.
@@ -149,7 +141,7 @@ mod tests {
     #[test]
     fn every_avatar_hue_the_page_writes_has_a_mocha_twin() {
         let froms: Vec<&str> = super::MOCHA.iter().map(|(from, _)| *from).collect();
-        assert_eq!(froms, crate::format::PALETTE);
+        assert_eq!(froms, mailrs_client::format::PALETTE);
         assert!(
             super::dark_avatars().contains(
                 ".avatar[style*=\"#e62d42\"]{background:#f38ba8!important;color:#11111b}"

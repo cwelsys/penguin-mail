@@ -101,7 +101,7 @@ impl MainWindow {
             // A file that came out of an encrypted message has no
             // attachment id and does not need one; its bytes are in `held`
             // at the same index.
-            let shown = crate::render::ShownInBody::new(body);
+            let shown = mailrs_client::render::ShownInBody::new(body);
             let files: Vec<(usize, Attachment)> = body
                 .attachments
                 .iter()
@@ -478,7 +478,7 @@ impl MainWindow {
         header.pack_end(&save);
         header.set_title_widget(Some(&adw::WindowTitle::new(
             &attachment.filename,
-            &crate::format::human_size(attachment.size),
+            &mailrs_client::format::human_size(attachment.size),
         )));
 
         let toolbar = adw::ToolbarView::new();

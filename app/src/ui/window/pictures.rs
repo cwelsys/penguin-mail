@@ -79,7 +79,7 @@ pub(super) fn inline_wanted(bodies: &[(String, Arc<MessageBody>)]) -> Vec<Pictur
         if !body
             .html
             .as_deref()
-            .is_some_and(crate::compose::names_a_cid)
+            .is_some_and(mailrs_mime::html::names_a_cid)
         {
             continue;
         }
@@ -107,7 +107,7 @@ pub(super) fn inline_wanted(bodies: &[(String, Arc<MessageBody>)]) -> Vec<Pictur
 pub(super) fn thumbnails_wanted(bodies: &[(String, Arc<MessageBody>)]) -> Vec<Picture> {
     let mut wanted: Vec<Picture> = Vec::new();
     for (message_id, body) in bodies {
-        let shown = crate::render::ShownInBody::new(body);
+        let shown = mailrs_client::render::ShownInBody::new(body);
         for attachment in &body.attachments {
             let Some(attachment_id) = &attachment.attachment_id else {
                 continue;

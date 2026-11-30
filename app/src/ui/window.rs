@@ -14,10 +14,11 @@ use mailrs_domain::{
     Account, AccountId, AccountState, Category, ChangeEvent, EpochMillis, Label, MessageBody,
     Provider, RemoveSetting, Role, SignInClient, Target, ThreadSummary,
 };
+use mailrs_store::services::ServiceKind;
 use mailrs_sync::sign_in::{Browser, Wanted};
 use mailrs_sync::{
-    Emptiable, History, MailAction, MovedFrom, Offers, Permitted, Reopened, Scope, TriageAction, View,
-    Withheld,
+    Emptiable, History, MailAction, MovedFrom, Offers, Permitted, Reopened, Scope, TriageAction,
+    View, Withheld,
 };
 
 use super::add_account::{Done, Opening, OwnStart};
@@ -2076,9 +2077,10 @@ impl MainWindow {
                 self.save_all_attachments_from(view, message_id)
             }
             Action::ViewSource { message_id } => self.view_source_of(view, Some(message_id)),
-            Action::Mailto(address) => {
+            Action::Mailto(rest) => {
                 if let Some(app) = self.app.upgrade() {
-                    app.new_message(self.account_in_view(), &address);
+                    let mailto = crate::compose::parse_mailto(&rest);
+                    app.new_mailto(self.account_in_view(), mailto);
                 }
             }
             Action::ShowContact(address) => self.show_contact_from(view, address),
@@ -3350,6 +3352,32 @@ impl MainWindow {
     /// Signs `account` in again the way it signed in first: its
     /// provider's page in the browser, step 2 of Another Provider with
     /// its servers, or the calendar page for a calendar account.
+    /// Opens the dialog that types the address book beside a calendar
+    /// account, with its own login if the server wants one.
+    fn show_contacts_server(self: &Rc<Self>, account: Account) {
+        let Some(app) = self.app.upgrade() else {
+            return;
+        };
+        let window = self.window.clone();
+        glib::spawn_future_local(async move {
+            let found = app
+                .core
+                .services_found(account.id)
+                .await
+                .unwrap_or_default();
+            let book = crate::ui::contacts_prefs::typed_server(&found, ServiceKind::CardDav);
+            let calendar = crate::ui::contacts_prefs::typed_server(&found, ServiceKind::CalDav);
+            crate::ui::dav_edit::present(
+                &app,
+                &account,
+                (calendar.0.as_str(), calendar.1.as_str()),
+                (book.0.as_str(), book.1.as_str()),
+                &window,
+                || {},
+            );
+        });
+    }
+
     fn sign_in_again(self: &Rc<Self>, account: Account) {
         // A Gmail account that reads its mail over IMAP signs in again
         // with a new app password, and one on Online Accounts signs in
@@ -3897,6 +3925,10 @@ impl MainWindow {
         with_account(
             "account-signature",
             Box::new(|win, account| win.show_preferences_for(Some(account.email))),
+        );
+        with_account(
+            "account-contacts-server",
+            Box::new(|win, account| win.show_contacts_server(account)),
         );
         with_account(
             "account-remove",

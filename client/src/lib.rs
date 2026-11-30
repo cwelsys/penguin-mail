@@ -1,12 +1,20 @@
 //! Shared client logic without GTK or a dependency on the frontend.
 
 pub mod attachcheck;
+pub mod booking_words;
+pub mod calendar_layout;
+pub mod calendar_words;
+pub mod clock_format;
 pub mod dark_messages;
 pub mod diff;
+pub mod format;
 pub mod inline;
 pub mod language_names;
 pub mod link_safety;
+pub mod locale_time;
+pub mod page_palette;
 pub mod quoted;
+pub mod render;
 pub mod richtext;
 pub mod sanitize;
 pub mod stray_markdown;

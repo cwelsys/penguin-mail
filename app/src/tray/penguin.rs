@@ -6,52 +6,18 @@
 /// Cinnamon's tray shows a blank picture when neither the name nor a
 /// pixmap gives it one. The colour icon reads on light and dark panels,
 /// where a host that does not recolor symbolic icons leaves the glyph dark.
-const PIXMAPS: [(u32, &[u8]); 5] = [
-    (16, include_bytes!("../../data/tray/16.png")),
-    (22, include_bytes!("../../data/tray/22.png")),
-    (24, include_bytes!("../../data/tray/24.png")),
-    (32, include_bytes!("../../data/tray/32.png")),
-    (48, include_bytes!("../../data/tray/48.png")),
+const PIXMAPS: [&[u8]; 5] = [
+    include_bytes!("../../data/tray/16.png"),
+    include_bytes!("../../data/tray/22.png"),
+    include_bytes!("../../data/tray/24.png"),
+    include_bytes!("../../data/tray/32.png"),
+    include_bytes!("../../data/tray/48.png"),
 ];
-
-/// `rgba`, rows of `stride` bytes holding `width` pixels of straight
-/// RGBA, as the ARGB32 in network byte order that a tray pixmap takes.
-/// Empty when `rgba` holds fewer rows than `height`.
-fn argb_from_rgba(width: usize, height: usize, stride: usize, rgba: &[u8]) -> Vec<u8> {
-    let row = width * 4;
-    if height > 0 && (stride < row || rgba.len() < stride * (height - 1) + row) {
-        return Vec::new();
-    }
-    let mut argb = Vec::with_capacity(row * height);
-    for y in 0..height {
-        for [r, g, b, a] in rgba[y * stride..y * stride + row].as_chunks::<4>().0 {
-            argb.extend_from_slice(&[*a, *r, *g, *b]);
-        }
-    }
-    argb
-}
 
 /// The tray pictures decoded, for `MailTray::pixmaps`. Runs on the GTK
 /// thread, where GDK decodes PNG itself.
 pub fn pixmaps() -> Vec<ksni::Icon> {
-    use gtk::gdk;
-    use gtk::prelude::*;
-    PIXMAPS
-        .iter()
-        .filter_map(|(_, png)| {
-            let texture = crate::ui::texture::here(&gtk::glib::Bytes::from_static(png))?;
-            let mut downloader = gdk::TextureDownloader::new(&texture);
-            downloader.set_format(gdk::MemoryFormat::R8g8b8a8);
-            let (bytes, stride) = downloader.download_bytes();
-            let (width, height) = (texture.width(), texture.height());
-            let data = argb_from_rgba(width as usize, height as usize, stride, &bytes);
-            (!data.is_empty()).then_some(ksni::Icon {
-                width,
-                height,
-                data,
-            })
-        })
-        .collect()
+    super::pixmaps(&PIXMAPS)
 }
 
 /// The badge's red, GNOME's red 3.
@@ -121,19 +87,6 @@ pub mod checks {
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_pixmap_turns_rgba_rows_into_argb_and_drops_the_padding() {
-        // Two pixels a row, then two bytes of padding to a stride of 10.
-        let rgba = [
-            1, 2, 3, 4, 5, 6, 7, 8, 0, 0, //
-            9, 10, 11, 12, 13, 14, 15, 16, 0, 0,
-        ];
-        assert_eq!(
-            super::argb_from_rgba(2, 2, 10, &rgba),
-            [4, 1, 2, 3, 8, 5, 6, 7, 12, 9, 10, 11, 16, 13, 14, 15]
-        );
-    }
-
-    #[test]
     fn unread_mail_puts_a_dot_in_the_top_right_corner() {
         let blank = ksni::Icon {
             width: 22,
@@ -152,21 +105,5 @@ mod tests {
         let dot = super::badged(&clear).data;
         assert_eq!(dot[(5 * 22 + 16) * 4..][..4], [255, 224, 27, 36]);
         assert_eq!(dot[(19 * 22 + 2) * 4], 0, "nothing drawn away from the dot");
-    }
-
-    #[test]
-    fn a_pixmap_short_of_rows_is_none() {
-        assert_eq!(super::argb_from_rgba(2, 2, 8, &[0; 12]), Vec::<u8>::new());
-    }
-
-    #[test]
-    fn each_tray_picture_is_the_size_it_is_sent_as() {
-        for (size, png) in super::PIXMAPS {
-            // A PNG's width and height are the two big-endian words after
-            // the signature and the IHDR chunk's length and name.
-            let width = u32::from_be_bytes(png[16..20].try_into().unwrap());
-            let height = u32::from_be_bytes(png[20..24].try_into().unwrap());
-            assert_eq!((width, height), (size, size));
-        }
     }
 }

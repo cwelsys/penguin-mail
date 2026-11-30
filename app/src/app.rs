@@ -262,7 +262,7 @@ impl App {
             updater: crate::update::Updater::for_this_copy(core_demo).map(Rc::new),
             _hold: gio_app.hold(),
         });
-        crate::locale_time::set_week_start_setting(app.settings.borrow().week_start);
+        mailrs_client::locale_time::set_week_start_setting(app.settings.borrow().week_start);
         crate::clock_format::set_preference(app.settings.borrow().calendar_clock);
         app.install_actions();
         app.listen();
@@ -411,7 +411,7 @@ impl App {
             self.show_tray_penguin();
         }
         if effects.has(Effect::Calendar) {
-            crate::locale_time::set_week_start_setting(self.settings.borrow().week_start);
+            mailrs_client::locale_time::set_week_start_setting(self.settings.borrow().week_start);
             crate::clock_format::set_preference(self.settings.borrow().calendar_clock);
         }
         if !effects.is_empty() {
@@ -2069,6 +2069,7 @@ impl App {
         // window yet, so its tray would ignore every click.
         #[cfg(windows)]
         crate::ensure_gtk();
+        crate::tray::load_pixmaps();
         let (commands, received) = async_channel::unbounded();
         let tray = MailTray {
             unread: 0,
@@ -2077,7 +2078,7 @@ impl App {
             can_update: self.updater.is_some(),
             update: None,
             icon_theme_path: crate::tray::installed_icons(),
-            pixmaps: crate::tray::pixmaps(),
+            pixmaps: crate::tray::penguin_pixmaps(),
             penguin: self.settings.borrow().tray_penguin,
         };
         let slot = Arc::clone(&self.tray);
