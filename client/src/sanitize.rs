@@ -650,7 +650,7 @@ fn filter_url<'u>(
     if let Some(cid) = lower.strip_prefix("cid:") {
         let key = &value.trim_start()[value.trim_start().len() - cid.len()..];
         let pictures = pictures.filter(|_| element == "img" && !key.is_empty())?;
-        let address = format!("{pictures}{}", crate::open_thread::inline::escape(key));
+        let address = format!("{pictures}{}", crate::inline::escape(key));
         return Some(Cow::Owned(address));
     }
     if lower.starts_with("data:") {
@@ -925,7 +925,7 @@ mod body_tests {
     /// dropped the tag and the page's own font showed instead.
     #[test]
     fn the_body_tag_s_styles_move_to_the_wrapper() {
-        let out = clean(include_str!("demo/github-ci.html"));
+        let out = clean(include_str!("../tests/fixtures/github-ci.html"));
         let body = style_of(&out, "mailrs-body");
         assert!(
             body.contains("font-family: -apple-system,BlinkMacSystemFont,Segoe UI,Helvetica"),
@@ -1051,14 +1051,22 @@ mod adapted_tests {
             "<table bgcolor=\"#ffffff\"><tr><td style=\"background:#fff;color:#111;padding:8px\">\
              <font color=\"#333333\">Playbook</font></td></tr></table>",
         );
-        assert!(!out.contains("bgcolor") && !out.contains("#fff") && !out.contains("#111"), "{out}");
+        assert!(
+            !out.contains("bgcolor") && !out.contains("#fff") && !out.contains("#111"),
+            "{out}"
+        );
         assert!(!out.contains("#333333"), "{out}");
-        assert!(out.contains("padding:8px") && out.contains("Playbook"), "{out}");
+        assert!(
+            out.contains("padding:8px") && out.contains("Playbook"),
+            "{out}"
+        );
     }
 
     #[test]
     fn a_button_keeps_its_brand_color() {
-        let out = clean("<a href=\"https://example.com\" style=\"background:#1a73e8;color:#fff\">Open</a>");
+        let out = clean(
+            "<a href=\"https://example.com\" style=\"background:#1a73e8;color:#fff\">Open</a>",
+        );
         assert!(out.contains("background:#1a73e8;color:#fff"), "{out}");
     }
 
@@ -1074,10 +1082,19 @@ mod adapted_tests {
         );
         assert!(out.contains(".card{border:1px solid #dadce0}"), "{out}");
         assert!(out.contains(".value{}"), "{out}");
-        assert!(out.contains("@media (max-width:600px){.card{width:100%}}"), "{out}");
+        assert!(
+            out.contains("@media (max-width:600px){.card{width:100%}}"),
+            "{out}"
+        );
         assert!(out.contains(".value{color:#e8eaed !important}"), "{out}");
-        assert!(out.contains(".card{background:#1f1f1f !important}"), "{out}");
-        assert!(out.contains("@font-face{font-family:x;src:url(x.woff)}"), "{out}");
+        assert!(
+            out.contains(".card{background:#1f1f1f !important}"),
+            "{out}"
+        );
+        assert!(
+            out.contains("@font-face{font-family:x;src:url(x.woff)}"),
+            "{out}"
+        );
     }
 
     #[test]
@@ -1087,7 +1104,10 @@ mod adapted_tests {
              style=\"margin:0;background-image:linear-gradient(#fff,#eee)\"><p>Hi</p></body>",
         );
         assert!(out.contains("style=\"margin:0\""), "{out}");
-        assert!(!out.contains("#ffffff") && !out.contains("#000000") && !out.contains("#0000ee"), "{out}");
+        assert!(
+            !out.contains("#ffffff") && !out.contains("#000000") && !out.contains("#0000ee"),
+            "{out}"
+        );
         assert!(!out.contains("gradient"), "{out}");
     }
 
@@ -1098,8 +1118,14 @@ mod adapted_tests {
              <img src=\"https://example.com/logo.png\" style=\"mix-blend-mode:multiply;width:120px\">\
              <h1 style=\"color:#202124\">Weekly digest</h1></div>",
         );
-        assert!(!out.contains("gradient") && !out.contains("mix-blend-mode"), "{out}");
+        assert!(
+            !out.contains("gradient") && !out.contains("mix-blend-mode"),
+            "{out}"
+        );
         assert!(!out.contains("#202124"), "{out}");
-        assert!(out.contains("padding:24px") && out.contains("width:120px"), "{out}");
+        assert!(
+            out.contains("padding:24px") && out.contains("width:120px"),
+            "{out}"
+        );
     }
 }

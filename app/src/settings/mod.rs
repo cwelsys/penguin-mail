@@ -1,12 +1,12 @@
 //! App preferences, kept in `~/.config/penguin-mail/settings.toml`. Sync options
 //! stay in `config.toml`, which the command-line tool reads too.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use mailrs_domain::Category;
 use mailrs_domain::calendar::week::WeekStart;
 use mailrs_domain::translate::{fill_plural, gettext, pgettext};
+use mailrs_domain::{AccountId, Category};
 use serde::{Deserialize, Serialize};
 
 mod accounts;
@@ -133,6 +133,9 @@ pub struct Settings {
     /// whether the account was full then. One stays down until the
     /// account's level changes.
     pub storage_dismissed: BTreeMap<String, bool>,
+    /// Senders whose "This message is from a mailing list" band the person
+    /// hid, as lower-case addresses. Unsubscribe stays in the sender menu.
+    pub hidden_list_notices: BTreeSet<String>,
     /// Send-as addresses keyed by the account's own address. Gmail refreshes
     /// its list in the background; SMTP accounts keep the owner's choices.
     pub send_as: BTreeMap<String, Vec<crate::compose::SendAsAddress>>,
@@ -169,6 +172,13 @@ pub struct Settings {
     /// the responsive defaults.
     pub mailbox_width: Option<i32>,
     pub message_list_width: Option<i32>,
+    /// The order of the message list, for every mailbox the store lists.
+    /// One choice for all of them: a per-mailbox key would have to survive
+    /// an account signing in again under a new id.
+    pub list_sort: mailrs_domain::ListSort,
+    /// The main window's size and whether it was maximized when it closed;
+    /// absent opens at the default size.
+    pub window_size: Option<WindowSize>,
     /// The view the calendar shows: a day, a week, a month or the agenda.
     pub calendar_view: CalendarView,
     /// Show events the person said No to, faded and struck through,
@@ -193,6 +203,13 @@ pub struct Settings {
     /// The accounts, by lower-case address, whose calendars the calendar
     /// sidebar keeps folded under their heading.
     pub folded_calendar_accounts: Vec<String>,
+    /// The calendars whose event reminders stay down, each as
+    /// [`muted_key`]. A calendar shared with the person is the usual case:
+    /// its events are worth seeing and not worth a notification.
+    pub muted_calendars: Vec<String>,
+    /// The accounts whose Inbox sends no notification for new mail. The
+    /// mail still arrives and counts as unread.
+    pub muted_inboxes: Vec<AccountId>,
     /// Before contacts were chosen per account, one switch for all of them.
     /// True folds into `contact_accounts` as every account the first time
     /// the accounts load, and goes back to false.
@@ -571,6 +588,7 @@ impl Default for Settings {
             spell_words: Vec::new(),
             last_sender: BTreeMap::new(),
             storage_dismissed: BTreeMap::new(),
+            hidden_list_notices: BTreeSet::new(),
             send_as: BTreeMap::new(),
             send_as_checked: BTreeMap::new(),
             compose_format: ComposeFormat::Rich,
@@ -587,6 +605,8 @@ impl Default for Settings {
             space: Space::Mail,
             mailbox_width: None,
             message_list_width: None,
+            list_sort: mailrs_domain::ListSort::default(),
+            window_size: None,
             calendar_view: CalendarView::Week,
             show_declined_events: false,
             show_contact_birthdays: false,
@@ -595,7 +615,34 @@ impl Default for Settings {
             calendar_clock: CalendarClock::default(),
             last_calendar_account: None,
             folded_calendar_accounts: Vec::new(),
+            muted_calendars: Vec::new(),
+            muted_inboxes: Vec::new(),
         }
+    }
+}
+
+/// What the main window remembers between starts. The position is left out:
+/// Wayland gives an app no way to place its window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowSize {
+    pub width: i32,
+    pub height: i32,
+    pub maximized: bool,
+}
+
+impl WindowSize {
+    /// The window opens at least this big: its own width and height request.
+    pub const LEAST: (i32, i32) = (360, 480);
+
+    /// The size to open at: this one, cut down to fit the monitor so a
+    /// window saved on a large screen is not larger than a small one, and
+    /// never below [`WindowSize::LEAST`].
+    pub fn fit(self, monitor: (i32, i32)) -> (i32, i32) {
+        let (least_width, least_height) = Self::LEAST;
+        (
+            self.width.min(monitor.0).max(least_width),
+            self.height.min(monitor.1).max(least_height),
+        )
     }
 }
 
@@ -1033,6 +1080,11 @@ fn allowed_tools<'de, D: serde::Deserializer<'de>>(read: D) -> Result<Vec<String
     Ok(keys)
 }
 
+/// How `muted_calendars` names a calendar: its account's id and its own id.
+pub fn muted_key(account: AccountId, calendar: &str) -> String {
+    format!("{account}/{calendar}")
+}
+
 impl Settings {
     /// Whether Penguin Mail reads this account's Google contacts.
     pub fn reads_contacts(&self, email: &str) -> bool {
@@ -1390,6 +1442,23 @@ mod tests {
         assert!(!read.threading);
         let written = toml::to_string(&read).expect("settings serialise");
         assert!(!written.contains("offered_to_gnome"), "{written}");
+    }
+
+    #[test]
+    fn the_list_order_survives_the_settings_file() {
+        use mailrs_domain::{ListSort, SortBy};
+        let sort = ListSort {
+            by: SortBy::Subject,
+            reversed: true,
+        };
+        let mut settings = Settings::default();
+        assert!(settings.list_sort.is_default());
+        Change::ListSort(sort).apply(&mut settings);
+        let written = toml::to_string(&settings).expect("settings serialise");
+        let read: Settings = toml::from_str(&written).expect("and come back");
+        assert_eq!(read.list_sort, sort);
+        let old: Settings = toml::from_str("threading = false\n").expect("an old file reads");
+        assert!(old.list_sort.is_default());
     }
 
     #[test]

@@ -1,4 +1,5 @@
-use mailrs_sync::Listing;
+use mailrs_domain::{ListSort, SortBy, ThreadSummary};
+use mailrs_sync::{Listing, Loaded, PAGE};
 
 use super::{Coalesce, Landed, ListFeed, Refresh, Splice, Ticket};
 
@@ -225,14 +226,49 @@ fn a_splice_rereads_only_the_open_conversations_the_events_named() {
     assert!(feed.fire().names(2, "anything"), "a reload covers them all");
 }
 
-#[test]
-fn rows_with_the_same_date_sort_by_id_as_the_store_does() {
-    let dated = |id: &str| mailrs_domain::ThreadSummary {
+fn row(id: &str, date: i64, from: &str) -> ThreadSummary {
+    ThreadSummary {
         account_id: 1,
         id: id.into(),
-        last_message_at: 1,
-        ..Default::default()
+        last_message_at: date,
+        from: from.into(),
+        ..ThreadSummary::default()
+    }
+}
+
+/// A full page whose last row is `last`: a row that sorts above it is
+/// kept, and one past the end waits for the next page.
+fn placed(sort: ListSort, last: ThreadSummary, above: ThreadSummary, below: ThreadSummary) {
+    let mut feed = Feed::default();
+    let held = Loaded {
+        count: PAGE,
+        last: Some(last),
     };
-    let (a, b) = (dated("a"), dated("b"));
-    assert!(super::order(&a) > super::order(&b), "a sorts above b");
+    let kept = feed.place(vec![above.clone(), below], &held, sort);
+    assert_eq!(kept.iter().map(|r| &r.id).collect::<Vec<_>>(), [&above.id]);
+    assert!(feed.more, "the held-back row says another page follows");
+}
+
+#[test]
+fn a_newer_row_joins_a_full_page_and_an_older_one_waits_in_date_order() {
+    placed(
+        ListSort::default(),
+        row("last", 100, "m"),
+        row("newer", 200, "m"),
+        row("older", 50, "m"),
+    );
+}
+
+#[test]
+fn an_earlier_name_joins_a_full_page_and_a_later_one_waits_in_from_order() {
+    let by_from = ListSort {
+        by: SortBy::From,
+        reversed: false,
+    };
+    placed(
+        by_from,
+        row("last", 100, "Mara"),
+        row("above", 100, "Ana"),
+        row("below", 100, "Zoe"),
+    );
 }

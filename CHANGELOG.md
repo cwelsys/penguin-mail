@@ -5,8 +5,68 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ## Unreleased
 
+### New
+
+- Mute the notifications of one account's Inbox from its menu in the sidebar. The mail still arrives and counts as unread.
+- Each message in an open conversation has a More Actions button on its header, opening the same menu as a right click: reply, forward, archive, move, delete, mark read or unread, and flag.
+- Sort the message list by date, sender or subject, either way round, from the button beside Filter in the list header. The choice stays for every mailbox, and server-listed views such as search and smart mailboxes keep their own order.
+- Contacts is a third mode beside Mail and Calendar: one row per person across your accounts, VIPs and groups, people found only in mail, and duplicates you can merge within an account or link across accounts, with Undo for each change. You can add, edit and delete contacts with their groups, birthdays, addresses, websites, notes, custom fields and photos.
+- Accounts with no contacts server, such as plain IMAP and POP3, keep their contacts on this computer, and a Google account linked through GNOME Online Accounts reads its contacts over Google's CardDAV.
+- Turn Off Contacts for one account from its row or from the foot of its list. The app asks first, names the account, and offers Undo. Google accounts read through CardDAV keep their groups on this computer, because Google drops them, and keep a birthday without a year.
+- See your contacts' birthdays in the calendar, with the age they turn when the year is known.
+- Penguin Mail runs on Windows 10 and later: mail pages draw with WebView2, a tray icon keeps it working in the background, toast notifications carry their action buttons, the taskbar button shows the unread count, Preferences can start it at sign-in, and PGP and S/MIME work with Gpg4win installed.
+- On Windows, a per-user installer sets up the app, its Start Menu entry and its mail and calendar file associations, and removes all of it on uninstall.
+- On Windows, Penguin Mail updates itself from About, like on Linux, and brings its own spell checking dictionaries.
+- On Windows, assistant skills run their scripts inside a sandbox that opens only the skill's folder and a scratch folder to them, not your files.
+- Notifications can show a message preview with a choice of length, and macOS can show the subject in bold, when enabled in Preferences.
+- An open message saves itself to Drafts while you write, so closing the lid loses nothing. Writing preferences can turn this off.
+- Smart mailboxes can hide unread counts, count downloaded messages, or count matching messages on supported servers in the background.
+- Choose which mailboxes and accounts appear in the sidebar, reorder them, and name mailboxes in Favorites.
+- Smart mailboxes can combine any chosen folders, such as Inbox and Sent from one account.
+- Paste an HTML signature, such as one with a table, a logo and colored lines, into Preferences: messages go out with it as designed, and its pictures travel inside the message.
+- Drag mail onto another account's folder, label or Inbox to carry it there. It arrives with its read and flagged marks and its original arrival date, and Undo brings it back. Outlook folders and POP3 accounts refuse the drop, since their servers cannot take the copy.
+- Optionally check for mail by slowly pulling past the top of the message list with a touchpad. Enable Pull to Check for Mail in Reading preferences; quick flicks do not start a check.
+- Right-click any folder in the sidebar, or press Menu on it, to Mark All as Read, with Undo. Junk offers Empty Junk beside Trash's Empty Trash, and your own folders offer Mark All as Read beside Rename and Delete.
+- IMAP accounts show only the folders you subscribe to, as Thunderbird does. Turn off Show Only Subscribed Folders in Preferences → Accounts to see every folder.
+- Subscribe to IMAP folders and unsubscribe from them in Manage Folders, in the account's menu in the sidebar.
+- Moving mail on an IMAP account offers the folders the sidebar shows, and its search finds every other folder on the server.
+- Drag a recipient from To, Cc or Bcc onto one of the other rows to move them there, or press the Menu key on a chip and choose Move to To, Cc or Bcc.
+- Drag a message onto a collapsed account and hold it there: the account opens so the message can be dropped on a folder that was out of sight.
+
+### Improved
+
+- Mute the event reminders of one calendar from its menu in the calendar list, for a shared calendar you only want to see.
+- Show Declined Events is in Preferences too, and now also shows canceled events, struck through. Events you answered Maybe have a dashed bar.
+- The mailing list notice has a close button that hides it for that sender. Unsubscribe stays in the message's sender menu.
+- The main window reopens at the size you left it, and maximized if it was, cut down to fit the screen.
+- The event editor shows the Time zone under Starts and Ends instead of under More, so you see which zone the times are read in, and it follows a change of calendar.
+- Paste clipboard images into a draft with Paste or Cmd/Ctrl+V, and open attached files from their rows before sending.
+- Deleting a conversation from a smart mailbox asks before also moving matching sent messages to Trash, with a separate remember choice for each smart mailbox.
+- The smart mailbox folder picker groups folders by account and searches only the accounts chosen for each folder.
+- The smart mailbox folder picker shows readable folder names in a wider list.
+- Customize Mailboxes separates sections into tabs and places available mailboxes beside editable, draggable Favorites.
+- On IMAP accounts, the messages of a conversation opened for the first time load faster.
+- An IMAP account counts unread mail only in the folders it shows, which takes far fewer trips to a server with hundreds of folders.
+- An account with hundreds of folders uses far less memory: on one with 800 folders, about 230 MB less.
+
 ### Fixed
 
+- A picture inside a message shows when the message refers to it as `CID:` in capital letters; it stayed blank before.
+- On a desktop other than GNOME, such as KDE Plasma, the calendar's Automatic clock follows your region's 12-hour or 24-hour format instead of always showing 24-hour.
+- When the message list is scrolled to the top and new mail arrives, the list stays at the top so the new mail shows. A list you scrolled down stays where it is.
+- A mail server that offers special folders but not extended LIST, such as some Dovecot setups, no longer fails every sync with "the server answered something unexpected".
+- When the system lacks the locale the desktop asks for, the app uses another UTF-8 one and still shows its translation, instead of falling back to English with ASCII-only text, which could stop the Flatpak from opening messages.
+- A Microsoft 365 account no longer says it needs more access when Microsoft refuses to show one quarantined message; the rest of the mail keeps syncing.
+- Mail that a Microsoft 365 rule files into a folder you have not opened now arrives, and the folder's unread count follows.
+- An account whose sign-in expired or was revoked no longer retries its calendar every 15 seconds; it waits for the usual interval.
+- In the Flatpak, accounts that renew their sign-in at the same time no longer lose a new sign-in token, so they stay signed in.
+- The Flatpak offers every language again, not only English.
+- In the Flatpak, the tray icon shows the Penguin Mail icon on GNOME instead of "...".
+- On macOS, the composer's fields and text are as large as the mail lists, instead of smaller.
+- Add to Calendar in a calendar file's window no longer opens the window again, and files from booking sites whose events carry no id can be added.
+- A reply to a reply keeps every level of quoting after "•••" opens the earlier messages, and a list in a quoted message stays quoted.
+- Deleting or moving many Microsoft 365 messages at once no longer fails when some of them are large.
+- Clicking a link on a calendar event now closes the event's window once the browser or the meeting app opens, instead of leaving it open over the calendar.
 - Microsoft 365 messages open when Outlook asks the app to slow down, instead of staying blank.
 - Moving or renaming a folder keeps its Favorites and order, and the app no longer stops showing new mail and other changes afterwards until it restarts.
 - On macOS, Command+C copies selected message text, and the Copy menu item shows its shortcut.
@@ -16,52 +76,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - An open mail list updates its dates ("Yesterday", the weekday) when the day changes.
 - Smart mailboxes combining Gmail folders over IMAP include selected Trash and Junk messages and keep the newest matches when results are limited.
 - Renaming or moving IMAP folders preserves their Favorites, visibility and custom order, including nested folders.
-
-- The smart mailbox folder picker groups folders by account and searches only the accounts chosen for each folder.
-
-- The smart mailbox folder picker shows readable folder names in a wider list.
 - Favorites stay visible when their account is collapsed, and folder moves respect the customized order.
-
-### New
-
-- Contacts is a third mode beside Mail and Calendar: one row per person across your accounts, VIPs and groups, people found only in mail, and duplicates you can merge within an account or link across accounts, with Undo for each change. You can add, edit and delete contacts with their groups, birthdays, addresses, websites, notes, custom fields and photos.
-- Accounts with no contacts server, such as plain IMAP and POP3, keep their contacts on this computer, and a Google account linked through GNOME Online Accounts reads its contacts over Google's CardDAV.
-- Turn Off Contacts for one account from its row or from the foot of its list. The app asks first, names the account, and offers Undo. Google accounts read through CardDAV keep their groups on this computer, because Google drops them, and keep a birthday without a year.
-- See your contacts' birthdays in the calendar, with the age they turn when the year is known.
-- Penguin Mail runs on Windows 10 and later: mail pages draw with WebView2, a tray icon keeps it working in the background, toast notifications carry their action buttons, the taskbar button shows the unread count, Preferences can start it at sign-in, and PGP and S/MIME work with Gpg4win installed.
-- On Windows, a per-user installer sets up the app, its Start Menu entry and its mail and calendar file associations, and removes all of it on uninstall.
-- On Windows, Penguin Mail updates itself from About, like on Linux, and brings its own spell checking dictionaries.
-- On Windows, assistant skills run their scripts inside a sandbox that opens only the skill's folder and a scratch folder to them, not your files.
-
-- Notifications can show a message preview with a choice of length, and macOS can show the subject in bold, when enabled in Preferences.
-- An open message saves itself to Drafts while you write, so closing the lid loses nothing. Writing preferences can turn this off.
-- Smart mailboxes can hide unread counts, count downloaded messages, or count matching messages on supported servers in the background.
-
-- Choose which mailboxes and accounts appear in the sidebar, reorder them, and name mailboxes in Favorites.
-- Smart mailboxes can combine any chosen folders, such as Inbox and Sent from one account.
-- Paste an HTML signature, such as one with a table, a logo and colored lines, into Preferences: messages go out with it as designed, and its pictures travel inside the message.
-- Drag mail onto another account's folder, label or Inbox to carry it there. It arrives with its read and flagged marks and its original arrival date, and Undo brings it back. Outlook folders and POP3 accounts refuse the drop, since their servers cannot take the copy.
-- Optionally check for mail by slowly pulling past the top of the message list with a touchpad. Enable Pull to Check for Mail in Reading preferences; quick flicks do not start a check.
-- IMAP accounts show only the folders you subscribe to, as Thunderbird does. Turn off Show Only Subscribed Folders in Preferences → Accounts to see every folder.
-- Subscribe to IMAP folders and unsubscribe from them in Manage Folders, in the account's menu in the sidebar.
-- Moving mail on an IMAP account offers the folders the sidebar shows, and its search finds every other folder on the server.
-- Drag a recipient from To, Cc or Bcc onto one of the other rows to move them there, or press the Menu key on a chip and choose Move to To, Cc or Bcc.
-- Drag a message onto a collapsed account and hold it there: the account opens so the message can be dropped on a folder that was out of sight.
-
-### Improved
-
-- Paste clipboard images into a draft with Paste or Cmd/Ctrl+V, and open attached files from their rows before sending.
-
-- Deleting a conversation from a smart mailbox asks before also moving matching sent messages to Trash, with a separate remember choice for each smart mailbox.
-
-- Customize Mailboxes separates sections into tabs and places available mailboxes beside editable, draggable Favorites.
-
-- On IMAP accounts, the messages of a conversation opened for the first time load faster.
-- An IMAP account counts unread mail only in the folders it shows, which takes far fewer trips to a server with hundreds of folders.
-- An account with hundreds of folders uses far less memory: on one with 800 folders, about 230 MB less.
-
-### Fixed
-
 - On IMAP accounts, a check for new mail no longer skips a message for good when the app was also reading or changing mail on that account at the time, which left the Inbox badge counting unread mail the list did not show.
 - A picture a signature or Markdown body names by an address, such as a logo, now shows while you write and goes out with the message instead of vanishing.
 - Encrypting to someone whose key you do not have fails at once instead of waiting up to half a minute while gpg looks for a key online.

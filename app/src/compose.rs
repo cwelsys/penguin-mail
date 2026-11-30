@@ -29,10 +29,10 @@ use mailrs_mime::head::FORWARDED_HEADER;
 use pulldown_cmark::{Event, Options, Parser, html};
 use serde::{Deserialize, Serialize};
 
-use crate::attachcheck::{self, Promise};
 use crate::format::full_date;
 use crate::protection::Standard;
-use crate::richtext::{self, Block, RichBody};
+use mailrs_client::attachcheck::{self, Promise};
+use mailrs_client::richtext::{self, Block, RichBody};
 use mailrs_domain::translate::{fill, gettext};
 
 /// An address reported by Gmail or configured for an SMTP account.
@@ -255,7 +255,9 @@ impl LinePrefix {
 }
 
 /// Adds `prefix` to every non-blank line of `text`, or removes it when all
-/// of them already have it. Numbered lists count from 1.
+/// of them already have it. Numbered lists count from 1. A quote mark comes
+/// off one level at a time, and a line already quoted keeps its depth when
+/// the others are quoted.
 pub fn toggle_prefix(text: &str, prefix: LinePrefix) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     let filled = || lines.iter().filter(|l| !l.trim().is_empty());
@@ -269,6 +271,9 @@ pub fn toggle_prefix(text: &str, prefix: LinePrefix) -> String {
             }
             if all_have {
                 return prefix.strip(line).unwrap_or(line).to_string();
+            }
+            if prefix == LinePrefix::Quote && prefix.strip(line).is_some() {
+                return line.to_string();
             }
             let bare = [LinePrefix::Bullet, LinePrefix::Numbered]
                 .iter()
@@ -394,7 +399,7 @@ pub fn preview_page(title: &str, body: &str, dark: bool) -> String {
         } else {
             "background:#fff"
         },
-        crate::sanitize::sanitize_html(body, None)
+        mailrs_client::sanitize::sanitize_html(body, None)
     )
 }
 
@@ -523,6 +528,18 @@ fn header_of(text: &str, name: &str) -> String {
         .to_string()
 }
 
+/// Whether `html` names an inline image at all: a quick look before
+/// anyone goes through the attachments. A scheme reads the same in any
+/// case, so `CID:` counts as `cid:` does.
+pub fn names_a_cid(html: &str) -> bool {
+    html.as_bytes()
+        .windows(SCHEME.len())
+        .any(|at| at.eq_ignore_ascii_case(SCHEME))
+}
+
+/// The scheme an HTML body names an inline image by.
+const SCHEME: &[u8] = b"cid:";
+
 /// Whether `html` points at the inline image `cid` from one of its tags.
 pub fn refers_to_cid(html: &str, cid: &str) -> bool {
     CidRefs::of(html).names(cid)
@@ -541,7 +558,7 @@ impl CidRefs {
             if let mailrs_mime::html::Piece::Tag(tag) = piece {
                 values.extend(
                     tag.values()
-                        .filter(|value| value.contains("cid:"))
+                        .filter(|value| names_a_cid(value))
                         .map(str::to_string),
                 );
             }
@@ -551,12 +568,22 @@ impl CidRefs {
 
     /// Whether a tag points at the inline image `cid`. The whole id has to
     /// match, because `cid:logo` and `cid:logo2` name two different images.
-    /// Text that mentions the id, and a comment, point at nothing.
+    /// Text that mentions the id, and a comment, point at nothing. The
+    /// scheme may come in any case; the id is the sender's and keeps its
+    /// own.
     pub fn names(&self, cid: &str) -> bool {
-        let needle = format!("cid:{cid}");
         self.0.iter().any(|value| {
-            value.match_indices(&needle).any(|(at, _)| {
-                value[at + needle.len()..].chars().next().is_none_or(|c| {
+            let bytes = value.as_bytes();
+            (0..bytes.len()).any(|at| {
+                let Some(after) = bytes[at..]
+                    .get(..SCHEME.len())
+                    .filter(|scheme| scheme.eq_ignore_ascii_case(SCHEME))
+                    // The scheme is ASCII, so the id starts on a character.
+                    .and_then(|_| value[at + SCHEME.len()..].strip_prefix(cid))
+                else {
+                    return false;
+                };
+                after.chars().next().is_none_or(|c| {
                     !c.is_ascii_alphanumeric() && !matches!(c, '-' | '_' | '.' | '@' | '+')
                 })
             })
@@ -1243,7 +1270,7 @@ fn unescaped_markdown(text: &str) -> String {
 /// text.
 fn quoted_html(attribution: &str, msgid: Option<&str>, html: Option<&str>, text: &str) -> String {
     let original = match html.filter(|html| !html.trim().is_empty()) {
-        Some(html) => without_styles(&crate::sanitize::sanitize_html(html, Some("cid:"))),
+        Some(html) => without_styles(&mailrs_client::sanitize::sanitize_html(html, Some("cid:"))),
         None => markdown_to_html(&plain_as_markdown(text)),
     };
     let cite = msgid
@@ -1370,7 +1397,7 @@ pub fn rich_signature_change(
             candidate = Some(index);
         }
         let in_signature = candidate.is_some();
-        if block.kind == richtext::BlockKind::Quote && !in_signature {
+        if block.is_quote() && !in_signature {
             end = attribution.unwrap_or(end);
             break;
         }
@@ -2270,6 +2297,39 @@ mod tests {
     }
 
     #[test]
+    fn a_reply_to_a_reply_opens_with_each_level_quoted() {
+        // The earlier reply already holds `>` lines, so quoting it again
+        // makes them `> >`; the editor must keep both levels.
+        let original = "Sounds good.\n\nOn Monday, Ann wrote:\n> Lunch?\n> - soup\n> - salad";
+        let quoted = format!("On Tuesday, Bob wrote:\n{}", quote(original));
+        let history = RichBody::from_markdown(&quoted);
+        let shape: Vec<(u8, String)> = history
+            .blocks
+            .iter()
+            .filter(|b| !b.is_blank())
+            .map(|b| (b.quote, b.text()))
+            .collect();
+        let line = |quote, text: &str| (quote, text.to_string());
+        assert_eq!(
+            shape,
+            [
+                line(0, "On Tuesday, Bob wrote:"),
+                line(1, "Sounds good."),
+                line(1, "On Monday, Ann wrote:"),
+                line(2, "Lunch?"),
+                line(2, "- soup"),
+                line(2, "- salad"),
+            ]
+        );
+        let depths = |body: &RichBody| -> Vec<u8> {
+            let written = body.blocks.iter().filter(|b| !b.is_blank());
+            written.map(|b| b.quote).collect()
+        };
+        let reread = RichBody::from_markdown(&history.to_markdown());
+        assert_eq!(depths(&reread), depths(&history));
+    }
+
+    #[test]
     fn a_reply_goes_to_the_sender_and_quotes_them() {
         let first = message(
             "m1",
@@ -3086,7 +3146,7 @@ mod tests {
         // swapping, so the block has to come out of that round trip intact,
         // trailing space and all.
         let signed = with_signature("\n\nOn Monday, Ann wrote:\n> hi", "Dana");
-        let round_tripped = crate::richtext::RichBody::from_markdown(&signed).to_markdown();
+        let round_tripped = mailrs_client::richtext::RichBody::from_markdown(&signed).to_markdown();
         let swapped = restyle_signature(&round_tripped, "Dana", "Dana, Sales");
         assert!(
             swapped.contains("\n\n-- \nDana, Sales"),
@@ -3109,7 +3169,7 @@ mod tests {
             html.contains(r#"<a href="tel:5550100">555 0100</a>"#),
             "{html}"
         );
-        let rich = crate::richtext::RichBody::from_markdown(&signed);
+        let rich = mailrs_client::richtext::RichBody::from_markdown(&signed);
         assert!(
             rich.to_html().contains(r#"href="https://l.example/dana""#),
             "{}",
@@ -3453,7 +3513,7 @@ mod tests {
 
     #[test]
     fn a_rich_body_decides_both_parts_of_the_message() {
-        use crate::richtext::{Block, BlockKind, Span, Style};
+        use mailrs_client::richtext::{Block, BlockKind, Span, Style};
 
         let bold = |text: &str| Span {
             style: Style {
@@ -3503,7 +3563,7 @@ mod tests {
 
     #[test]
     fn a_rich_body_keeps_the_images_it_still_shows() {
-        use crate::richtext::{Block, BlockKind, Span};
+        use mailrs_client::richtext::{Block, BlockKind, Span};
 
         let mut draft = Draft::new(1, me());
         draft.to = vec![addr(None, "ann@example.com")];
@@ -3603,6 +3663,15 @@ mod tests {
     }
 
     #[test]
+    fn the_scheme_of_an_inline_image_reads_in_any_case() {
+        assert!(refers_to_cid(r#"<img src="CID:logo">"#, "logo"));
+        assert!(refers_to_cid(r#"<td background="Cid:logo">"#, "logo"));
+        assert!(!refers_to_cid(r#"<img src="CID:logo2">"#, "logo"));
+        // The id itself is the sender's, and keeps its case.
+        assert!(!refers_to_cid(r#"<img src="cid:LOGO">"#, "logo"));
+    }
+
+    #[test]
     fn html_bodies_become_readable_text() {
         let text = html_to_text(
             "<html><head><style>p{color:red}</style></head><body><p>Hello&nbsp;there</p><div>Line <b>two</b><br>three</div>\
@@ -3628,6 +3697,9 @@ mod tests {
         assert_eq!(toggle_prefix("1. a\n2. b", LinePrefix::Numbered), "a\nb");
         assert_eq!(toggle_prefix("said", LinePrefix::Quote), "> said");
         assert_eq!(toggle_prefix("> said", LinePrefix::Quote), "said");
+        // One level at a time, and a deeper line stays while others join.
+        assert_eq!(toggle_prefix("> > a\n> b", LinePrefix::Quote), "> a\nb");
+        assert_eq!(toggle_prefix("> > a\nb", LinePrefix::Quote), "> > a\n> b");
     }
 
     #[test]
@@ -3751,7 +3823,7 @@ mod tests {
 
     #[test]
     fn a_rich_draft_comes_back_from_the_message_it_was_saved_as() {
-        use crate::richtext::{Block, BlockKind, Span, Style};
+        use mailrs_client::richtext::{Block, BlockKind, Span, Style};
 
         let bold = |text: &str| Span {
             style: Style {

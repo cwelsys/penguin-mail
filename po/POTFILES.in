@@ -36,7 +36,7 @@ app/src/format.rs
 app/src/gmail_password.rs
 app/src/goa_notice.rs
 app/src/keyring_plug.rs
-app/src/language_names.rs
+client/src/language_names.rs
 app/src/main.rs
 app/src/notify.rs
 app/src/offered.rs
@@ -55,7 +55,7 @@ app/src/rules.rs
 app/src/search.rs
 app/src/settings/mod.rs
 app/src/smime.rs
-app/src/templates.rs
+client/src/templates.rs
 app/src/translation.rs
 app/src/tray.rs
 app/src/tray/windows.rs
@@ -212,6 +212,7 @@ sync/src/rules/forward.rs
 sync/src/services/local.rs
 sync/src/services/sieve.rs
 sync/src/services/microsoft/errors.rs
+sync/src/services/microsoft/fetch.rs
 sync/src/services/jmap/calendar.rs
 sync/src/services/jmap/errors.rs
 sync/src/services/jmap/held.rs
@@ -237,7 +238,9 @@ app/src/ui/assistant/controls.rs
 app/src/ui/assistant/files.rs
 sync/src/account/space.rs
 app/src/ui/window/trash.rs
+app/src/ui/window/read_folder.rs
 app/src/ui/thread_list/filters.rs
+app/src/ui/thread_list/sort.rs
 app/src/ui/toolbar/customize.rs
 app/src/ui/contacts/mod.rs
 app/src/ui/contacts/editor.rs

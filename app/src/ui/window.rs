@@ -16,7 +16,7 @@ use mailrs_domain::{
 };
 use mailrs_sync::sign_in::{Browser, Wanted};
 use mailrs_sync::{
-    History, MailAction, MovedFrom, Offers, Permitted, Reopened, Scope, TriageAction, View,
+    Emptiable, History, MailAction, MovedFrom, Offers, Permitted, Reopened, Scope, TriageAction, View,
     Withheld,
 };
 
@@ -77,6 +77,7 @@ mod pictures;
 mod press;
 pub(super) mod previews;
 mod reach;
+mod read_folder;
 mod reminders;
 mod reveal;
 mod room;
@@ -184,7 +185,10 @@ pub struct MainWindow {
     /// waits for, since the colours come with it.
     accounts_read: RefCell<Option<Shared<LocalBoxFuture<'static, ()>>>>,
     authorizing: Cell<bool>,
-    emptying_trash: Cell<bool>,
+    emptying: Cell<bool>,
+    /// The folders being marked read, by account and folder, so a second
+    /// click on one waits for the first run.
+    reading: RefCell<HashSet<(Option<AccountId>, String)>>,
     assistant: Rc<super::assistant::AssistantPane>,
     assistant_split: adw::OverlaySplitView,
     assistant_window: RefCell<Option<adw::Window>>,
@@ -513,6 +517,18 @@ fn done_message(action: &MailAction, count: usize, threaded: bool) -> Option<Str
         ) => gettext("Labels changed"),
         _ => return None,
     })
+}
+
+/// The first monitor's size in logical pixels, which a remembered window
+/// is cut down to. No display or monitor leaves it unbounded.
+fn monitor_size() -> (i32, i32) {
+    gtk::gdk::Display::default()
+        .and_then(|display| display.monitors().item(0))
+        .and_then(|monitor| monitor.downcast::<gtk::gdk::Monitor>().ok())
+        .map_or((i32::MAX, i32::MAX), |monitor| {
+            let area = monitor.geometry();
+            (area.width(), area.height())
+        })
 }
 
 impl MainWindow {
@@ -1038,14 +1054,23 @@ impl MainWindow {
             // The window opens at the mockup's size for Normal text, and
             // grows with the text so the panes keep their shape.
             let factor = text_factor_of(&Rc::downgrade(app));
+            let remembered = app.settings_with(|s| s.window_size);
+            let (width, height) = remembered.map_or(
+                (
+                    (1320.0 * factor).round() as i32,
+                    (840.0 * factor).round() as i32,
+                ),
+                |size| size.fit(monitor_size()),
+            );
             let window = adw::Window::builder()
                 .title(if app.core.demo {
                     gettext("Penguin Mail (Demo)")
                 } else {
                     gettext("Penguin Mail")
                 })
-                .default_width((1320.0 * factor).round() as i32)
-                .default_height((840.0 * factor).round() as i32)
+                .default_width(width)
+                .default_height(height)
+                .maximized(remembered.is_some_and(|size| size.maximized))
                 .width_request(360)
                 .height_request(480)
                 .content(&toasts)
@@ -1143,7 +1168,8 @@ impl MainWindow {
                 )),
                 accounts_read: RefCell::new(None),
                 authorizing: Cell::new(false),
-                emptying_trash: Cell::new(false),
+                emptying: Cell::new(false),
+                reading: RefCell::default(),
                 assistant,
                 assistant_split,
                 assistant_window: RefCell::new(None),
@@ -1347,6 +1373,9 @@ impl MainWindow {
             .set_zoom(app.settings_with(|s| s.text_size.zoom()));
         super::text_scale::apply(app.settings_with(|s| s.text_size));
         window.scale_columns();
+        window
+            .conversation
+            .set_hidden_lists(app.settings_with(|s| s.hidden_list_notices.clone()));
         app.unread()
             .show_in(Box::new(ShownCounts(Rc::downgrade(&window))));
         let weak = Rc::downgrade(&window);
@@ -1878,6 +1907,7 @@ impl MainWindow {
             follow_ups: settings.suggest_follow_ups,
             now: chrono::Utc::now().timestamp_millis(),
             limit: None,
+            sort: settings.list_sort,
         })
     }
 
@@ -2028,6 +2058,13 @@ impl MainWindow {
                 }
             }
             Action::Unsubscribe => self.unsubscribe(Rc::clone(view)),
+            Action::HideListNotice => {
+                if let (Some(email), Some(app)) =
+                    (view.find(OpenThread::list_sender), self.app.upgrade())
+                {
+                    app.change_settings(Change::HideListNotice { email });
+                }
+            }
             Action::LoadImages => self.load_images_once(view),
             Action::SaveAttachment { message_id, index } => {
                 self.save_attachment_from(view, message_id, index)
@@ -3712,6 +3749,8 @@ impl MainWindow {
         self.install_outbox_actions(&self.actions, &view);
         self.install_main_actions();
         self.install_empty_trash();
+        self.install_read_folder();
+        self.install_inbox_mute();
         let remind_at = gio::SimpleAction::new("remind-at", Some(glib::VariantTy::INT64));
         let weak = Rc::downgrade(self);
         remind_at.connect_activate(move |_, parameter| {
@@ -3871,6 +3910,16 @@ impl MainWindow {
             if let (Some(win), Some(app)) =
                 (weak.upgrade(), weak.upgrade().and_then(|w| w.app.upgrade()))
             {
+                // A maximized window keeps its unmaximized default size,
+                // so the next start can come back from maximized too.
+                let (width, height) = win.window.default_size();
+                app.change_settings(crate::settings::Change::WindowSize(
+                    crate::settings::WindowSize {
+                        width,
+                        height,
+                        maximized: win.window.is_maximized(),
+                    },
+                ));
                 win.dock_assistant(false);
                 win.conversation.stop_rendering();
                 win.previews.forget_decrypted();
@@ -4585,6 +4634,11 @@ impl MainWindow {
                     view.set_toolbar(settings.toolbar.as_deref());
                 }
             }
+            Effect::ListNotices => {
+                for view in self.views() {
+                    view.set_hidden_lists(settings.hidden_list_notices.clone());
+                }
+            }
             Effect::TextSize => {
                 for view in self.views() {
                     view.set_zoom(settings.text_size.zoom());
@@ -4607,6 +4661,14 @@ impl MainWindow {
             Effect::Theme => self.clean_messages_again(),
             Effect::Language => self.offer_restart(),
             Effect::Calendar => {
+                // The View menu's check follows the Preferences switch.
+                if let Some(action) = self
+                    .actions
+                    .lookup_action("show-declined-events")
+                    .and_downcast::<gio::SimpleAction>()
+                {
+                    action.set_state(&self.settings().show_declined_events.to_variant());
+                }
                 self.calendar.preferences_changed();
                 self.refresh_next_event();
             }
@@ -4621,7 +4683,7 @@ impl MainWindow {
     /// Cleans the open messages again for dark message mode, which follows
     /// the window's light or dark style as well as the setting.
     fn clean_messages_again(self: &Rc<Self>) {
-        crate::dark_messages::set_window_dark(adw::StyleManager::default().is_dark());
+        mailrs_client::dark_messages::set_window_dark(adw::StyleManager::default().is_dark());
         for view in self.views() {
             let run = self.thread_run(&view);
             glib::spawn_future_local(async move { run.clean_again().await });
@@ -4794,7 +4856,7 @@ impl PressEffects for Pressing {
         &self,
         targets: Vec<Target>,
         from: MovedFrom,
-    ) -> crate::wanted::Answer<'_, Option<MovedFrom>> {
+    ) -> mailrs_client::wanted::Answer<'_, Option<MovedFrom>> {
         Box::pin(self.prepare_smart_trash(targets, from))
     }
 
@@ -4802,7 +4864,7 @@ impl PressEffects for Pressing {
         self.window.move_on(&self.view);
     }
 
-    fn confirm(&self, question: Question) -> crate::wanted::Answer<'_, bool> {
+    fn confirm(&self, question: Question) -> mailrs_client::wanted::Answer<'_, bool> {
         let asked = confirm(
             &question.heading,
             &question.body,
@@ -4857,7 +4919,7 @@ impl PressEffects for Pressing {
 /// The main window as a reply from a notification waits on it.
 struct Replying(Rc<MainWindow>);
 
-impl crate::wanted::Screen for Replying {
+impl mailrs_client::wanted::Screen for Replying {
     fn is_showing(&self, target: &Target) -> bool {
         self.0.conversation.is_showing(target)
     }
@@ -4875,7 +4937,7 @@ impl reveal::Waiting for Replying {
             .unwrap_or(false)
     }
 
-    fn sleep(&self, step: std::time::Duration) -> crate::wanted::Answer<'_, ()> {
+    fn sleep(&self, step: std::time::Duration) -> mailrs_client::wanted::Answer<'_, ()> {
         Box::pin(glib::timeout_future(step))
     }
 

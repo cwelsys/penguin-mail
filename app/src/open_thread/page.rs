@@ -30,11 +30,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use chrono::NaiveDate;
 use mailrs_domain::{AccountId, MessageBody, MessageMeta};
 
-use super::{OpenThread, inline};
-use crate::quoted;
+use super::OpenThread;
 use crate::render::{self, BodyState, Face, Head, MessageView, Receipt, Sanitized, TAIL, Theme};
-use crate::sanitize::sanitize;
 use crate::translation::{Body, Prose};
+use mailrs_client::inline;
+use mailrs_client::quoted;
+use mailrs_client::sanitize::sanitize;
 
 /// A message body after cleaning, with the body and the version of its
 /// pictures it was made from, and what three scans of the cleaned HTML
@@ -72,7 +73,7 @@ impl Cleaned {
         Cleaned {
             of,
             version,
-            dark: crate::dark_messages::on(),
+            dark: mailrs_client::dark_messages::on(),
             stamp: STAMPS.fetch_add(1, Ordering::Relaxed),
             html: String::new(),
             remote: false,
@@ -95,7 +96,7 @@ static STAMPS: AtomicU64 = AtomicU64::new(1);
 /// Cleans `source`, pointing each picture it names by `cid:` at an
 /// address that starts with `pictures`. Slow on a long message.
 fn clean(source: &str, pictures: &str, of: Option<Arc<MessageBody>>, version: u32) -> Cleaned {
-    let dark = crate::dark_messages::on();
+    let dark = mailrs_client::dark_messages::on();
     let html = sanitize(source, Some(pictures), dark);
     let lower = html.to_ascii_lowercase();
     let history = quoted::history_in_html(&html);
@@ -343,7 +344,7 @@ impl OpenThread {
         };
         copy.of.as_ref().is_some_and(|of| Arc::ptr_eq(of, body))
             && copy.version == self.version_of(id)
-            && copy.dark == crate::dark_messages::on()
+            && copy.dark == mailrs_client::dark_messages::on()
     }
 
     /// The cleaned copy of this message's body, while it still is one.

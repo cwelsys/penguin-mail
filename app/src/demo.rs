@@ -618,7 +618,7 @@ fn samples() -> Vec<Sample> {
             // A notification in GitHub's shape: its font and line height
             // sit on <body>, and the annotation count beside its icon is
             // a table cell inside a link.
-            html: Some(include_str!("demo/github-ci.html")),
+            html: Some(include_str!("../../client/tests/fixtures/github-ci.html")),
             ..PLAIN
         },
         Sample {
@@ -1742,6 +1742,74 @@ fn account1_events(now: EpochMillis) -> Vec<CalendarEvent> {
         ],
         ..CalendarEvent::default()
     });
+
+    // One event in each state a guest can see, on the coming Saturday:
+    // accepted, Maybe, declined, not answered and canceled.
+    for (hour, id, title, answer, status) in [
+        (
+            12,
+            "state-accepted",
+            "Roadmap sync",
+            Some(Answer::Yes),
+            CalendarStatus::Confirmed,
+        ),
+        (
+            13,
+            "state-maybe",
+            "Customer call",
+            Some(Answer::Maybe),
+            CalendarStatus::Confirmed,
+        ),
+        (
+            14,
+            "state-declined",
+            "Vendor demo",
+            Some(Answer::No),
+            CalendarStatus::Confirmed,
+        ),
+        (
+            15,
+            "state-unanswered",
+            "Planning lunch",
+            None,
+            CalendarStatus::Confirmed,
+        ),
+        (
+            16,
+            "state-canceled",
+            "Budget review",
+            Some(Answer::Yes),
+            CalendarStatus::Cancelled,
+        ),
+    ] {
+        events.push(CalendarEvent {
+            my_answer: answer,
+            status,
+            organizer: Some("priya@fernwood.example".into()),
+            guests: vec![
+                CalendarGuest {
+                    email: ACCOUNTS[1].email.into(),
+                    me: true,
+                    answer,
+                    ..CalendarGuest::default()
+                },
+                CalendarGuest {
+                    email: "priya@fernwood.example".into(),
+                    name: Some("Priya Raman".into()),
+                    answer: Some(Answer::Yes),
+                    organizer: true,
+                    me: false,
+                },
+            ],
+            ..timed_event(
+                "primary",
+                id,
+                title,
+                weekday_at(now, chrono::Weekday::Sat, hour).timestamp_millis(),
+                weekday_at(now, chrono::Weekday::Sat, hour + 1).timestamp_millis(),
+            )
+        });
+    }
 
     events
 }

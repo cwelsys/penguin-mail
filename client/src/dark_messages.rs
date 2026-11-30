@@ -207,7 +207,10 @@ mod tests {
 
     #[test]
     fn a_light_background_and_its_dark_text_go() {
-        assert_eq!(adapt("background-color:#ffffff;color:#222;padding:4px"), "padding:4px");
+        assert_eq!(
+            adapt("background-color:#ffffff;color:#222;padding:4px"),
+            "padding:4px"
+        );
         assert_eq!(adapt("background: White ; color: rgb(34, 34, 34)"), "");
         assert_eq!(adapt("color:#333 !important;margin:0"), "margin:0");
     }
@@ -215,7 +218,10 @@ mod tests {
     #[test]
     fn light_text_stays() {
         assert_eq!(adapt("color:#eee"), "color:#eee");
-        assert_eq!(adapt("color:rgba(100%,100%,100%,0.8)"), "color:rgba(100%,100%,100%,0.8)");
+        assert_eq!(
+            adapt("color:rgba(100%,100%,100%,0.8)"),
+            "color:rgba(100%,100%,100%,0.8)"
+        );
     }
 
     #[test]
@@ -230,7 +236,11 @@ mod tests {
     #[test]
     fn a_background_too_close_to_its_text_goes() {
         assert_eq!(adapt("background:#777;color:#555"), "");
-        assert_eq!(adapt("background:#ff9900"), "", "white text would not read on it");
+        assert_eq!(
+            adapt("background:#ff9900"),
+            "",
+            "white text would not read on it"
+        );
     }
 
     #[test]
@@ -239,14 +249,19 @@ mod tests {
             adapt("background:url('a;b.png') #fff;mix-blend-mode:multiply;width:10px"),
             "width:10px"
         );
-        assert_eq!(adapt("background-image:linear-gradient(#fff,#eee);color:#fff"), "color:#fff");
+        assert_eq!(
+            adapt("background-image:linear-gradient(#fff,#eee);color:#fff"),
+            "color:#fff"
+        );
         assert_eq!(adapt("background:linear-gradient(red,blue)"), "");
     }
 
     #[test]
     fn the_last_of_two_backgrounds_decides() {
-        assert_eq!(adapt("background:#fff;background:#202124;color:#e8eaed"),
-            "background:#fff;background:#202124;color:#e8eaed");
+        assert_eq!(
+            adapt("background:#fff;background:#202124;color:#e8eaed"),
+            "background:#fff;background:#202124;color:#e8eaed"
+        );
         assert_eq!(adapt("background:#202124;background:#fff"), "");
     }
 

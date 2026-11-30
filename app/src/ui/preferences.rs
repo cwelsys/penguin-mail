@@ -474,6 +474,16 @@ fn calendar_rows(app: &Rc<App>, settings: &Settings) -> Vec<gtk::Widget> {
             Change::EventReminders,
         )
         .upcast(),
+        switch(
+            app,
+            &gettext("Show Declined Events"),
+            Some(&gettext(
+                "Events you declined or that were canceled stay on the calendar, faded and struck through",
+            )),
+            settings.show_declined_events,
+            Change::ShowDeclinedEvents,
+        )
+        .upcast(),
         week_start_row(app, settings.week_start).upcast(),
         calendar_clock_row(app, settings.calendar_clock).upcast(),
         working_hours_row(app, settings.working_hours).upcast(),
@@ -1062,7 +1072,7 @@ fn spelling_group(
     }
     // Each row is an account and its value the language, so the group
     // says what the rows choose.
-    let names = crate::language_names::IsoNames::load();
+    let names = mailrs_client::language_names::IsoNames::load();
     let named: Vec<String> = installed.iter().map(|code| names.name(code)).collect();
     let group = adw::PreferencesGroup::builder()
         .title(gettext("Spelling"))

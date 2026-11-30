@@ -25,7 +25,7 @@
 pub(crate) mod checks;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::rc::{Rc, Weak};
 
 use crate::ui::safe_popover::{may_present, safe_popup_at};
@@ -44,14 +44,14 @@ use super::translation::TranslationCard;
 use super::{name, name_with_shortcut};
 use crate::compose::ReplyKind;
 use crate::offered::Filing;
-use crate::open_thread::inline::{self, Address};
 use crate::open_thread::run::{Fetched, InlinePictures};
-use crate::open_thread::{Article, OpenThread, Page, Served, Unsent};
+use crate::open_thread::{Article, OpenThread, Page, Unsent};
 use crate::protection::run::{Claimed, Installed};
 use crate::protection::{self};
 use crate::render::{FOLD_MS, Theme};
 use crate::translation::Translation;
 use crate::web::{self, WebView};
+use mailrs_client::inline::{self, Address, Served};
 
 pub enum Action {
     /// The event card asked for something: an answer, or a hand-off to the
@@ -76,6 +76,9 @@ pub enum Action {
     ToggleRead,
     LoadImages,
     Unsubscribe,
+    /// Close the mailing list band, for good when the message names a
+    /// sender to remember it for.
+    HideListNotice,
     SaveAttachment {
         message_id: String,
         index: usize,
@@ -124,6 +127,8 @@ pub enum Action {
 /// already intercepts, by clicking a link the way the page's own links are
 /// clicked.
 ///
+/// The `.menu` button on each message's header asks the same way.
+///
 /// A right click over selected words keeps WebKit's own menu, so Copy
 /// still works on a quotation the reader picked out.
 const MENU_SCRIPT: &str = r#"(function () {
@@ -147,6 +152,15 @@ const MENU_SCRIPT: &str = r#"(function () {
     event.preventDefault();
     ask(article, event.clientX, event.clientY);
   }, true);
+  // The visible button opens the menu at itself, below its right edge:
+  // it sits at the right of the header, so the menu opens leftwards.
+  document.addEventListener('click', function (event) {
+    var button = event.target.closest && event.target.closest('.message .menu');
+    if (!button) return;
+    event.preventDefault();
+    var box = button.getBoundingClientRect();
+    ask(messageAt(button), box.right, box.bottom + 2);
+  });
   window.mailrsMenuKey = function () {
     var article = messageAt(document.activeElement) ||
       document.querySelector('.message.expanded');
@@ -349,7 +363,10 @@ pub struct ConversationView {
     /// The messages the find bar opened, kept so they close again when it
     /// goes away.
     find_closed: RefCell<Vec<String>>,
-    list_banner: adw::Banner,
+    /// The mailing list band: words, Unsubscribe and a close button.
+    list_banner: gtk::Revealer,
+    /// Senders whose band the person hid; the settings' copy.
+    hidden_lists: RefCell<BTreeSet<String>>,
     /// The menu section whose first item adds or removes the sender as a VIP.
     sender_menu: gio::Menu,
     /// The Categorize Sender submenu, last in the sender section while
@@ -452,11 +469,7 @@ impl ConversationView {
             .button_label(gettext("Load Images"))
             .revealed(false)
             .build();
-        let list_banner = adw::Banner::builder()
-            .title(gettext("This message is from a mailing list"))
-            .button_label(gettext("Unsubscribe"))
-            .revealed(false)
-            .build();
+        let (list_banner, unsubscribe, hide_list) = list_band();
         let bulk = adw::WrapBox::builder()
             .child_spacing(10)
             .line_spacing(10)
@@ -754,7 +767,17 @@ impl ConversationView {
         }
         {
             let on_action = Rc::clone(&on_action);
-            list_banner.connect_button_clicked(move |_| on_action(Action::Unsubscribe));
+            unsubscribe.connect_clicked(move |_| on_action(Action::Unsubscribe));
+        }
+        {
+            let on_action = Rc::clone(&on_action);
+            let band = list_banner.clone();
+            hide_list.connect_clicked(move |_| {
+                // A message with no sender has nothing to remember it for,
+                // so the band only goes for now.
+                band.set_reveal_child(false);
+                on_action(Action::HideListNotice);
+            });
         }
 
         let view = Rc::new_cyclic(|this| ConversationView {
@@ -780,6 +803,7 @@ impl ConversationView {
             find,
             find_closed: RefCell::new(Vec::new()),
             list_banner,
+            hidden_lists: RefCell::new(BTreeSet::new()),
             sender_menu,
             categorize_menu,
             mark_menu,
@@ -902,6 +926,12 @@ impl ConversationView {
         view
     }
 
+    /// The senders whose mailing list band stays hidden.
+    pub fn set_hidden_lists(&self, hidden: BTreeSet<String>) {
+        *self.hidden_lists.borrow_mut() = hidden;
+        self.render_buttons();
+    }
+
     /// Words the VIP menu item for whether the sender is one already.
     pub fn set_sender_vip(&self, vip: bool) {
         self.sender_menu.remove(0);
@@ -985,6 +1015,8 @@ impl ConversationView {
         let at = ((x * zoom) as i32, (y * zoom) as i32);
         self.menu_at.set(at);
         self.menu.set_menu_model(Some(model));
+        self.menu
+            .set_halign(opens_towards(at.0, self.webview.widget().width()));
         let rect = gdk::Rectangle::new(at.0, at.1, 1, 1);
         let _ = safe_popup_at(&self.menu, &rect);
     }
@@ -997,22 +1029,20 @@ impl ConversationView {
         }
         let (x, y) = self.menu_at.get();
         popover.set_has_arrow(false);
-        popover.set_halign(gtk::Align::Start);
+        popover.set_halign(opens_towards(x, self.webview.widget().width()));
         popover.set_parent(&self.webview.widget());
         let rect = gdk::Rectangle::new(x, y, 1, 1);
         let _ = safe_popup_at(popover, &rect);
     }
 
     /// The screenshot hook's way in: asks for the menu of the message at
-    /// `position`, counting from one, as a right click on it would. It
+    /// `position`, counting from one, by pressing its menu button. It
     /// goes through the page rather than around it, so a screenshot shows
     /// what a reader's own click shows.
     pub fn ask_message_menu(&self, position: usize) {
         self.webview.run(&format!(
-            "(function(){{var m=document.querySelectorAll('.message')[{}];if(!m)return;\
-                 var b=m.getBoundingClientRect();\
-                 m.dispatchEvent(new MouseEvent('contextmenu',{{bubbles:true,cancelable:true,\
-                 clientX:b.left+140,clientY:b.top+14}}));}})()",
+            "(function(){{var b=document.querySelectorAll('.message .menu')[{}];\
+                 if(b)b.click();}})()",
             position.saturating_sub(1)
         ));
     }
@@ -1204,7 +1234,7 @@ impl ConversationView {
         });
         self.stack.set_visible_child_name("many");
         self.banner.set_revealed(false);
-        self.list_banner.set_revealed(false);
+        self.list_banner.set_reveal_child(false);
         self.show_invitation(None);
         self.seal.hide();
         self.translate.hide();
@@ -1256,7 +1286,7 @@ impl ConversationView {
         self.stack.set_visible_child_name("empty");
         self.apply_toolbar(Holds::Nothing);
         self.banner.set_revealed(false);
-        self.list_banner.set_revealed(false);
+        self.list_banner.set_reveal_child(false);
         self.show_invitation(None);
         self.seal.hide();
         self.translate.hide();
@@ -1602,7 +1632,7 @@ impl ConversationView {
     /// whose handlers read or change the thread again.
     pub fn render(&self, scroll: bool) {
         let theme = self.theme();
-        crate::dark_messages::set_window_dark(theme.dark);
+        mailrs_client::dark_messages::set_window_dark(theme.dark);
         crate::palette::follow();
         let drawn = {
             let mut open = self.open.borrow_mut();
@@ -1823,7 +1853,7 @@ impl ConversationView {
         // nothing to act on. The card above it carries what does.
         if let Some(unsent) = &header.queued {
             self.apply_toolbar(Holds::Nothing);
-            self.list_banner.set_revealed(false);
+            self.list_banner.set_reveal_child(false);
             self.queued.show(unsent);
             return;
         }
@@ -1836,7 +1866,12 @@ impl ConversationView {
         } else {
             Holds::Message
         });
-        self.list_banner.set_revealed(header.unsubscribe);
+        let hidden = header
+            .unsubscribe
+            .as_ref()
+            .is_some_and(|sender| self.hidden_lists.borrow().contains(sender));
+        self.list_banner
+            .set_reveal_child(header.unsubscribe.is_some() && !hidden);
         let starred = header.starred;
         let star = &self.buttons.star;
         star.set_icon_name(if starred {
@@ -2106,8 +2141,10 @@ struct Header {
     /// A loose message, and whether an account exists to answer it from.
     loose: Option<bool>,
     draft: bool,
-    /// Whether the list banner offers to unsubscribe.
-    unsubscribe: bool,
+    /// Whether the list banner offers to unsubscribe, and for which
+    /// sender; empty when the message names none, which the band cannot
+    /// remember hiding.
+    unsubscribe: Option<String>,
     starred: bool,
     flag_color: Option<FlagColor>,
     muted: bool,
@@ -2121,15 +2158,64 @@ impl Header {
             loose: open.loose.as_ref().map(|loose| loose.has_account),
             draft: open.is_draft(),
             // A loose message is in no list to leave.
-            unsubscribe: !open.is_loose()
+            unsubscribe: (!open.is_loose()
                 && !open.unsubscribed
-                && open.list_unsubscribe().is_some(),
+                && open.list_unsubscribe().is_some())
+            .then(|| open.list_sender().unwrap_or_default()),
             starred: open.starred(),
             flag_color: open.flag_color,
             muted: open.muted(),
             unread: open.unread(),
         }
     }
+}
+
+/// The band above a message from a mailing list, in the look of the Follow
+/// Up band: a tint, the words, Unsubscribe and a close button.
+fn list_band() -> (gtk::Revealer, gtk::Button, gtk::Button) {
+    let title = gtk::Label::builder()
+        .label(gettext("This message is from a mailing list"))
+        .xalign(0.0)
+        .wrap(true)
+        .build();
+    let unsubscribe = gtk::Button::builder()
+        .label(gettext("Unsubscribe"))
+        .valign(gtk::Align::Center)
+        .build();
+    let close = gtk::Button::builder()
+        .icon_name("window-close-symbolic")
+        .tooltip_text(gettext("Hide for This Sender"))
+        .valign(gtk::Align::Center)
+        .css_classes(["flat", "circular"])
+        .build();
+    crate::ui::name(
+        &close,
+        &gettext("Hide the Mailing List Notice for This Sender"),
+    );
+    // The words and Unsubscribe share a line where there is room, and
+    // Unsubscribe drops under the words where there is not.
+    let words = adw::WrapBox::builder()
+        .child_spacing(10)
+        .line_spacing(6)
+        .hexpand(true)
+        .valign(gtk::Align::Center)
+        .build();
+    words.append(&title);
+    words.append(&unsubscribe);
+    let content = gtk::Box::builder()
+        .spacing(10)
+        .css_classes(["follow-up-banner"])
+        .accessible_role(gtk::AccessibleRole::Group)
+        .build();
+    content.append(&gtk::Image::from_icon_name("mail-unread-symbolic"));
+    content.append(&words);
+    content.append(&close);
+    let revealer = gtk::Revealer::builder()
+        .child(&content)
+        .reveal_child(false)
+        .transition_type(gtk::RevealerTransitionType::SlideDown)
+        .build();
+    (revealer, unsubscribe, close)
 }
 
 fn arrow_of(split: &adw::SplitButton) -> Option<gtk::MenuButton> {
@@ -2256,9 +2342,27 @@ pub(crate) fn check_custom_theme_accent() {
     );
 }
 
+/// Which way a menu opened at `x` grows: rightwards from a point in the
+/// left half of a view `width` wide, leftwards from one in the right half,
+/// so it stays inside a narrow window instead of running past its edge.
+fn opens_towards(x: i32, width: i32) -> gtk::Align {
+    if x > width / 2 {
+        gtk::Align::End
+    } else {
+        gtk::Align::Start
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::script_id;
+    use super::{opens_towards, script_id};
+
+    #[test]
+    fn a_menu_opened_in_the_right_half_grows_leftwards() {
+        assert_eq!(opens_towards(380, 400), gtk::Align::End);
+        assert_eq!(opens_towards(40, 400), gtk::Align::Start);
+        assert_eq!(opens_towards(200, 400), gtk::Align::Start);
+    }
 
     #[test]
     fn message_scripts_keep_imap_paths_and_quote_special_characters() {
