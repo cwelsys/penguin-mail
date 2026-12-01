@@ -1999,6 +1999,7 @@ mod tests {
                 signed_by: Some("example.net".into()),
                 encrypted: Some(true),
                 authentication: None,
+                ..Default::default()
             },
             ..Default::default()
         };
