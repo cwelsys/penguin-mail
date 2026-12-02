@@ -1,6 +1,7 @@
 //! Reading mail for bookings as it arrives, against the fake Gmail and a
 //! real store, with the invented mails of `mime/tests/fixtures/bookings`.
 
+use mailrs_domain::booking::status::{LegStatus, Pill};
 use mailrs_domain::booking::{Kind, Tag};
 use mailrs_domain::{Address, ThreadSummary};
 use mailrs_gmail::GmailError;
@@ -368,6 +369,60 @@ async fn account_mail_shows_only_with_the_providers_signature() {
 }
 
 #[tokio::test]
+async fn a_notification_offers_only_a_code_the_scan_accepted_and_scans_mail_nobody_has() {
+    let h = harness().await;
+    for (id, file) in [
+        ("code", mail_file!("code-signed")),
+        ("phish", mail_file!("code-unsigned")),
+    ] {
+        deliver(
+            &h,
+            id,
+            file,
+            0,
+            "no-reply@accounts.exampleid.example",
+            "Your verification code",
+            &["INBOX"],
+        );
+    }
+    h.bootstrap_all().await;
+    // No arrival step has run: the notification's own look files the mail.
+    assert_eq!(h.sync.notice_code("code").await.as_deref(), Some("482913"));
+    assert_eq!(h.sync.notice_code("phish").await, None);
+    assert_eq!(h.sync.notice_code("missing").await, None);
+}
+
+#[tokio::test]
+async fn an_opened_message_the_arrival_step_skipped_is_read_all_the_same() {
+    let h = harness().await;
+    deliver(
+        &h,
+        "plain",
+        mail_file!("subscription"),
+        1,
+        "someone@unlisted.example",
+        "Hello",
+        &["INBOX"],
+    );
+    h.bootstrap_all().await;
+    h.sync.bookings_step().await.unwrap();
+    assert_eq!(
+        count(&h, Tag::Subscription).await,
+        0,
+        "nothing marked it as likely"
+    );
+    let body = std::sync::Arc::new(h.sync.body("plain").await.unwrap());
+    let found = h
+        .sync
+        .open_bookings("t-plain", vec![("plain".into(), body)])
+        .await
+        .unwrap();
+    let (message, rows) = found.expect("the opened thread has a card");
+    assert_eq!(message, "plain");
+    assert_eq!(rows.len(), 1);
+}
+
+#[tokio::test]
 async fn a_forged_header_below_gmails_own_does_not_verify_over_the_fake_structure_path() {
     let h = harness().await;
     deliver(
@@ -437,4 +492,103 @@ async fn a_pop3_accounts_stored_mail_is_read_for_bookings_too() {
             .await
             .unwrap();
     assert_eq!(stays, 1);
+}
+
+async fn statuses(h: &Harness, message: &str) -> Vec<(String, LegStatus)> {
+    let id = carried(h, message).await[0].id;
+    h.db.read(move |c| bookings::statuses(c, id)).await.unwrap()
+}
+
+#[tokio::test]
+async fn later_mail_from_the_airline_gives_a_leg_its_delay_and_its_gate_change() {
+    let h = harness().await;
+    for (id, file, days, subject) in [
+        (
+            "first",
+            mail_file!("flight-oneway"),
+            10,
+            "Your trip to London",
+        ),
+        (
+            "gate",
+            mail_file!("flight-gate-change"),
+            3,
+            "Gate change for LU1352",
+        ),
+        ("delay", mail_file!("flight-delay"), 1, "LU1352 is delayed"),
+    ] {
+        deliver(&h, id, file, days, LUSA, subject, &["INBOX"]);
+    }
+    h.bootstrap_all().await;
+    h.sync.bookings_step().await.unwrap();
+    let said = statuses(&h, "delay").await;
+    assert_eq!(said.len(), 1, "one leg");
+    assert_eq!(said[0].1.pill(), Pill::Delayed(25));
+    assert!(said[0].1.gate_changed);
+}
+
+#[tokio::test]
+async fn a_gate_change_that_arrives_after_the_booking_is_a_gate_change_and_a_lone_confirmation_says_nothing()
+ {
+    let h = harness().await;
+    deliver(
+        &h,
+        "first",
+        mail_file!("flight-oneway"),
+        10,
+        LUSA,
+        "Your trip to London",
+        &["INBOX"],
+    );
+    h.bootstrap_all().await;
+    h.sync.bookings_step().await.unwrap();
+    assert!(statuses(&h, "first").await.is_empty());
+    deliver(
+        &h,
+        "gate",
+        mail_file!("flight-gate-change"),
+        3,
+        LUSA,
+        "Gate change for LU1352",
+        &["INBOX"],
+    );
+    h.bootstrap_all().await;
+    h.sync.bookings_step().await.unwrap();
+    assert_eq!(statuses(&h, "gate").await[0].1.pill(), Pill::GateChanged);
+}
+
+#[tokio::test]
+async fn each_leg_of_a_return_trip_gets_its_own_status_and_the_changes_stay_marked() {
+    let h = harness().await;
+    for (id, file, days, subject) in [
+        (
+            "first",
+            mail_file!("flight-return"),
+            10,
+            "Your trip to London",
+        ),
+        (
+            "changes",
+            mail_file!("flight-return-changes"),
+            1,
+            "Changes to your trip KQ7M2X",
+        ),
+    ] {
+        deliver(&h, id, file, days, LUSA, subject, &["INBOX"]);
+    }
+    h.bootstrap_all().await;
+    h.sync.bookings_step().await.unwrap();
+    let rows = carried(&h, "changes").await;
+    assert_eq!(
+        rows[0].booking.before.len(),
+        3,
+        "gate, departure and arrival"
+    );
+    let mut said: Vec<_> = statuses(&h, "changes")
+        .await
+        .into_iter()
+        .map(|(_, s)| s.pill())
+        .collect();
+    said.sort_by_key(|p| matches!(p, Pill::Delayed(_)));
+    assert_eq!(said, [Pill::GateChanged, Pill::Delayed(25)]);
 }

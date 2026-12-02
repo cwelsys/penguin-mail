@@ -49,6 +49,7 @@ app/src/pgp.rs
 app/src/protection/draft.rs
 app/src/protection.rs
 client/src/render.rs
+client/src/render/cards.rs
 client/src/render/receipt.rs
 app/src/route_choice.rs
 app/src/rules.rs
@@ -148,6 +149,7 @@ app/src/ui/window/across.rs
 app/src/ui/window/arrange.rs
 app/src/ui/window/assistant.rs
 app/src/ui/window/attachments.rs
+app/src/ui/window/cards.rs
 app/src/ui/window/categories/chip.rs
 app/src/ui/window/categories.rs
 app/src/ui/window/column_width.rs
@@ -159,6 +161,7 @@ app/src/ui/window/images.rs
 app/src/ui/window/in_flight.rs
 app/src/ui/window/invitation.rs
 app/src/ui/window/loose.rs
+app/src/ui/window/link_menu.rs
 app/src/ui/window/message_menu.rs
 app/src/ui/window/notice.rs
 app/src/ui/window/on_screen.rs
@@ -183,6 +186,7 @@ app/src/unsubscribe_page/hidden.rs
 app/src/unsubscribe_page/webkit.rs
 app/src/update/mod.rs
 app/src/update/signature.rs
+domain/src/booking/calendar.rs
 domain/src/calendar/clock.rs
 domain/src/category.rs
 domain/src/invitation/recurrence.rs

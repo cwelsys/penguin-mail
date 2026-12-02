@@ -24,6 +24,9 @@ use super::{
 pub enum Change {
     Threading(bool),
     PullToRefresh(bool),
+    ShowBookingCards(bool),
+    ReadBookingsWithAssistant(bool),
+    FileAwayAlerts(bool),
     MarkRead(MarkRead),
     FollowSelectionDirection(bool),
     RemoteImages(RemoteImages),
@@ -39,6 +42,7 @@ pub enum Change {
     ShowAvatars(bool),
     ShowLogos(bool),
     ShowProtection(bool),
+    RemoveTrackers(bool),
     Toolbar(Option<Vec<crate::ui::toolbar::Slot>>),
     Sidebar(super::SidebarLayout),
     SoftwareRendering(bool),
@@ -294,6 +298,8 @@ pub enum AiChange {
     },
     BaseUrl(String),
     ClaudeCommand(String),
+    /// The hosted API the "API Key" connection uses.
+    ApiProvider(mailrs_ai::ApiProvider),
     ConfirmActions(bool),
     /// How many model requests one assistant turn may make.
     MaxRounds(usize),
@@ -330,6 +336,9 @@ impl Change {
             Change::WindowSize(size) => settings.window_size = Some(size),
             Change::Threading(on) => settings.threading = on,
             Change::PullToRefresh(on) => settings.pull_to_refresh = on,
+            Change::ShowBookingCards(on) => settings.show_booking_cards = on,
+            Change::ReadBookingsWithAssistant(on) => settings.read_bookings_with_assistant = on,
+            Change::FileAwayAlerts(on) => settings.file_away_alerts = on,
             Change::MarkRead(when) => settings.mark_read = when,
             Change::FollowSelectionDirection(on) => settings.follow_selection_direction = on,
             Change::RemoteImages(when) => settings.remote_images = when,
@@ -344,6 +353,7 @@ impl Change {
             Change::ShowAvatars(on) => settings.show_avatars = on,
             Change::ShowLogos(on) => settings.show_logos = on,
             Change::ShowProtection(on) => settings.show_protection = on,
+            Change::RemoveTrackers(on) => settings.remove_trackers = on,
             Change::Toolbar(slots) => {
                 settings.toolbar = slots.map(|s| crate::ui::toolbar::layout(Some(&s)))
             }
@@ -638,6 +648,21 @@ impl AiChange {
             }
             AiChange::BaseUrl(url) => ai.base_url = url,
             AiChange::ClaudeCommand(command) => ai.claude_command = command,
+            AiChange::ApiProvider(provider) => {
+                ai.api_provider = provider;
+                // A model name belongs to one provider, so a feature on
+                // this connection takes the new provider's model.
+                let model = ai.api_model(provider).to_string();
+                for choice in ai.uses.values_mut() {
+                    if let super::Use::Model {
+                        connection: super::AiProvider::Api,
+                        model: was,
+                    } = choice
+                    {
+                        *was = model.clone();
+                    }
+                }
+            }
             AiChange::ConfirmActions(on) => ai.confirm_actions = on,
             AiChange::MaxRounds(rounds) => ai.max_rounds = rounds.clamp(MIN_ROUNDS, MAX_ROUNDS),
             AiChange::AnalysisTools(on) => ai.analysis_tools = on,
@@ -737,6 +762,7 @@ settable! {
         ShowAvatars => show_avatars,
         ShowLogos => show_logos,
         ShowProtection => show_protection,
+        RemoveTrackers => remove_trackers,
         SoftwareRendering => software_rendering,
         ColorScheme => color_scheme,
         DarkMessageMode => dark_message_mode,
@@ -750,6 +776,9 @@ settable! {
         ComposeFormat => compose_format,
     }
     held_back {
+        show_booking_cards,
+        read_bookings_with_assistant,
+        file_away_alerts,
         // The person's own keys, a list of changes and a set to start from.
         shortcut_preset,
         shortcuts,
@@ -873,6 +902,9 @@ pub enum Effect {
     ListShape,
     /// Whether a touchpad pull checks for mail.
     PullToRefresh,
+    /// Booking cards on or off, and alerts filed away or not: the sync
+    /// reads both, and the rows show or hide their marks.
+    Bookings,
     /// The sidebar's accounts: their order, names, colours, smart
     /// mailboxes, and VIPs.
     Accounts,
@@ -920,9 +952,10 @@ pub enum Effect {
 impl Effect {
     /// In the order the window applies them: accounts first, because the
     /// rows and the smart mailbox on screen read what it sets.
-    pub const ALL: [Effect; 20] = [
+    pub const ALL: [Effect; 21] = [
         Effect::ListShape,
         Effect::PullToRefresh,
+        Effect::Bookings,
         Effect::Accounts,
         Effect::RowColors,
         Effect::RowAppearance,
@@ -1014,6 +1047,9 @@ impl Effects {
         let Settings {
             threading,
             pull_to_refresh,
+            show_booking_cards,
+            read_bookings_with_assistant,
+            file_away_alerts,
             mark_read,
             follow_selection_direction,
             remote_images,
@@ -1028,6 +1064,7 @@ impl Effects {
             show_avatars,
             show_logos,
             show_protection,
+            remove_trackers,
             toolbar,
             sidebar,
             software_rendering,
@@ -1144,6 +1181,8 @@ impl Effects {
             read_receipts,
             sign_by_default,
             encrypt_when_possible,
+            // Read when a link is clicked, so nothing on screen changes.
+            remove_trackers,
             // The pane reads this as it adds a row, and rows already in the
             // chat stay as the reader left them.
             assistant_details_expanded,
@@ -1191,6 +1230,14 @@ impl Effects {
             .filter(|effect| match effect {
                 Effect::ListShape => *threading != before.threading,
                 Effect::PullToRefresh => *pull_to_refresh != before.pull_to_refresh,
+                Effect::Bookings => {
+                    *show_booking_cards != before.show_booking_cards
+                        || *read_bookings_with_assistant != before.read_bookings_with_assistant
+                        || ai.resolved(Feature::Bookings) != before.ai.resolved(Feature::Bookings)
+                        || ai.base_url != before.ai.base_url
+                        || ai.claude_command != before.ai.claude_command
+                        || *file_away_alerts != before.file_away_alerts
+                }
                 Effect::Accounts => {
                     smart_changed
                         || colors_changed
@@ -1368,6 +1415,19 @@ mod tests {
     }
 
     #[test]
+    fn removing_trackers_is_on_by_default_and_persists_without_redrawing() {
+        use super::{Change, Effects};
+        use crate::settings::Settings;
+        let before: Settings = toml::from_str("").unwrap();
+        assert!(before.remove_trackers);
+        let mut after = before.clone();
+        Change::RemoveTrackers(false).apply_to(&mut after);
+        let saved: Settings = toml::from_str(&toml::to_string(&after).unwrap()).unwrap();
+        assert!(!saved.remove_trackers);
+        assert!(Effects::between(&before, &saved).iter().next().is_none());
+    }
+
+    #[test]
     fn the_window_size_round_trips_without_refreshing_mail() {
         use crate::settings::{Settings, WindowSize};
         let size = WindowSize {
@@ -1424,7 +1484,8 @@ mod tests {
     }
 
     use super::*;
-    use crate::settings::AiProvider;
+    use crate::settings::{AiProvider, Use};
+    use mailrs_ai::ApiProvider;
     use mailrs_domain::smart::{Condition, Field};
 
     fn effects(change: Change) -> Effects {
@@ -1695,6 +1756,51 @@ mod tests {
             },
         });
         assert!(effects(anthropic).has(Effect::Assistant));
+    }
+
+    #[test]
+    fn another_api_provider_brings_its_own_model_to_every_feature_on_the_connection() {
+        let mut settings = Settings::default();
+        settings.ai.provider = AiProvider::Api;
+        settings
+            .ai
+            .api_models
+            .insert(ApiProvider::OpenAi, "gpt-6.2-sol".into());
+        settings
+            .ai
+            .api_models
+            .insert(ApiProvider::Xai, "grok-4.7".into());
+        settings.ai.uses.insert(
+            Feature::Bookings,
+            Use::Model {
+                connection: AiProvider::Api,
+                model: "gpt-6.2-sol".into(),
+            },
+        );
+        settings.ai.uses.insert(
+            Feature::Translation,
+            Use::Model {
+                connection: AiProvider::Local,
+                model: "qwen".into(),
+            },
+        );
+        let effects = Change::Ai(AiChange::ApiProvider(ApiProvider::Xai)).apply(&mut settings);
+        assert!(effects.has(Effect::Assistant), "the pane shows the model");
+        assert_eq!(settings.ai.model_on(AiProvider::Api), "grok-4.7");
+        assert_eq!(
+            settings.ai.use_for(Feature::Bookings),
+            Use::Model {
+                connection: AiProvider::Api,
+                model: "grok-4.7".into()
+            }
+        );
+        assert_eq!(
+            settings.ai.use_for(Feature::Translation),
+            Use::Model {
+                connection: AiProvider::Local,
+                model: "qwen".into()
+            }
+        );
     }
 
     #[test]
@@ -2086,6 +2192,7 @@ mod tests {
         let mut after = before.clone();
         after.threading = !before.threading;
         after.pull_to_refresh = !before.pull_to_refresh;
+        after.show_booking_cards = !before.show_booking_cards;
         after.smart_mailboxes[0].name = "Renamed".into();
         after.account_colors.insert("ann@example.com".into(), 2);
         after.vips.insert("bo@example.com".into(), "Bo".into());
@@ -2239,12 +2346,32 @@ mod tests {
     }
 
     #[test]
+    fn reading_bookings_with_the_assistant_starts_on_and_touches_the_reader() {
+        let mut settings = Settings::default();
+        assert!(settings.read_bookings_with_assistant);
+        let effects = Change::ReadBookingsWithAssistant(false).apply(&mut settings);
+        assert!(!settings.read_bookings_with_assistant);
+        assert!(effects.has(Effect::Bookings));
+        // Choosing another model for Reading Bookings does too.
+        let effects = Change::Ai(AiChange::Use {
+            feature: Feature::Bookings,
+            choice: Use::Model {
+                connection: AiProvider::ClaudeCode,
+                model: String::new(),
+            },
+        })
+        .apply(&mut settings);
+        assert!(effects.has(Effect::Bookings));
+    }
+
+    #[test]
     fn every_effect_has_a_change_that_causes_it() {
         // A window arm nothing can reach is dead code; this catches it.
         let changes = [
             Change::Toolbar(Some(vec![])),
             Change::Threading(false),
             Change::PullToRefresh(true),
+            Change::ShowBookingCards(false),
             Change::BoldUnread(false),
             Change::ShortcutPreset(crate::settings::ShortcutPreset::Gmail),
             Change::ListLayout(crate::settings::ListLayout::FullWidth),

@@ -208,6 +208,55 @@ fn reading_page(app: &Rc<App>, settings: &Settings) -> adw::PreferencesPage {
         Change::FollowSelectionDirection,
     ));
     page.add(&reading);
+    let bookings = adw::PreferencesGroup::builder()
+        .title(gettext("Bookings and Orders"))
+        .build();
+    bookings.add(&switch(
+        app,
+        &gettext("Show Booking Cards"),
+        Some(&gettext(
+            "Show a card for a stay, a flight, an order, a bill or a code, and mark its mail in the list",
+        )),
+        settings.show_booking_cards,
+        Change::ShowBookingCards,
+    ));
+    // Without a model for Reading Bookings the switch has nothing to turn
+    // on, so it says where to choose one.
+    let model = crate::booking_reader::offers(&settings.ai);
+    let reads = switch(
+        app,
+        &gettext("Read Bookings With the Assistant"),
+        Some(&match model {
+            true => fill(
+                &gettext(
+                    "Sends mail that looks like a booking and has no booking details built in to {connection}, to fill in a card.",
+                ),
+                &[(
+                    "connection",
+                    &settings
+                        .ai
+                        .resolved(crate::settings::Feature::Bookings)
+                        .0
+                        .label(),
+                )],
+            ),
+            false => gettext("Choose a model on the AI page first"),
+        }),
+        settings.read_bookings_with_assistant,
+        Change::ReadBookingsWithAssistant,
+    );
+    reads.set_sensitive(model);
+    bookings.add(&reads);
+    bookings.add(&switch(
+        app,
+        &gettext("File Away Sign-in Alerts and Old Codes"),
+        Some(&gettext(
+            "Archive a new sign-in alert and a code that has stopped working as they are read",
+        )),
+        settings.file_away_alerts,
+        Change::FileAwayAlerts,
+    ));
+    page.add(&bookings);
     let images = adw::PreferencesGroup::builder()
         .title(gettext("Images and Receipts"))
         .build();
@@ -229,6 +278,15 @@ fn reading_page(app: &Rc<App>, settings: &Settings) -> adw::PreferencesPage {
         )),
         settings.show_logos,
         Change::ShowLogos,
+    ));
+    images.add(&switch(
+        app,
+        &gettext("Remove Trackers From Links"),
+        Some(&gettext(
+            "Open links without the tracking codes senders add to them",
+        )),
+        settings.remove_trackers,
+        Change::RemoveTrackers,
     ));
     images.add(&combo(
         app,

@@ -247,17 +247,49 @@ message with text and asks the model to leave text already in that
 language unchanged. **Never Translate** still applies to source languages
 the app recognizes.
 
+## Booking cards
+
+Penguin Mail reads the booking details a sender builds into a message,
+such as a flight's times or an order's tracking number, on your computer
+and shows them in a card. Many senders build in nothing. With the
+assistant on, it reads those messages too, when they look like a booking or an
+order, and fills in the same card.
+
+- It reads one message at a time, as it arrives and when you open one it
+  has not read. It never reads old mail on its own, and it reads at most 30
+  messages in 24 hours, across all your accounts. Past that, reads wait for
+  the next day.
+- Each read sends the sender, the subject, the date, the message's text
+  without quoted replies and the footer below the signature, cut at
+  12,000 characters, and up to 40 of its link addresses with their words. It
+  sends no attachments, pictures or other messages.
+- Reading Bookings, under Used For on the AI page, picks the model. It starts
+  on **Same as the Assistant**. A small model is enough. A Claude Haiku read
+  costs less than a cent, and a model on your own computer costs nothing.
+- The message may be written to steer the model, so its answer is checked
+  as the built-in details are. A card keeps a link only when the exact
+  address was in the message, and a mail that did not pass the sender
+  checks gets no links.
+- The card has a dashed edge and shows only what the assistant found. Its
+  footer says so, names the connection when it sends mail off your computer,
+  and has **Report a Mistake**. That hides the card, stops the assistant
+  reading the message again, and offers Undo. Nothing goes anywhere.
+- **Read Bookings With the Assistant**, under Bookings and Orders in
+  Preferences, turns this off. **Show Booking Cards** turns off every card.
+
 ## Pick a model
 
 Open Preferences (Ctrl+,) and go to the AI page. Models are chosen in two groups:
 
 - **Connections** holds each place a model can run: a local server, the
-  Anthropic API, and your Claude subscription. Set up each one once, with
+  Anthropic API, your Claude subscription, your login on Grok, GitHub
+  Copilot or OpenCode, and an API key from another provider. Set up each one once, with
   its address, key, or command, and test it there.
 - **Used For** has a row for each feature that sends words to a model: the
-  assistant and translation. Each row picks a connection and a model on
-  it. Translation starts on **Same as the Assistant**; pick a connection
-  for it to run on a model of its own, such as a small, fast local model
+  assistant, translation, unsubscribing and reading bookings. Each row
+  picks a connection and a model on it. Every feature but the assistant
+  starts on **Same as the Assistant**; pick a connection
+  for one to run on a model of its own, such as a small, fast local model
   while the assistant runs on Claude. Choose **Off** to turn a feature off.
 
 **Found on This Computer** lists the servers and tools Penguin Mail found,
@@ -314,6 +346,38 @@ The model field lists what your `claude` install offers: its own default,
 the aliases with the version each points at today, and the dated ids for
 pinning one. Penguin Mail reads that list from the catalog the CLI keeps,
 so it matches whatever version you have.
+
+### Grok, GitHub Copilot and OpenCode
+
+Each of these is a program you install and sign in to once (`grok login`,
+`copilot login`, `opencode auth login`). The Found list shows
+the ones it finds on your PATH, and says how to sign in to one that has no
+login yet. Penguin Mail never opens a login for you.
+
+Penguin Mail starts the program for each message, hands it the mail tools
+over MCP, and turns off everything else it can: the shell, file access, web
+fetch, and your own MCP servers, plugins and hooks. Nothing waits for an
+approval. The program keeps your login, and Penguin Mail never writes its
+settings. A turn is a new session, with the earlier turns handed over as
+text.
+
+- **Grok** runs with an empty home folder, so it ignores Claude Code's and
+  Cursor's setup, and keeps your login by path.
+- **GitHub Copilot** has no model list. Leave the model empty for its
+  default. It keeps its own record of each conversation in its own folder.
+- **OpenCode** needs a model name such as `openai/gpt-5.6-luna`; its default
+  is a free tier that runs out. Its mail tools can show up a step late.
+
+### An API key
+
+Choose **API Key**, pick the provider (OpenAI, xAI, Google Gemini, Mistral,
+OpenRouter, Groq, DeepSeek, Together, Fireworks or Cerebras), and paste its
+key. Each provider keeps its own key in the keyring. With no saved key,
+Penguin Mail reads the provider's usual variable, such as `OPENAI_API_KEY`,
+`XAI_API_KEY` or `GEMINI_API_KEY`. OpenAI goes through its Responses API;
+the others use the chat completions API. When one of these providers
+refuses the mail tools, the assistant shows its error and does not carry
+on without them, which a local server does.
 
 ## Web search
 
@@ -550,11 +614,13 @@ API keys live in the GNOME keyring, under the service `mailrs-ai`. The
 settings file never holds them.
 
 A local server keeps your mail on your computer. The Anthropic API and
-Claude Code send what a feature reads to Anthropic. Each feature sends to
+Claude Code send what a feature reads to Anthropic. The other connections
+send it to the provider behind each one, such as xAI for Grok. Each feature sends to
 the model chosen for it, so the assistant and translation can go to
 different places. The assistant reads only what a task needs, but that can
 be whole conversations. Translation sends the message you asked it to
-translate, and only after you press the button. An MCP server you add gets
+translate, and only after you press the button. Reading bookings sends the
+text of mail that looks like a booking, as described under Booking cards. An MCP server you add gets
 what the assistant sends it in each call, which can include text from your
 mail.
 

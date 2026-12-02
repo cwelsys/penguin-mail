@@ -7,12 +7,18 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### New
 
+- Use the assistant, translation and the other AI features with more providers. Grok, GitHub Copilot and OpenCode work through the login you already have on your computer, and each runs with only Penguin Mail's own mail tools, never a shell, your files or your other servers. The new API Key connection takes a key from OpenAI, xAI, Google Gemini, Mistral, OpenRouter, Groq, DeepSeek, Together, Fireworks or Cerebras and keeps it in your credential store. Found on This Computer now lists the tools you have signed in to and the keys in your environment.
 - Let Claude Desktop, Claude Code and other MCP apps on your computer read, search, send, move, flag and delete mail, and read and change calendar events and contacts, by turning on Let Other AI Apps Use Penguin Mail on the AI page in Preferences and pasting the settings it shows. It is off until you turn it on, nothing asks first, and only programs you run can reach it.
 - See a sender's logo in place of their initials, in the message list and on each message in a conversation, for mail that passed the sender checks. Penguin Mail looks a logo up once for each sender domain, never for each message, and tells the sender nothing about your mail. Turn it off with Show Sender Logos in Preferences.
 - Choose your own keyboard shortcuts in Preferences, on the new Keyboard page: press a row, press the key you want, and swap it with the shortcut that already has it. Start from Gmail's single-letter keys or Penguin Mail's, and reset everything with one button.
 - Show each message on one line, with the sender, subject, a dimmed preview and the date, by choosing Compact list density in Preferences. Hover the sender to see the address.
 - Let the message list fill the window and open a conversation at full width, with the back button or Escape returning to the list, by choosing Full Window Width for the list layout in Preferences.
 - Mail about a stay, a flight, an order, a train or bus ticket, a rental car, a ride, a table, a ticket, an appointment, a bill or a subscription shows its dates and times in the message list, with a mark beside the subject. Penguin Mail reads the details on your computer, with no network and no assistant.
+- Those messages also show a card in the reading pane: dates, times, codes and the next step, with buttons to add the trip to a calendar you pick, open a map, check in, show a boarding pass code, track a parcel, pay a bill or set a reminder. A one-time code shows large with a Copy Code button, also on its notification. Sign-in alerts, codes and account links appear only when the sender signed the mail, and Show Booking Cards in Preferences turns every card off.
+- Add a hotel stay or a flight to your calendar from its card. Once it is there the card says Show in Calendar, a later mail that changes the booking offers Update Calendar, and a cancelled booking offers Remove from Calendar.
+- With the assistant on, bookings without built-in details get a card too.
+- Flight cards show delays and gate changes.
+- Right-click a link in a message, or press the Menu key on it, to copy the link or its address, and to copy it without the tracking codes senders add when it has any. Penguin Mail also strips those codes from a link you click, which you can turn off with Remove Trackers From Links in Preferences.
 - Mute the notifications of one account's Inbox from its menu in the sidebar. The mail still arrives and counts as unread.
 - Each message in an open conversation has a More Actions button on its header, opening the same menu as a right click: reply, forward, archive, move, delete, mark read or unread, and flag.
 - Sort the message list by date, sender or subject, either way round, from the button beside Filter in the list header. The choice stays for every mailbox, and server-listed views such as search and smart mailboxes keep their own order.
@@ -60,6 +66,13 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- On macOS, right-clicking a link or text inside a message opens Penguin Mail's link or message menu instead of selecting the word under the pointer and opening WebKit's menu.
+- Right-clicking a message or pressing its menu button now opens the message menu on IMAP, POP3, and Microsoft 365 accounts whose message ids contain slashes, non-ASCII characters, or `=`.
+- Link previews for IP-address links show the full host (such as `192.168.0.1`) instead of the last two octets.
+- Show event reminders and mail notifications from the Snap on GNOME, where the desktop portal refused them as an unknown app, and keep a reminder the desktop refused due until its event ends, so a later check or a restart posts it instead of skipping it as shown.
+- Typing a time such as 17:00 in the Start or End time list of the event editor now narrows the list to that time.
+- A calendar file Penguin Mail cannot read says "Could Not Read This Calendar File" and where the problem is, instead of "No Events in This File".
+- A one-off Outlook or Microsoft 365 event keeps the time zone it was made in, and the event editor names that zone beside the start and end times when it differs from your computer's. Events already synced keep their stored zone until they change on the server.
 - A picture inside a message shows when the message refers to it as `CID:` in capital letters; it stayed blank before.
 - On a desktop other than GNOME, such as KDE Plasma, the calendar's Automatic clock follows your region's 12-hour or 24-hour format instead of always showing 24-hour.
 - When the message list is scrolled to the top and new mail arrives, the list stays at the top so the new mail shows. A list you scrolled down stays where it is.

@@ -1,7 +1,7 @@
 //! Sync for one account: window loading, history replay, thread and body
 //! fetches, and triage. Each file adds methods to `AccountSync`.
 
-mod bookings;
+pub(crate) mod bookings;
 pub(crate) mod carry;
 mod fetch;
 mod held;
@@ -11,6 +11,7 @@ mod listed;
 mod muted;
 mod outbox;
 mod prefetch;
+pub(crate) mod reader;
 mod receipts;
 mod snapshot;
 mod space;

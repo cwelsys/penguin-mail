@@ -13,6 +13,7 @@ use crate::protection::run::{Claimed, Installed};
 use crate::protection::{self, Engine, Mark};
 use crate::translation::{Body, Language, Prose, Translation};
 
+mod bookings;
 mod inline;
 pub mod loose;
 mod page;
@@ -115,6 +116,9 @@ pub struct OpenThread {
     /// The message the receipt card asks about, and whether its answer is
     /// on its way. `None` while the card is down.
     receipt_card: Option<(String, bool)>,
+    /// The booking and account cards, and the message they sit in. `None`
+    /// while there are none.
+    cards: Option<(String, Vec<mailrs_client::render::cards::Card>)>,
     /// The messages whose receipt card was answered while this thread
     /// was open. A store read that started before the answer was kept
     /// still says "not answered", and must not bring the card back.
@@ -178,6 +182,7 @@ impl OpenThread {
             loose: None,
             invitation_at: None,
             receipt_card: None,
+            cards: None,
             receipts_answered: HashSet::new(),
             reports: HashMap::new(),
             cleaned: HashMap::new(),
@@ -699,6 +704,7 @@ mod tests {
             loose: None,
             invitation_at: None,
             receipt_card: None,
+            cards: None,
             receipts_answered: HashSet::new(),
             reports: HashMap::new(),
             cleaned: HashMap::new(),
@@ -905,6 +911,41 @@ mod tests {
             email: sender.to_string(),
         });
         meta
+    }
+
+    #[test]
+    fn a_reported_card_goes_back_only_to_a_message_of_its_own_thread() {
+        use mailrs_client::render::cards::Card;
+        use mailrs_domain::booking::{Booking, Key, Kind, Links, Source, State, Stay, Tag};
+        let card = Card {
+            id: 7,
+            booking: Booking {
+                key: Key::new(Tag::Stay, "a.example", Some("1"), ""),
+                kind: Kind::Stay(Stay::default()),
+                state: State::Confirmed,
+                source: Source::Assistant,
+                verified: true,
+                version_at: 0,
+                links: Links::default(),
+                before: vec![],
+            },
+            file: None,
+            synced: None,
+            reader: None,
+            status: vec![],
+        };
+        let mut open = thread(vec![message("m1", false)]);
+        open.take_cards("m1".into(), vec![card]);
+        let (at, taken) = open.take_card(7).expect("the page held it");
+        assert_eq!(at, "m1");
+        assert!(open.cards_of("m1").is_empty());
+        open.restore_card("elsewhere".into(), taken.clone());
+        assert!(
+            open.cards_of("elsewhere").is_empty(),
+            "not a message of this thread"
+        );
+        open.restore_card(at, taken);
+        assert_eq!(open.cards_of("m1").len(), 1);
     }
 
     #[test]

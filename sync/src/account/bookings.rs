@@ -16,6 +16,20 @@ use mailrs_store::{accounts, bodies, bookings, jmap, messages, servers};
 use super::AccountSync;
 use crate::{BackendError, SyncError, now_millis};
 
+/// Whether arriving mail is read for bookings at all, and whether sign-in
+/// alerts and expired codes are filed away as they are read. The window
+/// sets them from the preferences.
+static READING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+static FILE_AWAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_reading(on: bool) {
+    READING.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn set_file_away(on: bool) {
+    FILE_AWAY.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// How far back arrival reading looks.
 const REACH: i64 = 60 * 24 * 60 * 60 * 1000;
 /// The newest messages one tick looks over.
@@ -49,7 +63,7 @@ fn host_of(url: &str) -> Option<String> {
 
 /// Files `found` from one message, and returns the id of each booking the
 /// message now carries.
-fn file(
+pub(super) fn file(
     conn: &rusqlite::Connection,
     account_id: AccountId,
     message_id: &str,
@@ -58,8 +72,12 @@ fn file(
     let mut filed = Vec::new();
     for (position, mut booking) in found.into_iter().enumerate() {
         let mut existing = bookings::find(conn, account_id, &booking.key)?;
+        // A model's answer joins a booking by its exact key only: a trip
+        // another sender's mail made is not found by its legs, which would
+        // let a stranger's mail change it.
         if existing.is_none()
             && booking.verified
+            && booking.source != mailrs_domain::booking::Source::Assistant
             && let (Kind::Flight(trip), Some(code)) = (&booking.kind, booking.key.given())
         {
             let legs: Vec<String> = trip.legs.iter().map(|leg| leg.key()).collect();
@@ -70,16 +88,30 @@ fn file(
                 booking.key = row.booking.key.clone();
             }
         }
-        let id = match (
-            booking::merge(existing.as_ref().map(|r| &r.booking), booking.clone()),
-            &existing,
-        ) {
+        let merged = booking::merge(existing.as_ref().map(|r| &r.booking), booking.clone());
+        let id = match (&merged, &existing) {
             (Some(next), row) => {
-                bookings::save(conn, account_id, row.as_ref().map(|r| r.id), &next)?
+                bookings::save(conn, account_id, row.as_ref().map(|r| r.id), next)?
             }
             (None, Some(row)) => Some(row.id),
             (None, None) => None,
         };
+        // Mail about a flight the store already knew says how it is going.
+        // A newer mail is read against the booking; an older one, read
+        // after a newer, is the schedule the booking now differs from.
+        if let (Some(id), Some(row)) = (id, &existing) {
+            let known = bookings::statuses(conn, id)?;
+            let said = match &merged {
+                Some(next) => booking::status::update(&row.booking, next, &booking, &known),
+                None if booking.version_at < row.booking.version_at => {
+                    booking::status::update(&booking, &row.booking, &row.booking, &known)
+                }
+                None => Vec::new(),
+            };
+            for (leg, state) in said {
+                bookings::set_status(conn, id, &leg, &state, now_millis())?;
+            }
+        }
         if let Some(id) = id {
             bookings::link(conn, account_id, message_id, id, position)?;
             filed.push(id);
@@ -89,14 +121,21 @@ fn file(
 }
 
 impl AccountSync {
-    /// Reads `body` of `message_id` for bookings and files what it finds.
-    /// Records the read, so nobody reads the message twice. Returns how
-    /// many bookings the message carries.
-    pub async fn file_bookings(
+    /// The message's store record, its account and what its markup cannot
+    /// vouch for, which is whose domain signed it. `None` for a message
+    /// that is gone; the mail is `None` when no registrable domain sent it.
+    pub(super) async fn read_context(
         &self,
         message_id: &str,
         body: &MessageBody,
-    ) -> Result<usize, SyncError> {
+    ) -> Result<
+        Option<(
+            mailrs_domain::MessageMeta,
+            mailrs_domain::Account,
+            Option<Mail>,
+        )>,
+        SyncError,
+    > {
         let (account_id, id) = (self.account_id, message_id.to_string());
         let (meta, account, host) = self
             .db
@@ -116,17 +155,14 @@ impl AccountSync {
             })
             .await?;
         let (Some(meta), Some(account)) = (meta, account) else {
-            return Ok(0);
+            return Ok(None);
         };
         let from = meta
             .from
             .as_ref()
             .map(|a| a.email.as_str())
             .unwrap_or_default();
-        let Some(from_domain) = registrable(from) else {
-            return self.record_read(message_id, "none", 0).await.map(|()| 0);
-        };
-        let mail = Mail {
+        let mail = registrable(from).map(|from_domain| Mail {
             verified: booking::verified(
                 &booking::Receiver {
                     provider: account.provider,
@@ -137,6 +173,29 @@ impl AccountSync {
             ),
             from_domain,
             date: meta.date,
+        });
+        Ok(Some((meta, account, mail)))
+    }
+
+    /// Reads `body` of `message_id` for bookings and files what it finds.
+    /// Records the read, so nobody reads the message twice. Returns how
+    /// many bookings the message carries.
+    pub async fn file_bookings(
+        &self,
+        message_id: &str,
+        body: &MessageBody,
+    ) -> Result<usize, SyncError> {
+        let account_id = self.account_id;
+        let Some((meta, account, mail)) = self.read_context(message_id, body).await? else {
+            return Ok(0);
+        };
+        let from = meta
+            .from
+            .as_ref()
+            .map(|a| a.email.as_str())
+            .unwrap_or_default();
+        let Some(mail) = mail else {
+            return self.record_read(message_id, "none", 0).await.map(|()| 0);
         };
         let mut found = Vec::new();
         if let Some(html) = &body.html {
@@ -184,21 +243,39 @@ impl AccountSync {
         // The same booking read from the markup and from a pass is one.
         let mut found = booking::group(found);
         found.truncate(16);
+        // A sign-in alert, and a code that has already stopped working, are
+        // mail nobody needs to keep in the Inbox.
+        let file_away = FILE_AWAY.load(std::sync::atomic::Ordering::Relaxed)
+            && found.iter().any(|b| match &b.kind {
+                Kind::SignIn(_) => true,
+                Kind::Code(code) => code.expires.is_some_and(|at| at < now_millis()),
+                _ => false,
+            });
         let names: Vec<&str> = body
             .attachments
             .iter()
             .map(|a| a.filename.as_str())
             .collect();
         let own = [account.email.clone()];
-        let asks = likely(
-            &Meta {
-                from,
-                subject: &meta.subject,
-                own: &own,
-                roles: &[],
-            },
-            &names,
-        );
+        // Mail in Junk, Trash, Sent or Drafts is never sent to a model.
+        let kept_out = [
+            mailrs_domain::Role::Junk,
+            mailrs_domain::Role::Trash,
+            mailrs_domain::Role::Sent,
+            mailrs_domain::Role::Drafts,
+        ]
+        .into_iter()
+        .any(|role| meta.in_role(role));
+        let asks = !kept_out
+            && likely(
+                &Meta {
+                    from,
+                    subject: &meta.subject,
+                    own: &own,
+                    roles: &[],
+                },
+                &names,
+            );
         let (key, text_id) = (self.account_id, message_id.to_string());
         let (filed, threads) = self
             .db
@@ -219,10 +296,14 @@ impl AccountSync {
             tracing::debug!(account = account_id, filed, "filed bookings from a message");
             self.emit_threads(threads);
         }
+        if file_away && meta.in_role(mailrs_domain::Role::Inbox) {
+            self.triage_thread(&meta.thread_id, &crate::TriageAction::Archive)
+                .await?;
+        }
         Ok(filed)
     }
 
-    async fn record_read(
+    pub(super) async fn record_read(
         &self,
         message_id: &str,
         outcome: &'static str,
@@ -237,7 +318,7 @@ impl AccountSync {
 
     /// A body to read: the stored one when it carries what the provider
     /// said about the signature, else a fresh one, which is stored too.
-    async fn body_to_read(&self, message_id: &str) -> Result<MessageBody, SyncError> {
+    pub(super) async fn body_to_read(&self, message_id: &str) -> Result<MessageBody, SyncError> {
         let (account_id, key) = (self.account_id, message_id.to_string());
         let cached = self
             .db
@@ -264,6 +345,9 @@ impl AccountSync {
     /// Returns whether more wait. A transient or sign-in failure leaves the
     /// message untried so the engine's backoff can retry it.
     pub(crate) async fn bookings_step(&self) -> Result<bool, SyncError> {
+        if !READING.load(std::sync::atomic::Ordering::Relaxed) {
+            return Ok(false);
+        }
         let local = self.mail.capabilities().local_mailboxes;
         // Offline fetches fail for no fault of the message, so they are not
         // counted: wait for the network.
@@ -341,7 +425,160 @@ impl AccountSync {
                 }
             }
         }
-        Ok(more)
+        // The assistant reads what the markup and the rules left, when the
+        // reader has turned it on.
+        let asking = match super::reader::reader() {
+            Some(reader) => self.assistant_step(reader.as_ref()).await?,
+            None => false,
+        };
+        Ok(more || asking)
+    }
+
+    /// The booking cards of an open thread: files what its bodies hold when
+    /// no read has looked at their messages yet, so mail opened before the
+    /// arrival step reached it still gets its cards, then answers the
+    /// newest message of the thread that carries bookings, with them.
+    pub async fn open_bookings(
+        &self,
+        thread_id: &str,
+        bodies: Vec<(String, std::sync::Arc<MessageBody>)>,
+    ) -> Result<Option<(String, Vec<bookings::Row>)>, SyncError> {
+        let reader = super::reader::reader();
+        self.open_bookings_with(thread_id, bodies, reader.as_deref())
+            .await
+    }
+
+    pub(crate) async fn open_bookings_with(
+        &self,
+        thread_id: &str,
+        bodies: Vec<(String, std::sync::Arc<MessageBody>)>,
+        reader: Option<&dyn super::reader::BookingReader>,
+    ) -> Result<Option<(String, Vec<bookings::Row>)>, SyncError> {
+        let account_id = self.account_id;
+        for (message_id, body) in bodies {
+            let id = message_id.clone();
+            let seen = self
+                .db
+                .read(move |c| bookings::outcome(c, account_id, &id))
+                .await?;
+            // The arrival step skips mail that does not look like a booking,
+            // but an opened body is here already, so it is read after all.
+            if seen.is_none_or(|(outcome, _)| outcome == "skip") {
+                self.file_bookings(&message_id, &body).await?;
+            }
+            // A likely message the markup could not read goes to the
+            // assistant now, however old it is: its reader has opened it.
+            if let Some(reader) = reader {
+                self.read_by_assistant(reader, &message_id, &body).await?;
+            }
+        }
+        let thread = thread_id.to_string();
+        Ok(self
+            .db
+            .read(move |c| {
+                let Some(message) = bookings::carrier_in(c, account_id, &thread)? else {
+                    return Ok(None);
+                };
+                let mut rows: Vec<_> = bookings::for_message(c, account_id, &message)?
+                    .into_iter()
+                    .filter(|row| !row.hidden)
+                    .collect();
+                bookings::with_synced(c, &mut rows)?;
+                bookings::with_status(c, &mut rows)?;
+                Ok(Some((message, rows)))
+            })
+            .await?)
+    }
+
+    /// The code a notification may offer to copy: the one the booking scan
+    /// accepted for `message_id`, which means its sender signed the mail,
+    /// and which has not run out. A message nobody has scanned yet is
+    /// scanned first, since the notification comes before the arrival
+    /// step. `None` when cards are off, the mail has no accepted code, or
+    /// the body cannot be fetched now.
+    pub async fn notice_code(&self, message_id: &str) -> Option<String> {
+        if !READING.load(std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        let (account_id, id) = (self.account_id, message_id.to_string());
+        let seen = self
+            .db
+            .read(move |c| bookings::outcome(c, account_id, &id))
+            .await
+            .ok()?;
+        if seen.is_none_or(|(outcome, _)| outcome == "skip") {
+            let body = self.body(message_id).await.ok()?;
+            self.file_bookings(message_id, &body).await.ok()?;
+        }
+        let id = message_id.to_string();
+        let rows = self
+            .db
+            .read(move |c| bookings::for_message(c, account_id, &id))
+            .await
+            .ok()?;
+        let now = now_millis();
+        rows.into_iter()
+            .filter(|row| !row.hidden)
+            .find_map(|row| match row.booking {
+                Booking {
+                    verified: true,
+                    kind: Kind::Code(code),
+                    ..
+                } if code.expires.is_none_or(|at| at > now) => Some(code.code),
+                _ => None,
+            })
+    }
+
+    /// Hides booking `id`: its cards and its list mark go, and the store
+    /// keeps what it knows.
+    pub async fn hide_booking(&self, id: i64) -> Result<(), SyncError> {
+        let account_id = self.account_id;
+        let threads = self
+            .db
+            .write(move |c| {
+                bookings::set_hidden(c, id, true)?;
+                bookings::threads_of(c, account_id, &[id])
+            })
+            .await?;
+        self.emit_threads(threads);
+        Ok(())
+    }
+
+    /// The booking `id` as the store holds it.
+    pub async fn booking(&self, id: i64) -> Result<Option<Booking>, SyncError> {
+        Ok(self
+            .db
+            .read(move |c| bookings::get(c, id))
+            .await?
+            .map(|row| row.booking))
+    }
+
+    /// The events filed for booking `id`.
+    pub async fn booking_events(&self, id: i64) -> Result<Vec<bookings::Filed>, SyncError> {
+        Ok(self.db.read(move |c| bookings::events_of(c, id)).await?)
+    }
+
+    /// Records that `filed` are the calendar events of booking `id` as of
+    /// its version `synced_at`.
+    pub async fn booking_filed(
+        &self,
+        id: i64,
+        synced_at: i64,
+        filed: Vec<bookings::Filed>,
+    ) -> Result<(), SyncError> {
+        let account_id = self.account_id;
+        self.db
+            .write(move |c| bookings::link_events(c, account_id, id, synced_at, &filed))
+            .await?;
+        Ok(())
+    }
+
+    /// Forgets the calendar events of booking `id`.
+    pub async fn booking_unfiled(&self, id: i64) -> Result<(), SyncError> {
+        self.db
+            .write(move |c| bookings::unlink_events(c, id))
+            .await?;
+        Ok(())
     }
 
     /// Drops what the store keeps for bookings past their time.

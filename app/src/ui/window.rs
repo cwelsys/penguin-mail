@@ -52,6 +52,7 @@ mod aftermath;
 mod arrange;
 mod assistant;
 mod attachments;
+mod cards;
 mod categories;
 mod column_width;
 mod customize_mailboxes;
@@ -66,6 +67,7 @@ mod hide_my_email;
 mod images;
 mod in_flight;
 mod invitation;
+mod link_menu;
 mod listing;
 mod loose;
 mod message_menu;
@@ -1285,6 +1287,8 @@ impl MainWindow {
         let settings = window.settings();
         window.conversation.set_toolbar(settings.toolbar.as_deref());
         window.list.set_pull_to_refresh(settings.pull_to_refresh);
+        crate::booking_reader::apply(&settings, window.core.demo);
+        crate::ui::thread_row::show_booking_marks(settings.show_booking_cards);
         window.list.set_appearance(
             settings.preview_lines,
             settings.list_density,
@@ -2065,6 +2069,7 @@ impl MainWindow {
             Action::Summarize => self.analyze(view, crate::assistant::Analysis::Summarize),
             Action::Explain => self.analyze(view, crate::assistant::Analysis::Explain),
             Action::Receipt { message_id, send } => self.answer_receipt(view, message_id, send),
+            Action::Card(act) => self.card_action(view, act),
             Action::Reply(kind) => self.reply(view, kind),
             Action::EditDraft => self.edit_draft_from(view),
             Action::Archive
@@ -2107,6 +2112,13 @@ impl MainWindow {
             Action::MessageMenu { message_id, x, y } => {
                 self.open_message_menu(view, &message_id, x, y)
             }
+            Action::LinkMenu {
+                message_id,
+                href,
+                x,
+                y,
+            } => self.open_link_menu(view, &message_id, &href, x, y),
+            Action::OpenLink(href) => self.open_link(view, &href),
             Action::Translate => self.translate_message(view),
             Action::NeverTranslate(language) => self.never_translate(language),
         }
@@ -4392,12 +4404,63 @@ impl MainWindow {
                                         index,
                                     );
                                 }
+                                if let Ok(how) = std::env::var("MAILRS_DEMO_CARD") {
+                                    replier.demo_link_card(&how, 0);
+                                }
                                 replier.run_demo_action();
                             },
                         );
                     }
                 });
             }
+        });
+    }
+
+    /// `MAILRS_DEMO_CARD=linked|stale|report`: files a calendar link for the
+    /// open thread's first card, as if its events had been added from the
+    /// version it shows (`linked`) or from an older one (`stale`), or
+    /// presses Report a Mistake on it (`report`), once the card is on the
+    /// page.
+    fn demo_link_card(self: &Rc<Self>, how: &str, tries: u32) {
+        let (stale, how) = (how == "stale", how.to_string());
+        let this = Rc::clone(self);
+        glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || {
+            let card = this
+                .conversation
+                .read(|open| open.first_card().map(|card| (open.account_id, card)))
+                .flatten();
+            let Some((account_id, (id, version))) = card else {
+                if tries < 40 {
+                    this.demo_link_card(&how, tries + 1);
+                }
+                return;
+            };
+            if how == "report" {
+                let view = Rc::clone(&this.conversation);
+                this.card_action(&view, mailrs_client::render::cards::Act::Report(id));
+                return;
+            }
+            let synced = if stale { 1 } else { version };
+            let filed = vec![mailrs_store::bookings::Filed {
+                part: String::new(),
+                calendar: "primary".into(),
+                uid: "booking-demo@penguin-mail".into(),
+                event_id: "demo".into(),
+                event_start: 0,
+            }];
+            let window = Rc::clone(&this);
+            glib::spawn_future_local(async move {
+                let Some(sync) = window.core.account(account_id) else {
+                    return;
+                };
+                let _ = window
+                    .core
+                    .call_for(account_id, async move {
+                        sync.booking_filed(id, synced, filed).await
+                    })
+                    .await;
+                window.conversation.card_synced(id, Some(synced));
+            });
         });
     }
 
@@ -4685,6 +4748,11 @@ impl MainWindow {
         match effect {
             Effect::ListShape => self.listing.change(|screen| Some(screen.list_shape())),
             Effect::PullToRefresh => self.list.set_pull_to_refresh(settings.pull_to_refresh),
+            Effect::Bookings => {
+                crate::booking_reader::apply(&settings, self.core.demo);
+                crate::ui::thread_row::show_booking_marks(settings.show_booking_cards);
+                self.list.rebind();
+            }
             Effect::Accounts => self.refresh_accounts(Reload::Yes),
             Effect::RowAppearance => {
                 if let Some(app) = self.app.upgrade() {

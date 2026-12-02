@@ -67,6 +67,8 @@ pub enum Action {
         message_id: String,
         send: bool,
     },
+    /// A button of a booking or account card.
+    Card(mailrs_client::render::cards::Act),
     Reply(ReplyKind),
     EditDraft,
     Archive,
@@ -112,6 +114,19 @@ pub enum Action {
         x: f64,
         y: f64,
     },
+    /// A web link the reader clicked in a message body.
+    OpenLink(String),
+    /// The menu for a web or mail link in a message body, asked for by a
+    /// right click or the Menu key at the focused link. Carries the enclosing
+    /// `message_id` so the window can fall back to the message menu when
+    /// `href` has no usable address. The point is in the web view's own
+    /// coordinates.
+    LinkMenu {
+        message_id: String,
+        href: String,
+        x: f64,
+        y: f64,
+    },
     /// The translation card's button: translate the open message, or turn
     /// the translation it already has over.
     Translate,
@@ -131,14 +146,20 @@ pub enum Action {
 /// already intercepts, by clicking a link the way the page's own links are
 /// clicked.
 ///
-/// The `.menu` button on each message's header asks the same way.
+/// The `.menu` button on each message's header asks the same way. A web or
+/// mail link in an open message's body asks for its own menu through
+/// `mailrs:link/`, at the pointer, or at the focused link for the Menu key.
 ///
 /// A right click over selected words keeps WebKit's own menu, so Copy
-/// still works on a quotation the reader picked out.
+/// still works on a quotation the reader picked out. On macOS, WKWebView
+/// selects the word or link under the pointer between `mousedown` and
+/// `contextmenu`; recording whether text was already selected on press
+/// allows the script to clear that automatic selection and open our menu
+/// instead.
 const MENU_SCRIPT: &str = r#"(function () {
   var asked = 0;
   var ask = function (article, x, y) {
-    var id = article.id.substring(2);
+    var id = encodeURIComponent(article.id.substring(2));
     var link = document.createElement('a');
     link.href = 'mailrs:menu/' + id + '/' + Math.round(x) + '/' + Math.round(y) +
       '/' + (++asked);
@@ -146,11 +167,119 @@ const MENU_SCRIPT: &str = r#"(function () {
     link.click();
     link.remove();
   };
+  var rangeNonEmpty = function (ranges) {
+    return Boolean(
+      ranges && ranges.length &&
+      (ranges[0].startContainer !== ranges[0].endContainer ||
+       ranges[0].startOffset !== ranges[0].endOffset)
+    );
+  };
+  var hasSelection = function (path) {
+    var sel = window.getSelection && window.getSelection();
+    if (sel && (String(sel) || sel.type === 'Range' || sel.isCollapsed === false)) return true;
+    if (!path) return false;
+    for (var i = 0; i < path.length; i++) {
+      var node = path[i];
+      if (!(node instanceof ShadowRoot)) continue;
+      if (node.getSelection && String(node.getSelection())) return true;
+      if (sel && typeof sel.getComposedRanges === 'function') {
+        try {
+          if (rangeNonEmpty(sel.getComposedRanges({ shadowRoots: [node] }))) return true;
+        } catch (_) {}
+        try {
+          if (rangeNonEmpty(sel.getComposedRanges(node))) return true;
+        } catch (_) {}
+      }
+    }
+    return false;
+  };
+  var clearSelection = function (path) {
+    var sel = window.getSelection && window.getSelection();
+    if (sel && sel.removeAllRanges) sel.removeAllRanges();
+    if (!path) return;
+    for (var i = 0; i < path.length; i++) {
+      var node = path[i];
+      if (node instanceof ShadowRoot && node.getSelection) {
+        var shadowSel = node.getSelection();
+        if (shadowSel && shadowSel.removeAllRanges) shadowSel.removeAllRanges();
+      }
+    }
+  };
+  var selectedAtPress = null;
+  document.addEventListener('mousedown', function (event) {
+    var menuPress = event.button === 2 || (event.button === 0 && event.ctrlKey);
+    selectedAtPress = menuPress ? hasSelection(event.composedPath()) : null;
+  }, true);
+  document.addEventListener('keydown', function () { selectedAtPress = null; }, true);
+  window.addEventListener('blur', function () { selectedAtPress = null; });
+  var hasUserSelection = function (path) {
+    var before = selectedAtPress;
+    selectedAtPress = null;
+    if (!hasSelection(path)) return false;
+    if (before !== false) return true;
+    clearSelection(path);
+    return false;
+  };
+  // Exposed for the WebKit checks in checks.rs.
+  window.mailrsHasSelection = hasSelection;
   var messageAt = function (node) {
     return node && node.closest ? node.closest('.message') : null;
   };
+  var supportedLink = function (link) {
+    return Boolean(link && link.href && /^(https?|mailto):/i.test(link.href.trim()));
+  };
+  var expandedArticle = function (node) {
+    if (!(node instanceof Element) || node.getRootNode() !== document ||
+        !node.classList.contains('body')) {
+      return null;
+    }
+    return node.closest ? node.closest('.message.expanded') : null;
+  };
+  // A web or mail link inside an open message's body, paired with its article
+  // so Rust can fall back to the message menu if the href is unusable. Walking
+  // composedPath() crosses shadow roots and handles text nodes.
+  var bodyLinkIn = function (path) {
+    var link = null;
+    for (var i = 0; i < path.length; i++) {
+      var node = path[i];
+      if (!link && node instanceof HTMLAnchorElement && node.hasAttribute('href')) {
+        link = node;
+      }
+      var article = expandedArticle(node);
+      if (article) return supportedLink(link) ? { link: link, article: article } : null;
+    }
+    return null;
+  };
+  var bodyLink = function (node) {
+    var link = node && node.closest ? node.closest('a[href]') : null;
+    if (!supportedLink(link)) return null;
+    var root = link.getRootNode();
+    var host = root instanceof ShadowRoot ? root.host : link;
+    var body = host.closest && host.closest('.message.expanded .body');
+    var article = body ? messageAt(body) : null;
+    return article ? { link: link, article: article } : null;
+  };
+  var clamp = function (value, max) {
+    return Math.max(0, Math.min(value, max));
+  };
+  var askLink = function (article, link, x, y) {
+    var id = encodeURIComponent(article.id.substring(2));
+    var anchor = document.createElement('a');
+    anchor.href = 'mailrs:link/' + id + '/' + Math.round(x) + '/' + Math.round(y) + '/' +
+      (++asked) + '/' + encodeURIComponent(link.href);
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+  };
   document.addEventListener('contextmenu', function (event) {
-    if (String(window.getSelection())) return;
+    var path = event.composedPath();
+    if (hasUserSelection(path)) return;
+    var target = bodyLinkIn(path);
+    if (target) {
+      event.preventDefault();
+      askLink(target.article, target.link, event.clientX, event.clientY);
+      return;
+    }
     var article = messageAt(event.target);
     if (!article) return;
     event.preventDefault();
@@ -166,6 +295,26 @@ const MENU_SCRIPT: &str = r#"(function () {
     ask(messageAt(button), box.right, box.bottom + 2);
   });
   window.mailrsMenuKey = function () {
+    var active = document.activeElement;
+    while (active && active.shadowRoot && active.shadowRoot.activeElement) {
+      active = active.shadowRoot.activeElement;
+    }
+    var target = bodyLink(active);
+    if (target) {
+      var at = target.link.getBoundingClientRect();
+      if (at.width !== 0 || at.height !== 0) {
+        var offscreen = at.top < 0 || at.left < 0 ||
+          at.bottom > window.innerHeight || at.right > window.innerWidth;
+        if (offscreen && target.link.scrollIntoView) {
+          target.link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+          at = target.link.getBoundingClientRect();
+        }
+        var x = clamp(at.left, window.innerWidth || at.left);
+        var y = clamp(at.bottom + 2, window.innerHeight || (at.bottom + 2));
+        askLink(target.article, target.link, x, y);
+        return;
+      }
+    }
     var article = messageAt(document.activeElement) ||
       document.querySelector('.message.expanded');
     if (!article) return;
@@ -1015,6 +1164,7 @@ impl ConversationView {
     /// asked from. The page measures in CSS pixels and the widget in its
     /// own, so the zoom level stands between the two.
     pub fn popup_message_menu(&self, model: &gio::Menu, x: f64, y: f64) {
+        super::link_preview::clear(&self.webview);
         let zoom = self.webview.zoom();
         let at = ((x * zoom) as i32, (y * zoom) as i32);
         self.menu_at.set(at);
@@ -1578,6 +1728,64 @@ impl ConversationView {
         }
     }
 
+    /// Puts the booking and account cards in the message they belong to.
+    pub fn bookings_known(
+        &self,
+        message_id: String,
+        cards: Vec<mailrs_client::render::cards::Card>,
+    ) {
+        if self
+            .change(|open| open.take_cards(message_id, cards))
+            .is_some()
+        {
+            self.render(false);
+        }
+    }
+
+    /// Redraws booking `id`'s card for its calendar events now filed from
+    /// version `synced`, or gone with `None`.
+    pub fn card_synced(&self, id: i64, synced: Option<i64>) {
+        if self.change(|open| open.card_synced(id, synced)) == Some(true) {
+            self.render(false);
+        }
+    }
+
+    /// Takes booking `id`'s card off the page.
+    pub fn hide_card(&self, id: i64) {
+        if self.change(|open| open.hide_card(id)) == Some(true) {
+            self.render(false);
+        }
+    }
+
+    /// Takes booking `id`'s card off the page and gives it back, with its
+    /// message, so a report can put it back.
+    pub fn take_card(&self, id: i64) -> Option<(String, mailrs_client::render::cards::Card)> {
+        let taken = self.change(|open| open.take_card(id)).flatten();
+        if taken.is_some() {
+            self.render(false);
+        }
+        taken
+    }
+
+    /// Puts a reported card back, only while the thread it came from is on
+    /// screen: an Undo that arrives after the reader moved on changes nothing.
+    pub fn restore_card(
+        &self,
+        target: &Target,
+        message_id: String,
+        card: mailrs_client::render::cards::Card,
+    ) {
+        if !self.is_showing(target) {
+            return;
+        }
+        if self
+            .change(|open| open.restore_card(message_id, card))
+            .is_some()
+        {
+            self.render(false);
+        }
+    }
+
     /// Whether a receipt answers mail the person sent. One that does is
     /// drawn again as one line.
     pub fn report_checked(&self, message_id: String, sent: bool) {
@@ -2024,13 +2232,14 @@ impl ConversationView {
                 message_id: message_id.to_string(),
             });
         } else if let Some(rest) = uri.strip_prefix("mailrs:menu/") {
-            let mut parts = rest.split('/');
-            if let (Some(id), Some(x), Some(y)) = (parts.next(), parts.next(), parts.next())
-                && id == script_safe(id)
-                && let (Ok(x), Ok(y)) = (x.parse(), y.parse())
-            {
-                actions(Action::MessageMenu {
-                    message_id: id.to_string(),
+            if let Some((message_id, x, y)) = parse_menu_uri(rest) {
+                actions(Action::MessageMenu { message_id, x, y });
+            }
+        } else if let Some(rest) = uri.strip_prefix("mailrs:link/") {
+            if let Some((message_id, href, x, y)) = parse_link_uri(rest) {
+                actions(Action::LinkMenu {
+                    message_id,
+                    href,
                     x,
                     y,
                 });
@@ -2050,11 +2259,12 @@ impl ConversationView {
                 message_id: message_id.to_string(),
                 send,
             });
+        } else if let Some(act) = mailrs_client::render::cards::action_of(uri) {
+            actions(Action::Card(act));
         } else if let Some(address) = uri.strip_prefix("mailto:") {
             actions(Action::Mailto(address.to_string()));
         } else if uri.starts_with("https://") || uri.starts_with("http://") {
-            let window = self.page.root().and_downcast::<gtk::Window>();
-            gtk::UriLauncher::new(uri).launch(window.as_ref(), gio::Cancellable::NONE, |_| {});
+            actions(Action::OpenLink(uri.to_string()));
         }
     }
 
@@ -2315,11 +2525,32 @@ fn script_id(id: &str) -> String {
     serde_json::to_string(&format!("m-{id}")).expect("a message id is a JSON string")
 }
 
-/// Keeps only characters accepted by the message menu's link format.
-fn script_safe(id: &str) -> String {
-    id.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_'))
-        .collect()
+fn unescape_utf8(raw: &str) -> Option<String> {
+    let bytes = gtk::glib::Uri::unescape_bytes(raw, None).ok()?;
+    std::str::from_utf8(&bytes).ok().map(str::to_owned)
+}
+
+fn parse_menu_uri(rest: &str) -> Option<(String, f64, f64)> {
+    let mut parts = rest.split('/');
+    let (id, x, y) = (parts.next()?, parts.next()?, parts.next()?);
+    let message_id = unescape_utf8(id).filter(|id| !id.is_empty())?;
+    let (x, y) = (x.parse().ok()?, y.parse().ok()?);
+    Some((message_id, x, y))
+}
+
+fn parse_link_uri(rest: &str) -> Option<(String, String, f64, f64)> {
+    let mut parts = rest.splitn(5, '/');
+    let (id, x, y, _, href) = (
+        parts.next()?,
+        parts.next()?,
+        parts.next()?,
+        parts.next()?,
+        parts.next()?,
+    );
+    let message_id = unescape_utf8(id).filter(|id| !id.is_empty())?;
+    let (x, y) = (x.parse().ok()?, y.parse().ok()?);
+    let href = unescape_utf8(href)?;
+    Some((message_id, href, x, y))
 }
 
 #[cfg(test)]
@@ -2357,7 +2588,30 @@ fn opens_towards(x: i32, width: i32) -> gtk::Align {
 
 #[cfg(test)]
 mod tests {
-    use super::{opens_towards, script_id};
+    use super::{opens_towards, parse_link_uri, parse_menu_uri, script_id};
+
+    #[test]
+    fn menu_and_link_uris_decode_imap_pop3_and_microsoft_ids() {
+        for id in [
+            "INBOX/1001/42",
+            "Work/Clients/1007/1",
+            "Šablony/1008/1",
+            "pop3/uidl-1/0",
+            "AAMkAGI2==",
+        ] {
+            let encoded = gtk::glib::Uri::escape_string(id, None, false);
+            assert_eq!(
+                parse_menu_uri(&format!("{encoded}/10/20/1")),
+                Some((id.to_string(), 10.0, 20.0))
+            );
+            assert_eq!(
+                parse_link_uri(&format!("{encoded}/10/20/2/https%3A%2F%2Fexample.com")),
+                Some((id.to_string(), "https://example.com".to_string(), 10.0, 20.0))
+            );
+        }
+        assert!(parse_menu_uri("%FF/10/20/1").is_none());
+        assert!(parse_link_uri("new/10/20/1/%FF").is_none());
+    }
 
     #[test]
     fn a_menu_opened_in_the_right_half_grows_leftwards() {
