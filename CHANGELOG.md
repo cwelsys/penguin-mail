@@ -5,6 +5,12 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ## Unreleased
 
+### Fixed
+
+- In Contacts, moving the pointer over a person no longer opens them; a click does. Contacts now has the window's close, minimize and maximize buttons, and on a narrow window a button that opens the sidebar, and the person page fits a phone-width window.
+
+## 1.1.0 (2026-12-02)
+
 ### New
 
 - Use the assistant, translation and the other AI features with more providers. Grok, GitHub Copilot and OpenCode work through the login you already have on your computer, and each runs with only Penguin Mail's own mail tools, never a shell, your files or your other servers. The new API Key connection takes a key from OpenAI, xAI, Google Gemini, Mistral, OpenRouter, Groq, DeepSeek, Together, Fireworks or Cerebras and keeps it in your credential store. Found on This Computer now lists the tools you have signed in to and the keys in your environment.
@@ -60,6 +66,8 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - The smart mailbox folder picker groups folders by account and searches only the accounts chosen for each folder.
 - The smart mailbox folder picker shows readable folder names in a wider list.
 - Customize Mailboxes separates sections into tabs and places available mailboxes beside editable, draggable Favorites.
+- The first download of an IMAP account is about eight times faster: 100,000 messages from a local server now take under two minutes instead of fourteen.
+- On Linux, Penguin Mail gives memory back after heavy work: about 40 MB less after downloading a large mailbox.
 - On IMAP accounts, the messages of a conversation opened for the first time load faster.
 - An IMAP account counts unread mail only in the folders it shows, which takes far fewer trips to a server with hundreds of folders.
 - An account with hundreds of folders uses far less memory: on one with 800 folders, about 230 MB less.

@@ -440,6 +440,8 @@ pub struct AiSettings {
     pub assistant_reasoning: bool,
     /// Allow reasoning in email translation requests independently of chats.
     pub translation_reasoning: bool,
+    /// Allow reasoning when a model reads booking mail for its cards.
+    pub bookings_reasoning: bool,
     /// Language of answers, summaries and translations. Empty follows the interface.
     pub language: String,
     /// Invalidates in-flight translations without persisting a request lifetime.
@@ -496,6 +498,7 @@ impl Default for AiSettings {
         AiSettings {
             assistant_reasoning: true,
             translation_reasoning: false,
+            bookings_reasoning: false,
             language: String::new(),
             language_revision: 0,
             provider: AiProvider::Off,
@@ -1753,7 +1756,7 @@ mod tests {
     #[test]
     fn reasoning_preferences_survive_saving_independently() {
         let settings: Settings = serde_json::from_value(serde_json::json!({
-            "ai": {"assistant_reasoning": false, "translation_reasoning": true}
+            "ai": {"assistant_reasoning": false, "translation_reasoning": true, "bookings_reasoning": true}
         }))
         .unwrap();
         let saved = toml::to_string(&settings).unwrap();
@@ -1761,6 +1764,7 @@ mod tests {
         let restored = serde_json::to_value(restored).unwrap();
         assert_eq!(restored["ai"]["assistant_reasoning"], false);
         assert_eq!(restored["ai"]["translation_reasoning"], true);
+        assert_eq!(restored["ai"]["bookings_reasoning"], true);
     }
 
     #[test]
