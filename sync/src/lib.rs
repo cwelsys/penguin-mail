@@ -7,6 +7,7 @@ mod backoff;
 pub mod calendar;
 pub mod calendar_copy;
 pub mod calendar_reach;
+pub mod certificate;
 pub mod config;
 mod connect;
 pub mod contacts;
@@ -71,7 +72,7 @@ pub use backoff::{MOST_TRIES, backoff_delay, poll_offset, retry_delay, with_jitt
 pub use calendar::{Added, Calendar};
 pub use connect::{
     Clients, Connected, Connector, JmapGrant, JmapGrantRow, JmapSessions, KEYRING, Lacks, auth_of,
-    connect_account, connect_caldav, connect_imap, connect_jmap, connect_microsoft,
+    connect_account, connect_caldav, connect_ews, connect_imap, connect_jmap, connect_microsoft,
     connect_microsoft_at, connect_pop3, jmap_grant, pop3_servers_for, server_of, servers_for,
     smtp_login,
 };

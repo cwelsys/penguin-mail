@@ -1973,7 +1973,12 @@ impl App {
             .accounts
             .borrow()
             .iter()
-            .filter(|a| matches!(a.provider, Provider::Imap | Provider::Pop3 | Provider::Jmap))
+            .filter(|a| {
+                matches!(
+                    a.provider,
+                    Provider::Imap | Provider::Pop3 | Provider::Jmap | Provider::Ews
+                )
+            })
             .map(|a| a.id)
             .collect();
         let this = Rc::clone(self);

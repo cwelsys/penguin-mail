@@ -1,10 +1,10 @@
 [workspace]
 resolver = "3"
-members = ["domain", "mime", "gmail", "graph", "jmap", "discover", "imap", "dav", "sieve", "pop3", "store", "sync", "pgp", "smime", "ai", "cli", "client", "app", "testmail"]
+members = ["domain", "tls", "mime", "gmail", "graph", "jmap", "ews", "discover", "imap", "dav", "sieve", "pop3", "store", "sync", "pgp", "smime", "ai", "cli", "client", "app", "testmail"]
 exclude = ["vendor/ksni", "vendor/zbus"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.1.1"
 edition = "2024"
 rust-version = "1.98"
 license = "GPL-3.0-or-later"
@@ -20,12 +20,14 @@ mailrs-mime = { path = "mime" }
 mailrs-gmail = { path = "gmail" }
 mailrs-graph = { path = "graph" }
 mailrs-jmap = { path = "jmap" }
+mailrs-ews = { path = "ews" }
 mailrs-discover = { path = "discover" }
 mailrs-imap = { path = "imap" }
 mailrs-dav = { path = "dav" }
 mailrs-sieve = { path = "sieve" }
 mailrs-pop3 = { path = "pop3" }
 mailrs-store = { path = "store" }
+mailrs-tls = { path = "tls" }
 mailrs-sync = { path = "sync" }
 mailrs-pgp = { path = "pgp" }
 mailrs-smime = { path = "smime" }
@@ -49,6 +51,9 @@ rrule = "0.14.0"
 clap = { version = "4.6.10", features = ["derive"] }
 dirs = "7.0.0"
 encodify = "1.0.3"
+# Thunderbird's Exchange Web Services types (MPL-2.0); mailrs-ews sends
+# them over its own connection.
+ews = "0.1.2"
 encoding_rs = "0.8.44"
 futures = "0.3.34"
 # A `.pkpass` is a zip of a few small files; mime reads its `pass.json`
@@ -62,6 +67,11 @@ gtk = { package = "gtk4", version = "0.11.5" }
 # The tokenizer behind the sanitizer, which reads mail HTML without a
 # browser; ammonia already brings it.
 html5ever = "0.40.1"
+# NTLMv2 sign-in to Exchange: the keyed hash and the two digests it uses.
+# hmac and md-5 are already in the tree through other crates.
+hmac = "0.13.0"
+md-5 = "0.11.0"
+md4 = "0.11.0"
 # The MX and SRV lookups discovery makes, through the system's DNS servers.
 hickory-resolver = "0.26.4"
 icalendar = "0.17.17"
@@ -105,10 +115,20 @@ thiserror = "2.0.21"
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net", "time", "sync", "io-util", "signal", "process", "fs"] }
 # reqwest already brings it; discovery's probe runs TLS over tokio with it.
 tokio-rustls = "0.26.6"
+# The HTTP/1.1 client connection EWS signs in on; reqwest already brings all
+# three. A pooled client cannot keep one NTLM connection per account.
+http-body-util = "0.1.5"
+hyper = { version = "1.13.0", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"] }
 toml = "1.2.3"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 url = "2.5.9"
+# Reads the names, issuer and dates of a server certificate the person is
+# asked to accept (Rusticata project; pure Rust, no network).
+x509-parser = { version = "0.18.1", default-features = false }
+# A self-signed certificate for the tests (rustls project).
+rcgen = "0.14.7"
 webkit = { package = "webkit6", version = "0.6.1", features = ["v2_50"] }
 # AppKit and WebKit's own API, for the web view on macOS.
 block2 = "0.6.2"
