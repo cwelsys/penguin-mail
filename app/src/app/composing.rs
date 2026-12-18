@@ -145,6 +145,13 @@ impl App {
                 },
                 sign_by_default: settings.sign_by_default,
                 encrypt_when_possible: settings.encrypt_when_possible,
+                own_addresses: {
+                    let app = Rc::downgrade(self);
+                    Rc::new(move |account, original| {
+                        app.upgrade()
+                            .map_or_else(Vec::new, |app| app.my_addresses(account, original, &[]))
+                    })
+                },
             }
         };
         let this = Rc::downgrade(self);

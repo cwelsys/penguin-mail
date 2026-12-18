@@ -1157,6 +1157,19 @@ fn reply_recipients(
     (to, cc)
 }
 
+/// The To and Cc a reply to `original` gains by becoming Reply All: the
+/// people Reply All starts with that are not in `present` yet, wherever
+/// the writer put them.
+pub fn widened(
+    mine: &[Address],
+    original: &MessageMeta,
+    present: &[Address],
+) -> (Vec<Address>, Vec<Address>) {
+    let (to, cc) = reply_recipients(true, mine, original);
+    let present: Vec<&Address> = present.iter().collect();
+    (dedupe(to, &present), dedupe(cc, &present))
+}
+
 fn same_address(a: &Address, b: &Address) -> bool {
     a.email.eq_ignore_ascii_case(&b.email)
 }
@@ -2625,8 +2638,54 @@ mod tests {
         assert_eq!(draft.cc, vec![addr(Some("Cy"), "cy@example.com")]);
     }
 
+    #[test]
+    fn widening_a_reply_adds_only_who_reply_all_would_and_the_draft_lacks() {
+        let original = message(
+            "m1",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me(), addr(Some("Bob"), "bob@example.com")],
+            vec![
+                addr(Some("Cy"), "cy@example.com"),
+                addr(None, "di@example.com"),
+            ],
+        );
+        let present = [
+            addr(Some("Ann"), "ann@example.com"),
+            addr(None, "DI@example.com"),
+        ];
+        let (to, cc) = widened(&[me()], &original, &present);
+        assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
+        assert_eq!(cc, vec![addr(Some("Cy"), "cy@example.com")]);
+    }
 
+    #[test]
+    fn a_reply_to_one_person_writing_to_you_alone_has_nobody_to_add() {
+        let original = message(
+            "m1",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me()],
+            vec![],
+        );
+        let present = [addr(Some("Ann"), "ann@example.com")];
+        assert_eq!(widened(&[me()], &original, &present), (vec![], vec![]));
+    }
 
+    #[test]
+    fn widening_your_own_message_adds_its_recipients_back() {
+        let original = message(
+            "m1",
+            me(),
+            vec![
+                addr(Some("Ann"), "ann@example.com"),
+                addr(Some("Bob"), "bob@example.com"),
+            ],
+            vec![addr(Some("Cy"), "cy@example.com")],
+        );
+        let present = [addr(Some("Ann"), "ann@example.com")];
+        let (to, cc) = widened(&[me()], &original, &present);
+        assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
+        assert_eq!(cc, vec![addr(Some("Cy"), "cy@example.com")]);
+    }
 
     fn sales() -> Address {
         addr(Some("Sales"), "sales@example.com")
