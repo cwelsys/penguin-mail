@@ -599,6 +599,7 @@ async fn a_seeded_provenance_reads_back_on_the_raw_message() {
     let h = harness().await;
     let provenance = mailrs_domain::Provenance {
         delivered_to: Some(vec![]),
+        reply_to: Some(vec![]),
         mailed_by: Some("fernwood.example".into()),
         signed_by: Some("fernwood.example".into()),
         encrypted: Some(false),

@@ -494,7 +494,7 @@ impl OpenThread {
             .iter()
             .filter(|m| match self.bodies.get(&m.id) {
                 None => true,
-                Some(Ok(body)) => body.provenance.delivered_to.is_none(),
+                Some(Ok(body)) => body.provenance.lacks_opening_headers(),
                 Some(Err(_)) => false,
             })
             .map(|m| m.id.clone())
@@ -528,10 +528,13 @@ impl OpenThread {
                 && let Some(Ok(current)) = self.bodies.get_mut(&id)
             {
                 if let Ok(fresh) = body
-                    && let Some(delivered_to) = &fresh.provenance.delivered_to
-                    && current.provenance.delivered_to.as_ref() != Some(delivered_to)
+                    && !fresh.provenance.lacks_opening_headers()
+                    && (current.provenance.delivered_to != fresh.provenance.delivered_to
+                        || current.provenance.reply_to != fresh.provenance.reply_to)
                 {
-                    Arc::make_mut(current).provenance.delivered_to = Some(delivered_to.clone());
+                    Arc::make_mut(current)
+                        .provenance
+                        .take_opening_headers(&fresh.provenance);
                 }
                 continue;
             }
@@ -558,9 +561,9 @@ impl OpenThread {
         let Some(mut body) = read.body else {
             return false;
         };
-        // Delivery belongs to the outer transport headers, not the signed part.
+        // Delivery and Reply-To belong to the outer headers, not the signed part.
         if let Some(Ok(original)) = self.bodies.get(&message_id) {
-            body.provenance.delivered_to = original.provenance.delivered_to.clone();
+            body.provenance.take_opening_headers(&original.provenance);
         }
         if read.sealed {
             self.sealed.insert(message_id.clone());
@@ -886,6 +889,7 @@ mod tests {
                     let id = "m1".to_string();
                     let mut fresh = original;
                     fresh.provenance.delivered_to = Some(vec!["alias@example.com".into()]);
+                    fresh.provenance.reply_to = Some(vec![]);
                     let fresh = Arc::new(fresh);
                     let cleaned = super::ToClean::of(1, [(&id, &fresh)]).clean();
                     let result = if refresh_fails {
@@ -1087,6 +1091,7 @@ mod tests {
         assert_eq!(open.take_messages(&[]), ["m1"]);
         assert_eq!(open.answering(None).unwrap().text, "Cached text");
         cached.provenance.delivered_to = Some(vec![]);
+        cached.provenance.reply_to = Some(vec![]);
         open.bodies
             .insert("m1".into(), Ok(std::sync::Arc::new(cached)));
         assert!(open.take_messages(&[]).is_empty());

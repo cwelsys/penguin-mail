@@ -31,7 +31,7 @@ pub struct Summary {
 }
 
 /// The addresses of one header, dropping entries with none.
-fn addresses(list: Option<mail_parser::AddressList<'_>>) -> Vec<Address> {
+pub(crate) fn addresses(list: Option<mail_parser::AddressList<'_>>) -> Vec<Address> {
     list.map(|list| {
         list.mailboxes()
             .filter_map(|a| {
