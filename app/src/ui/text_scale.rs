@@ -5,7 +5,7 @@ use std::cell::{Cell, OnceCell};
 
 use gtk::gdk;
 
-use crate::settings::TextSize;
+use mailrs_client::settings::TextSize;
 
 thread_local! {
     /// One stylesheet on the display for every window, so a composer that

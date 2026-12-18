@@ -7,6 +7,7 @@ mod filters;
 mod pull;
 mod sort;
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -41,15 +42,28 @@ type Key = (AccountId, String, Option<String>);
 /// A row shared between the list model and the rows this pane keeps.
 pub type Row = Rc<ThreadSummary>;
 
+/// An automatic read mark and the row revisions it started from.
+pub struct Reading {
+    pub target: Target,
+    original: Vec<Row>,
+}
+
 fn key(row: &ThreadSummary) -> Key {
     (row.account_id, row.id.clone(), row.message_id.clone())
+}
+
+fn reads_row(target: &Target, row: &ThreadSummary) -> bool {
+    row.unread
+        && target.account_id == row.account_id
+        && target.thread_id == row.id
+        && (target.message_id.is_none() || target.message_id == row.message_id)
 }
 
 /// How the rows draw: preview lines, density, bold unread, bold senders,
 /// faces and security marks.
 type Appearance = (
-    crate::settings::PreviewLines,
-    crate::settings::ListDensity,
+    mailrs_client::settings::PreviewLines,
+    mailrs_client::settings::ListDensity,
     bool,
     bool,
     bool,
@@ -92,6 +106,7 @@ pub struct ThreadList {
     pull: Rc<pull::Pull>,
     more: gtk::Button,
     rows: Rc<RefCell<Vec<Row>>>,
+    reading: Rc<RefCell<Vec<Rc<Reading>>>>,
     /// The rows of the drag in progress.
     dragged: Rc<RefCell<Vec<Row>>>,
     show_accounts: Rc<Cell<bool>>,
@@ -189,8 +204,8 @@ impl ThreadList {
             item.set_child(Some(&row));
         });
         let appearance = Rc::new(Cell::new((
-            crate::settings::PreviewLines::Two,
-            crate::settings::ListDensity::Comfortable,
+            mailrs_client::settings::PreviewLines::Two,
+            mailrs_client::settings::ListDensity::Comfortable,
             true,
             false,
             true,
@@ -206,6 +221,8 @@ impl ThreadList {
         let faces = Rc::clone(&photos);
         let logos: Rc<RefCell<Option<Rc<Logos>>>> = Rc::default();
         let row_logos = Rc::clone(&logos);
+        let reading: Rc<RefCell<Vec<Rc<Reading>>>> = Rc::default();
+        let pending_reads = Rc::clone(&reading);
         let bind: Rc<dyn Fn(&gtk::ListItem)> = Rc::new(move |item| {
             let (Some(row), Some(object)) = (
                 item.child().and_downcast::<ThreadRow>(),
@@ -213,7 +230,15 @@ impl ThreadList {
             ) else {
                 return;
             };
-            let thread = object.borrow::<Row>();
+            let stored = object.borrow::<Row>();
+            let mut thread = Cow::Borrowed(stored.as_ref());
+            if pending_reads
+                .borrow()
+                .iter()
+                .any(|read| reads_row(&read.target, &thread))
+            {
+                thread.to_mut().unread = false;
+            }
             // The face the row shows: on a Follow Up or Outbox row, the
             // recipient's, not the sender's own.
             let sender = super::thread_row::person(&thread).1.to_lowercase();
@@ -462,6 +487,7 @@ impl ThreadList {
             pull,
             more,
             rows,
+            reading,
             dragged,
             show_accounts,
             appearance,
@@ -609,6 +635,40 @@ impl ThreadList {
         self.redraw_made(|_| true);
     }
 
+    /// Clears the dot as soon as the body is shown, even if the account
+    /// is still waiting to write the flag. Fresh rows use the same mark.
+    pub fn begin_read(&self, target: Target) -> Rc<Reading> {
+        let original = self
+            .rows
+            .borrow()
+            .iter()
+            .filter(|row| reads_row(&target, row))
+            .cloned()
+            .collect();
+        let reading = Rc::new(Reading { target, original });
+        self.reading.borrow_mut().push(Rc::clone(&reading));
+        self.redraw_made(|row| reads_row(&reading.target, row));
+        reading
+    }
+
+    /// Keeps a successful read visible while the list refresh is queued.
+    /// A replacement row already has its own status, which may be newer.
+    pub fn end_read(&self, reading: &Rc<Reading>, succeeded: bool) {
+        self.reading
+            .borrow_mut()
+            .retain(|held| !Rc::ptr_eq(held, reading));
+        if succeeded {
+            self.update_rows(|row| {
+                if !reading.original.iter().any(|old| Rc::ptr_eq(old, row)) {
+                    return false;
+                }
+                Rc::make_mut(row).unread = false;
+                true
+            });
+        }
+        self.redraw_made(|row| reads_row(&reading.target, row));
+    }
+
     /// Draws the rows' dates again when `today` differs from the day they
     /// were drawn for. Returns whether the dates were redrawn.
     fn roll_day(&self, today: chrono::NaiveDate) -> bool {
@@ -689,8 +749,8 @@ impl ThreadList {
 
     pub fn set_appearance(
         &self,
-        lines: crate::settings::PreviewLines,
-        density: crate::settings::ListDensity,
+        lines: mailrs_client::settings::PreviewLines,
+        density: mailrs_client::settings::ListDensity,
         bold: bool,
         bold_senders: bool,
         show_avatars: bool,
@@ -726,7 +786,8 @@ impl ThreadList {
     }
 
     fn visible_previews(&self) -> Vec<mailrs_domain::Target> {
-        if self.appearance.get().0 == crate::settings::PreviewLines::None || !self.view.is_mapped()
+        if self.appearance.get().0 == mailrs_client::settings::PreviewLines::None
+            || !self.view.is_mapped()
         {
             return Vec::new();
         }
@@ -762,19 +823,28 @@ impl ThreadList {
         if text.is_empty() {
             return;
         }
+        self.update_rows(|row| {
+            if Target::for_preview(row) != *target || !row.snippet.is_empty() {
+                return false;
+            }
+            Rc::make_mut(row).snippet = text.to_string();
+            true
+        });
+        self.redraw_made(|row| Target::for_preview(row) == *target);
+    }
+
+    /// Changes row data while preserving the current pane and selection.
+    fn update_rows(&self, update: impl Fn(&mut Row) -> bool) {
         for (index, row) in self.rows.borrow_mut().iter_mut().enumerate() {
-            if mailrs_domain::Target::for_preview(row) == *target && row.snippet.is_empty() {
-                Rc::make_mut(row).snippet = text.to_string();
-                if let Some(object) = self
+            if update(row)
+                && let Some(object) = self
                     .store
                     .item(index as u32)
                     .and_downcast::<glib::BoxedAnyObject>()
-                {
-                    *object.borrow_mut::<Row>() = Rc::clone(row);
-                }
+            {
+                *object.borrow_mut::<Row>() = Rc::clone(row);
             }
         }
-        self.redraw_made(|row| mailrs_domain::Target::for_preview(row) == *target);
     }
 
     /// Marks rows from these addresses as VIP mail.
@@ -887,32 +957,6 @@ impl ThreadList {
             }
             child = widget.next_sibling();
         }
-    }
-
-    /// Shows the row of `target` read now, ahead of the store's change
-    /// event, so a thread the reader opened loses its dot as it opens
-    /// rather than after the list catches up. A row the list lacks
-    /// changes nothing.
-    pub fn mark_read(&self, target: &Target) {
-        let wanted = (
-            target.account_id,
-            target.thread_id.clone(),
-            target.message_id.clone(),
-        );
-        let fresh = {
-            let mut rows = self.rows.borrow_mut();
-            let Some(position) = rows.iter().position(|row| key(row) == wanted) else {
-                return;
-            };
-            if !rows[position].unread {
-                return;
-            }
-            let mut row = (*rows[position]).clone();
-            row.unread = false;
-            rows[position] = Rc::new(row);
-            (position as u32, Rc::clone(&rows[position]))
-        };
-        self.redraw(fresh.0, std::slice::from_ref(&fresh.1));
     }
 
     /// Adds a page of older rows at the end, leaving the selection alone.
@@ -1403,18 +1447,6 @@ pub(crate) mod checks {
             "No Mail",
             "mail-unread-symbolic",
         );
-        list.mark_read(&mailrs_domain::Target::from_row(&row));
-        assert!(!list.rows.borrow()[0].unread, "the row shows read at once");
-        assert!(
-            !list
-                .store
-                .item(0)
-                .unwrap()
-                .downcast::<glib::BoxedAnyObject>()
-                .unwrap()
-                .borrow::<Row>()
-                .unread
-        );
         list.selection.select_item(0, false);
         let mut empty = row.clone();
         empty.snippet.clear();
@@ -1579,6 +1611,27 @@ mod tests {
         assert!(!same_threads(&old, &[row("b"), row("a")]));
         assert!(!same_threads(&old, &[row("a")]));
         assert!(!same_threads(&old[..1], &[row("c")]));
+    }
+
+    #[test]
+    fn a_pending_read_only_clears_the_dot_for_mail_it_covers() {
+        let grouped = ThreadSummary {
+            account_id: 1,
+            id: "t".into(),
+            unread: true,
+            ..ThreadSummary::default()
+        };
+        let flat = ThreadSummary {
+            message_id: Some("m".into()),
+            ..grouped.clone()
+        };
+        let whole = Target::thread(1, "t");
+        let one = Target::from_row(&flat);
+        assert!(reads_row(&whole, &grouped));
+        assert!(reads_row(&whole, &flat));
+        assert!(reads_row(&one, &flat));
+        assert!(!reads_row(&one, &grouped));
+        assert!(!reads_row(&Target::thread(2, "t"), &grouped));
     }
 
     #[test]

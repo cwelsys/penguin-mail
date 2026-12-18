@@ -33,25 +33,25 @@ use self::saving::Saving;
 use self::work::Work;
 use super::autocomplete::Contacts;
 use super::{labelled_by, name, name_with_shortcut, roving};
-use crate::compose::{
-    Asking, Built, Draft, Forwarded, Gate, OutgoingAttachment, SendWhen, build, format_recipients,
-    gate, html_to_send, is_address, kept_mask, masked_site, new_message_id, off_thread,
-    opening_identity,
-};
-use crate::core::Core;
-use crate::protection::{self, Held, Standard};
-use crate::settings::ComposeFormat;
 use crate::web::WebView;
 use mailrs_client::attachcheck::Promise;
+use mailrs_client::compose::{
+    Asking, Built, Draft, FileBytes, Forwarded, Gate, OutgoingAttachment, SendWhen, build,
+    format_recipients, gate, html_to_send, is_address, kept_mask, masked_site, new_message_id,
+    off_thread, opening_identity,
+};
+use mailrs_client::core::Core;
 use mailrs_client::format::{future_date, human_size, send_later_presets};
-use mailrs_client::richtext::{BlockKind, RichBody};
+use mailrs_client::protection::{self, Held, Standard};
+use mailrs_client::richtext::{Align, BlockKind, RichBody, hex_color};
+use mailrs_client::settings::ComposeFormat;
 use mailrs_client::stray_markdown;
 use mailrs_client::templates::{self, Filling};
 use mailrs_domain::Address;
 use mailrs_domain::translate::{fill, fill_plural, gettext, with_reason};
 use mailrs_sync::MailBackend;
 
-pub use crate::compose::Identity;
+pub use mailrs_client::compose::Identity;
 
 /// What the composer needs from the app beyond the draft itself: every
 /// address the accounts send as, the one each account last used, the
@@ -156,6 +156,7 @@ fn more_menu(template_menu: &gio::Menu, has_engine: bool) -> gio::Menu {
     writing.append_item(&attach);
     writing.append_submenu(Some(&gettext("Templates")), template_menu);
     writing.append(Some(&gettext("Preview")), Some("composer.preview"));
+    writing.append(Some(&gettext("Send as Plain Text")), Some("composer.plain"));
     menu.append_section(None, &writing);
     if has_engine {
         let guarding = gio::Menu::new();
@@ -293,6 +294,7 @@ pub struct Composer {
     encrypt_note: gtk::Label,
     /// Request Read Receipt, a check item in the More menu.
     receipt: Check,
+    plain: Check,
     /// The More menu beside Send: Templates, Preview, Sign, Encrypt and
     /// Request Read Receipt.
     more_menu: gtk::MenuButton,
@@ -328,6 +330,12 @@ pub struct Composer {
     /// The paragraph style action, whose state marks the cursor's line in
     /// the formatting menu.
     block: RefCell<Option<gio::SimpleAction>>,
+    /// The alignment action and the button whose icon follows it, so the
+    /// bar shows how the line under the cursor sits.
+    align: RefCell<Option<gio::SimpleAction>>,
+    align_button: RefCell<Option<gtk::MenuButton>>,
+    /// The color and highlight pickers, which Markdown has no marks for.
+    color_pickers: RefCell<Vec<gtk::MenuButton>>,
     identities: Vec<Identity>,
     /// Which identity the From row is on, so a change knows what to undo.
     showing: Cell<usize>,
@@ -462,6 +470,7 @@ impl Composer {
         let encrypt = Check::new("encrypt", false);
         encrypt.set_sensitive(false);
         let receipt = Check::new("receipt", draft.receipt);
+        let plain = Check::new("plain", draft.plain_only);
         let menu = more_menu(&template_menu, has_engine);
         let more = gtk::MenuButton::builder()
             .icon_name("view-more-symbolic")
@@ -709,7 +718,17 @@ impl Composer {
         let (markdown_bar, markdown_format, markdown_close) = markdown_bar();
         let content = gtk::Box::new(gtk::Orientation::Vertical, 0);
         content.append(&fields);
-        content.append(&format_bar);
+        // The bar holds fourteen buttons, more than 360 px fit, so on a
+        // phone it scrolls sideways without a scrollbar; the focus moving
+        // along it scrolls the button into view.
+        content.append(
+            &gtk::ScrolledWindow::builder()
+                .hscrollbar_policy(gtk::PolicyType::External)
+                .vscrollbar_policy(gtk::PolicyType::Never)
+                .propagate_natural_height(true)
+                .child(&format_bar)
+                .build(),
+        );
         content.append(&line());
         content.append(&markdown_bar);
         content.append(&stack);
@@ -830,6 +849,7 @@ impl Composer {
             encrypt,
             encrypt_note,
             receipt,
+            plain,
             more_menu: more.clone(),
             protection,
             asked_keys: RefCell::new(Asked::default()),
@@ -844,6 +864,9 @@ impl Composer {
             secret: Cell::new(has_engine && draft.encrypt),
             toggles: RefCell::new(Vec::new()),
             block: RefCell::new(None),
+            align: RefCell::new(None),
+            align_button: RefCell::new(None),
+            color_pickers: RefCell::new(Vec::new()),
             identities,
             showing: Cell::new(selected),
             signature: RefCell::new(signature),
@@ -1050,6 +1073,12 @@ impl Composer {
             }
         });
         let weak = Rc::downgrade(self);
+        self.plain.connect_toggled(move |_| {
+            if let Some(c) = weak.upgrade() {
+                c.mark_unsaved();
+            }
+        });
+        let weak = Rc::downgrade(self);
         self.encrypt.connect_toggled(move |on| {
             let Some(c) = weak.upgrade() else { return };
             // Only the writer's own click changes what they want. "Encrypt
@@ -1099,6 +1128,24 @@ impl Composer {
         });
         actions.add_action(&block);
         self.block.replace(Some(block));
+        let align = gio::SimpleAction::new_stateful(
+            "align",
+            Some(glib::VariantTy::STRING),
+            &align_name(Align::Left).to_variant(),
+        );
+        let weak = Rc::downgrade(self);
+        align.connect_activate(move |_, wanted| {
+            let (Some(c), Some(wanted)) = (
+                weak.upgrade(),
+                wanted.and_then(|a| a.str().map(String::from)),
+            ) else {
+                return;
+            };
+            c.align(align_of(&wanted));
+            c.refresh_toggles();
+        });
+        actions.add_action(&align);
+        self.align.replace(Some(align));
         let template = gio::SimpleAction::new("template", Some(glib::VariantTy::INT64));
         let weak = Rc::downgrade(self);
         template.connect_activate(move |_, id| {
@@ -1138,7 +1185,13 @@ impl Composer {
                 c.stack.set_visible_child_name("edit");
             }
         });
-        for check in [&self.sign, &self.encrypt, &self.receipt, &preview] {
+        for check in [
+            &self.sign,
+            &self.encrypt,
+            &self.receipt,
+            &self.plain,
+            &preview,
+        ] {
             actions.add_action(&check.0);
         }
         self.window.insert_action_group("composer", Some(&actions));
@@ -1208,6 +1261,7 @@ impl Composer {
             ),
             ("<Primary>i", Box::new(|c| c.style("italic"))),
             ("<Primary><Shift>x", Box::new(|c| c.style("strike"))),
+            ("<Primary>u", Box::new(|c| c.style("underline"))),
             ("<Primary>e", Box::new(|c| c.style("code"))),
             ("<Primary>k", Box::new(|c| c.link())),
             ("<Primary><Shift>8", Box::new(|c| c.list(BlockKind::Bullet))),
@@ -1216,6 +1270,10 @@ impl Composer {
                 Box::new(|c| c.list(BlockKind::Numbered)),
             ),
             ("<Primary><Shift>9", Box::new(|c| c.quote())),
+            ("<Primary><Shift>l", Box::new(|c| c.align(Align::Left))),
+            ("<Primary><Shift>e", Box::new(|c| c.align(Align::Center))),
+            ("<Primary><Shift>r", Box::new(|c| c.align(Align::Right))),
+            ("<Primary><Shift>j", Box::new(|c| c.align(Align::Justify))),
         ] {
             let weak = Rc::downgrade(self);
             formatting.add_shortcut(gtk::Shortcut::new(
@@ -1329,13 +1387,20 @@ impl Composer {
     /// under it, as it goes out: an untouched HTML signature of the address
     /// it goes out from stands as its HTML, as it does in the sent message.
     fn html(&self) -> String {
-        let (quoted, quoted_html) = {
+        let (quoted, quoted_html, separator) = {
             let base = self.base.borrow();
-            (base.quoted.clone(), base.quoted_html.clone())
+            (
+                base.quoted.clone(),
+                base.quoted_html.clone(),
+                base.signature_separator,
+            )
         };
         let written = self.editor.written();
         let signature = self.identity().and_then(|identity| {
-            crate::compose::expand_html_signature(&identity.signature, &identity.address.email)
+            mailrs_client::compose::expand_html_signature(
+                &identity.signature,
+                &identity.address.email,
+            )
         });
         let mut html = html_to_send(
             &written.markdown,
@@ -1343,6 +1408,7 @@ impl Composer {
             quoted.as_deref(),
             quoted_html.as_deref(),
             signature.as_ref(),
+            separator,
         );
         if let Some(forwarded) = &self.base.borrow().forwarded {
             html.push_str(&forwarded.to_html());
@@ -1502,7 +1568,7 @@ impl Composer {
     /// dark when the app is. `title` is the name a screen reader gives the
     /// page.
     fn page(&self, title: &str, body: &str) -> String {
-        crate::compose::preview_page(title, body, adw::StyleManager::default().is_dark())
+        mailrs_client::compose::preview_page(title, body, adw::StyleManager::default().is_dark())
     }
 
     /// Drops the folded history, so the message goes without it, and
@@ -1579,7 +1645,10 @@ impl Composer {
     fn identity(&self) -> Option<Identity> {
         let chosen = self.identities.get(self.from.selected() as usize)?;
         if let Some(masked) = self.masked.borrow().as_ref() {
-            return Some(crate::compose::sender_with_mask(chosen, Some(masked)));
+            return Some(mailrs_client::compose::sender_with_mask(
+                chosen,
+                Some(masked),
+            ));
         }
         let mut identity = chosen.clone();
         identity.address = identity
@@ -1666,9 +1735,14 @@ impl Composer {
         let Some(identity) = self.identity() else {
             return;
         };
-        let new = crate::compose::expand_signature(&identity.signature, &identity.address.email);
+        let new =
+            mailrs_client::compose::expand_signature(&identity.signature, &identity.address.email);
         let old = self.signature.borrow().clone();
-        if old != new && self.editor.swap_signature(&old, &new) {
+        if old != new
+            && self
+                .editor
+                .swap_signature(&old, &new, self.base.borrow().signature_separator)
+        {
             self.signature.replace(new);
             self.check_send();
         }
@@ -1763,7 +1837,7 @@ impl Composer {
         *self.asked_keys.borrow_mut() = asked.clone();
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let held = protection::held(&this.core, &asked.addresses).await;
+            let held = mailrs_client::protection::held(&this.core, &asked.addresses).await;
             // The recipients moved on while the engines were answering.
             if *this.asked_keys.borrow() != asked {
                 return;
@@ -1825,7 +1899,7 @@ impl Composer {
         let from = identity.address.email.clone();
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let standard = protection::signing_for(&this.core, &from).await;
+            let standard = mailrs_client::protection::signing_for(&this.core, &from).await;
             if this.identity().is_some_and(|i| i.address.email == from) {
                 this.signing_with.set(standard);
             }
@@ -1866,8 +1940,9 @@ impl Composer {
         draft.sign = self.sign.is_active();
         draft.encrypt = self.encrypt.is_active() && self.encrypt.is_sensitive();
         draft.receipt = self.receipt.is_active();
+        draft.plain_only = self.plain.is_active();
         draft.html_signature =
-            crate::compose::expand_html_signature(&identity.signature, &draft.from.email);
+            mailrs_client::compose::expand_html_signature(&identity.signature, &draft.from.email);
         // A signature on an encrypted message goes inside the encryption,
         // so the recipients' standard carries both.
         draft.standard = match draft.encrypt {
@@ -2263,7 +2338,8 @@ impl Composer {
         self.last_try.set(std::time::Instant::now());
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let saved = protection::draft::save(&this.core, &draft, secret, standard).await;
+            let saved =
+                mailrs_client::protection::saving::save(&this.core, &draft, secret, standard).await;
             let made = saved.as_ref().ok().map(|saved| saved.draft_id.as_str());
             // Whoever waits on this save hears of it here, and runs only
             // once this has set the draft id below, since nothing in
@@ -2589,6 +2665,7 @@ impl Composer {
         for (markup, tip, tag) in [
             ("<b>B</b>", gettext("Bold (Ctrl+B)"), "bold"),
             ("<i>I</i>", gettext("Italic (Ctrl+I)"), "italic"),
+            ("<u>U</u>", gettext("Underline (Ctrl+U)"), "underline"),
             (
                 "<s>S</s>",
                 gettext("Strikethrough (Ctrl+Shift+X)"),
@@ -2613,6 +2690,15 @@ impl Composer {
             styles.append(&button);
             members.borrow_mut().push(button.clone().upcast());
             self.toggles.borrow_mut().push((button, tag));
+        }
+        for (markup, tip, background) in [
+            (Some("<b>A</b>"), gettext("Text Color"), false),
+            (None, gettext("Highlight Color"), true),
+        ] {
+            let picker = color_picker(self, &tip, markup, background);
+            styles.append(&picker);
+            members.borrow_mut().push(picker.clone().upcast());
+            self.color_pickers.borrow_mut().push(picker);
         }
 
         let blocks = group();
@@ -2665,6 +2751,31 @@ impl Composer {
                 }
             });
         }
+        let alignment = gio::Menu::new();
+        for (label, align) in [
+            (gettext("Align Left"), Align::Left),
+            (gettext("Align Center"), Align::Center),
+            (gettext("Align Right"), Align::Right),
+            (gettext("Justify"), Align::Justify),
+        ] {
+            let item = gio::MenuItem::new(Some(&label), None);
+            item.set_action_and_target_value(
+                Some("composer.align"),
+                Some(&align_name(align).to_variant()),
+            );
+            alignment.append_item(&item);
+        }
+        let align_button = gtk::MenuButton::builder()
+            .icon_name("format-justify-left-symbolic")
+            .tooltip_text(gettext("Alignment"))
+            .menu_model(&alignment)
+            .css_classes(["flat"])
+            .build();
+        name(&align_button, &gettext("Alignment"));
+        super::name_menu_items_of(&align_button);
+        blocks.append(&align_button);
+        members.borrow_mut().push(align_button.clone().upcast());
+        self.align_button.replace(Some(align_button));
 
         let extras = group();
         let weak = Rc::downgrade(self);
@@ -2735,6 +2846,12 @@ impl Composer {
         self.refresh_toggles();
     }
 
+    /// Paints the selection or the next typing `color`, or clears it.
+    fn paint(self: &Rc<Self>, color: Option<[u8; 3]>, background: bool) {
+        self.editor.paint(color, background);
+        self.body.grab_focus();
+    }
+
     /// Makes the lines the cursor touches a list, or plain again.
     fn list(self: &Rc<Self>, kind: BlockKind) {
         self.editor.list(kind);
@@ -2752,6 +2869,14 @@ impl Composer {
     /// The menu's paragraph kinds, which do not toggle back off.
     fn set_block(self: &Rc<Self>, kind: BlockKind) {
         self.editor.set_block(kind);
+        self.touch();
+        self.body.grab_focus();
+    }
+
+    /// Makes the lines the cursor touches sit across the width as `align`
+    /// says.
+    fn align(self: &Rc<Self>, align: Align) {
+        self.editor.align(align);
         self.touch();
         self.body.grab_focus();
     }
@@ -2851,10 +2976,35 @@ impl Composer {
             if c.paste_image(view) {
                 return;
             }
+            let clipboard = view.clipboard();
+            if clipboard
+                .formats()
+                .contains_type(gdk::FileList::static_type())
+            {
+                // Copied files attach, as dropped ones do; the view would
+                // paste their paths.
+                view.stop_signal_emission_by_name("paste-clipboard");
+                if c.locked.get() || !view.is_editable() {
+                    return;
+                }
+                glib::spawn_future_local(async move {
+                    let read = clipboard
+                        .read_value_future(gdk::FileList::static_type(), glib::Priority::DEFAULT)
+                        .await;
+                    match read.map(|value| value.get::<gdk::FileList>()) {
+                        Ok(Ok(list)) => {
+                            for file in list.files() {
+                                c.add_file(&file, true).await;
+                            }
+                        }
+                        _ => tracing::warn!("could not read the copied files"),
+                    }
+                });
+                return;
+            }
             if c.editor.format() != ComposeFormat::Rich {
                 return;
             }
-            let clipboard = view.clipboard();
             let formats = clipboard.formats();
             let offered = formats.mime_types();
             let mut mime_types: Vec<&str> = offered.iter().map(|m| m.as_str()).collect();
@@ -2873,7 +3023,6 @@ impl Composer {
                 });
             if styled
                 || formats.contains_type(gdk::Texture::static_type())
-                || formats.contains_type(gdk::FileList::static_type())
                 || !stray_markdown::plain_text_only(&mime_types)
             {
                 return;
@@ -2988,11 +3137,31 @@ impl Composer {
     /// Keeps the formatting bar, and the paragraph styles in its menu,
     /// showing what the cursor sits in.
     fn refresh_toggles(&self) {
+        // Markdown has no marks for color or alignment, so there the bar
+        // leaves those buttons out.
+        let rich = self.editor.format() != ComposeFormat::Markdown;
+        for picker in self.color_pickers.borrow().iter() {
+            picker.set_visible(rich);
+        }
+        if let Some(button) = self.align_button.borrow().as_ref() {
+            button.set_visible(rich);
+        }
         if let Some(block) = self.block.borrow().as_ref() {
             let here = block_name(self.editor.block_here()).to_variant();
             if block.state().as_ref() != Some(&here) {
                 block.set_state(&here);
             }
+        }
+        if let (Some(align), Some(button)) = (
+            self.align.borrow().as_ref(),
+            self.align_button.borrow().as_ref(),
+        ) {
+            let here = self.editor.align_here();
+            let state = align_name(here).to_variant();
+            if align.state().as_ref() != Some(&state) {
+                align.set_state(&state);
+            }
+            button.set_icon_name(align_icon(here));
         }
         let style = self.editor.style_here();
         for (button, tag) in self.toggles.borrow().iter() {
@@ -3052,7 +3221,7 @@ impl Composer {
                     self.attachments.borrow_mut().push(OutgoingAttachment {
                         filename,
                         mime_type,
-                        data: glib::Bytes::from_owned(bytes).into(),
+                        data: FileBytes::holding(glib::Bytes::from_owned(bytes)),
                         content_id: None,
                     });
                     self.touch();
@@ -3087,7 +3256,7 @@ impl Composer {
 
     /// `html` with inline images pointed at their data, for the preview.
     fn with_inline_images(&self, html: String) -> String {
-        crate::compose::with_parts_as_data(html, &self.attachments.borrow())
+        mailrs_client::compose::with_parts_as_data(html, &self.attachments.borrow())
     }
 
     /// Dropped pictures go into the text, as pasted ones do; other files attach.
@@ -3420,6 +3589,139 @@ async fn built_off_thread(draft: &Draft) -> Result<Built, String> {
         .and_then(|built| built)
 }
 
+/// The colors a palette offers, with the names a person reads them by.
+/// Text colors are dark enough to read on white, yellow and orange as a
+/// gold and a burnt orange; highlights are pastels, so the words on them
+/// stay readable.
+fn palette(background: bool) -> [([u8; 3], String); 8] {
+    if background {
+        return [
+            ([0xff, 0xf5, 0x9d], gettext("Yellow")),
+            ([0xa5, 0xd6, 0xa7], gettext("Green")),
+            ([0x80, 0xcb, 0xc4], gettext("Teal")),
+            ([0x90, 0xca, 0xf9], gettext("Blue")),
+            ([0xf4, 0x8f, 0xb1], gettext("Pink")),
+            ([0xce, 0x93, 0xd8], gettext("Purple")),
+            ([0xff, 0xcc, 0x80], gettext("Orange")),
+            ([0xe0, 0xe0, 0xe0], gettext("Gray")),
+        ];
+    }
+    [
+        ([0x00, 0x00, 0x00], gettext("Black")),
+        ([0x80, 0x80, 0x80], gettext("Gray")),
+        ([0xff, 0x00, 0x00], gettext("Red")),
+        ([0xb8, 0x50, 0x00], gettext("Orange")),
+        ([0x8a, 0x6d, 0x00], gettext("Yellow")),
+        ([0x00, 0x80, 0x00], gettext("Green")),
+        ([0x00, 0x00, 0xff], gettext("Blue")),
+        ([0x80, 0x00, 0x80], gettext("Purple")),
+    ]
+}
+
+/// The stylesheet the swatches draw with, loaded once. A provider per
+/// swatch would stay on the display for the rest of the run.
+fn swatch_styles() {
+    use std::cell::Cell;
+    thread_local! {
+        static LOADED: Cell<bool> = const { Cell::new(false) };
+    }
+    let first = LOADED.with(|loaded| !loaded.replace(true));
+    if !first {
+        return;
+    }
+    let mut css =
+        String::from(".penguin-swatch { min-width: 24px; min-height: 24px; padding: 0; }");
+    for (color, _) in palette(false).into_iter().chain(palette(true)) {
+        css.push_str(&format!(
+            ".swatch-{0} {{ background-color: #{0}; }}",
+            &hex_color(color)[1..]
+        ));
+    }
+    let provider = gtk::CssProvider::new();
+    provider.load_from_string(&css);
+    if let Some(display) = gtk::gdk::Display::default() {
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &provider,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+    }
+}
+
+/// A menu button opening a small palette: picking a color paints the
+/// selection or the next typing, and the first row takes the color off.
+fn color_picker(
+    composer: &Rc<Composer>,
+    tip: &str,
+    markup: Option<&str>,
+    background: bool,
+) -> gtk::MenuButton {
+    swatch_styles();
+    let button = gtk::MenuButton::builder()
+        .tooltip_text(tip)
+        .css_classes(["flat"])
+        .build();
+    match markup {
+        Some(markup) => button.set_child(Some(&{
+            let label = gtk::Label::new(None);
+            label.set_markup(markup);
+            label
+        })),
+        // The highlighter reads better as its pen than as a letter.
+        None => button.set_icon_name("penguin-mail-highlighter-symbolic"),
+    }
+    name(&button, tip);
+    let popover = gtk::Popover::new();
+    let content = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    content.set_margin_top(6);
+    content.set_margin_bottom(6);
+    content.set_margin_start(6);
+    content.set_margin_end(6);
+    let grid = gtk::Grid::builder()
+        .row_spacing(4)
+        .column_spacing(4)
+        .build();
+    for (index, (color, color_name)) in palette(background).into_iter().enumerate() {
+        let swatch = gtk::Button::builder()
+            .tooltip_text(&color_name)
+            .css_classes([
+                "flat",
+                "penguin-swatch",
+                &format!("swatch-{}", &hex_color(color)[1..]),
+            ])
+            .build();
+        name(&swatch, &color_name);
+        let weak = Rc::downgrade(composer);
+        let pop = popover.clone();
+        swatch.connect_clicked(move |_| {
+            pop.popdown();
+            if let Some(c) = weak.upgrade() {
+                c.paint(Some(color), background);
+            }
+        });
+        grid.attach(&swatch, (index % 4) as i32, (index / 4) as i32, 1, 1);
+    }
+    content.append(&grid);
+    content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
+    let clear = gtk::Button::builder()
+        .label(gettext("No Color"))
+        .css_classes(["flat"])
+        .build();
+    name(&clear, &gettext("No Color"));
+    let weak = Rc::downgrade(composer);
+    let pop = popover.clone();
+    clear.connect_clicked(move |_| {
+        pop.popdown();
+        if let Some(c) = weak.upgrade() {
+            c.paint(None, background);
+        }
+    });
+    content.append(&clear);
+    popover.set_child(Some(&content));
+    button.set_popover(Some(&popover));
+    button
+}
+
 /// The formatting menu's name for a paragraph style, the target of
 /// `composer.block`. Lists and quotes are buttons on the bar, not menu
 /// items, so a line of one marks no item.
@@ -3431,6 +3733,36 @@ fn block_name(kind: BlockKind) -> &'static str {
         BlockKind::Heading(_) => "heading3",
         BlockKind::Code => "code",
         BlockKind::Bullet | BlockKind::Numbered => "",
+    }
+}
+
+/// The name a menu item passes for an alignment, beside [`align_of`].
+fn align_name(align: Align) -> &'static str {
+    match align {
+        Align::Left => "left",
+        Align::Center => "center",
+        Align::Right => "right",
+        Align::Justify => "justify",
+    }
+}
+
+/// The alignment a menu item names ([`align_name`]).
+fn align_of(name: &str) -> Align {
+    match name {
+        "center" => Align::Center,
+        "right" => Align::Right,
+        "justify" => Align::Justify,
+        _ => Align::Left,
+    }
+}
+
+/// The icon the alignment button shows for the line under the cursor.
+fn align_icon(align: Align) -> &'static str {
+    match align {
+        Align::Left => "format-justify-left-symbolic",
+        Align::Center => "format-justify-center-symbolic",
+        Align::Right => "format-justify-right-symbolic",
+        Align::Justify => "format-justify-fill-symbolic",
     }
 }
 
