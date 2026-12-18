@@ -1078,21 +1078,7 @@ pub fn respond(
     });
     match kind {
         ReplyKind::Reply | ReplyKind::ReplyAll => {
-            let from_me = mine.iter().any(|a| same_address(&sender, a));
-            let mut to: Vec<Address> = if from_me {
-                original.to.clone()
-            } else {
-                vec![sender.clone()]
-            };
-            let mut cc = Vec::new();
-            if kind == ReplyKind::ReplyAll {
-                to.extend(original.to.iter().cloned());
-                cc.extend(original.cc.iter().cloned());
-            }
-            let ours: Vec<&Address> = mine.iter().collect();
-            draft.to = dedupe(to, &ours);
-            let taken: Vec<&Address> = draft.to.iter().chain(ours.iter().copied()).collect();
-            draft.cc = dedupe(cc, &taken);
+            (draft.to, draft.cc) = reply_recipients(kind == ReplyKind::ReplyAll, mine, original);
             draft.subject = prefixed("Re: ", &original.subject, &["re:"]);
             // Two blank lines to write on, and the quote folded under them.
             draft.markdown = "\n\n".into();
@@ -1138,6 +1124,37 @@ pub fn respond(
         }
     }
     draft
+}
+
+/// The To and Cc a reply to `original` starts with, `all` for Reply All:
+/// the sender, or the original's To when the person sent it, and with
+/// `all` the original's To and Cc as well. None of `mine` and no address
+/// twice.
+fn reply_recipients(
+    all: bool,
+    mine: &[Address],
+    original: &MessageMeta,
+) -> (Vec<Address>, Vec<Address>) {
+    let sender = original.from.clone().unwrap_or_else(|| Address {
+        name: None,
+        email: String::new(),
+    });
+    let from_me = mine.iter().any(|a| same_address(&sender, a));
+    let mut to: Vec<Address> = if from_me {
+        original.to.clone()
+    } else {
+        vec![sender]
+    };
+    let mut cc = Vec::new();
+    if all {
+        to.extend(original.to.iter().cloned());
+        cc.extend(original.cc.iter().cloned());
+    }
+    let ours: Vec<&Address> = mine.iter().collect();
+    let to = dedupe(to, &ours);
+    let taken: Vec<&Address> = to.iter().chain(ours.iter().copied()).collect();
+    let cc = dedupe(cc, &taken);
+    (to, cc)
 }
 
 fn same_address(a: &Address, b: &Address) -> bool {
@@ -2607,6 +2624,9 @@ mod tests {
         );
         assert_eq!(draft.cc, vec![addr(Some("Cy"), "cy@example.com")]);
     }
+
+
+
 
     fn sales() -> Address {
         addr(Some("Sales"), "sales@example.com")
