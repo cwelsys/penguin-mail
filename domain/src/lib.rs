@@ -686,6 +686,12 @@ pub struct Provenance {
     /// each header kind. None means an older cache has not read them yet.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivered_to: Option<Vec<String>>,
+    /// Where the sender asks replies to go, from Reply-To. It is addressing
+    /// rather than provenance, and sits here because it is read and kept
+    /// the same way as the delivery addresses. None means an older cache
+    /// has not read it yet; empty means the message has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_to: Option<Vec<Address>>,
     /// The domain that handed the message over, from the envelope sender
     /// or from SPF.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -739,12 +745,29 @@ impl Provenance {
         self.delivered_to.as_deref().unwrap_or_default()
     }
 
+    pub fn reply_to_addresses(&self) -> &[Address] {
+        self.reply_to.as_deref().unwrap_or_default()
+    }
+
+    /// Whether the headers read on opening are missing, because the body
+    /// was cached before they were kept.
+    pub fn lacks_opening_headers(&self) -> bool {
+        self.delivered_to.is_none() || self.reply_to.is_none()
+    }
+
+    /// Takes the headers read on opening from `fresh`.
+    pub fn take_opening_headers(&mut self, fresh: &Provenance) {
+        self.delivered_to = fresh.delivered_to.clone();
+        self.reply_to = fresh.reply_to.clone();
+    }
+
     /// Whether there is no provenance or delivery-header cache state to store.
     pub fn is_empty(&self) -> bool {
         self.mailed_by.is_none()
             && self.signed_by.is_none()
             && self.encrypted.is_none()
             && self.delivered_to.is_none()
+            && self.reply_to.is_none()
             && self.authentication.is_none()
     }
 }

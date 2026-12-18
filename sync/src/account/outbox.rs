@@ -8,10 +8,10 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 use mailrs_domain::mailbox::keyword::{ANSWERED, FORWARDED};
 use mailrs_domain::translate::gettext;
-use mailrs_domain::{ChangeEvent, Location, MessageMeta, Role};
+use mailrs_domain::{Address, ChangeEvent, Location, MessageMeta, Role};
 use mailrs_mime::head::{FORWARDED_HEADER, without_header};
 use mailrs_store::messages::Change;
-use mailrs_store::{drafts, messages, outbox};
+use mailrs_store::{bodies, drafts, messages, outbox};
 
 use super::AccountSync;
 use crate::{AnyMail, BackendError, MailOp, SavedDraft, SyncError};
@@ -417,10 +417,14 @@ impl AccountSync {
     }
 
     /// The message whose `Message-ID` is `msgid`, which a reply names in
-    /// its `In-Reply-To`, when the store holds it. Any copy will do: on
-    /// IMAP one message filed in two mailboxes is two copies with the same
-    /// people on them.
-    pub async fn answered(&self, msgid: &str) -> Result<Option<MessageMeta>, SyncError> {
+    /// its `In-Reply-To`, when the store holds it, with the Reply-To its
+    /// cached body read, empty when there is none or no body. Any copy
+    /// will do: on IMAP one message filed in two mailboxes is two copies
+    /// with the same people on them.
+    pub async fn answered(
+        &self,
+        msgid: &str,
+    ) -> Result<Option<(MessageMeta, Vec<Address>)>, SyncError> {
         let account_id = self.account_id;
         let msgid = msgid.trim().trim_matches(['<', '>']).to_string();
         if msgid.is_empty() {
@@ -430,10 +434,15 @@ impl AccountSync {
             .db
             .read(move |c| {
                 let ids = messages::with_msgid(c, account_id, &msgid)?;
-                messages::by_ids(c, account_id, &ids)
+                let Some(meta) = messages::by_ids(c, account_id, &ids)?.pop() else {
+                    return Ok(None);
+                };
+                let reply_to = bodies::peek_body(c, account_id, &meta.id)?
+                    .map(|body| body.provenance.reply_to_addresses().to_vec())
+                    .unwrap_or_default();
+                Ok(Some((meta, reply_to)))
             })
-            .await?
-            .pop())
+            .await?)
     }
 
     /// The draft backed by `message_id`, for reopening a draft in the

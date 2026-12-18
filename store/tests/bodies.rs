@@ -23,6 +23,10 @@ fn body(text: &str) -> MessageBody {
         protection: Some(Protection::Signed),
         provenance: Provenance {
             delivered_to: Some(vec!["list@example.com".into()]),
+            reply_to: Some(vec![mailrs_domain::Address {
+                name: Some("Desk".into()),
+                email: "desk@example.com".into(),
+            }]),
             mailed_by: Some("bounce.example.net".into()),
             signed_by: Some("example.net".into()),
             encrypted: Some(true),
