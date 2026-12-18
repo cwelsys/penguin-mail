@@ -164,10 +164,6 @@ fn more_menu(template_menu: &gio::Menu, has_engine: bool) -> gio::Menu {
     writing.append_submenu(Some(&gettext("Templates")), template_menu);
     writing.append(Some(&gettext("Preview")), Some("composer.preview"));
     writing.append(Some(&gettext("Send as Plain Text")), Some("composer.plain"));
-    // Only a reply with someone left to add offers Reply All.
-    let widen = gio::MenuItem::new(Some(&gettext("Reply All")), Some("composer.reply-all"));
-    widen.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
-    writing.append_item(&widen);
     menu.append_section(None, &writing);
     if has_engine {
         let guarding = gio::Menu::new();
@@ -649,7 +645,22 @@ impl Composer {
             fields.append(&from_row);
             fields.append(&line());
         }
+        // Only a reply with someone left to add offers Reply All.
+        let reply_all = gtk::Button::builder()
+            .label(gettext("Reply All"))
+            .tooltip_text(gettext("Add the Other Recipients"))
+            .action_name("composer.reply-all")
+            .css_classes(["flat", "cc-toggle"])
+            .valign(gtk::Align::Start)
+            .build();
+        let widen = gio::SimpleAction::new("reply-all", None);
+        widen.set_enabled(false);
+        widen
+            .bind_property("enabled", &reply_all, "visible")
+            .sync_create()
+            .build();
         let to_row = field(&gettext("To"), &to.field, &column);
+        to_row.append(&reply_all);
         to_row.append(&more_button);
         fields.append(&to_row);
         fields.append(&line());
@@ -916,7 +927,7 @@ impl Composer {
             on_send: Box::new(on_send),
             answering: RefCell::new(None),
             own_addresses,
-            widen: gio::SimpleAction::new("reply-all", None),
+            widen,
         });
         composer.fill_body();
         composer.refresh_files();
@@ -1208,7 +1219,6 @@ impl Composer {
                 c.stack.set_visible_child_name("edit");
             }
         });
-        self.widen.set_enabled(false);
         let weak = Rc::downgrade(self);
         self.widen.connect_activate(move |_, _| {
             if let Some(c) = weak.upgrade() {
