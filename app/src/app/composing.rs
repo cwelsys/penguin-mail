@@ -198,6 +198,15 @@ impl App {
         Some(composer)
     }
 
+    /// The open composer writing a reply to one of `msgids`.
+    pub fn composer_answering(&self, msgids: &[String]) -> Option<Rc<Composer>> {
+        self.composers
+            .borrow()
+            .iter()
+            .find(|composer| composer.answers(msgids))
+            .cloned()
+    }
+
     /// `draft`, with the signature when `signature` asks for it.
     pub(super) fn signed_when(&self, draft: Draft, signature: Signature) -> Draft {
         match signature {

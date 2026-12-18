@@ -17,6 +17,7 @@ mod removals;
 mod richbuffer;
 mod saving;
 pub mod spell;
+mod under_way;
 mod web_picture;
 mod widen;
 mod work;

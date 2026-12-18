@@ -3234,8 +3234,12 @@ impl MainWindow {
             ReplyKind::Forward => attachments.into_iter().enumerate().collect(),
             _ => compose::inline_files(attachments, html.as_deref()),
         };
+        let under_way = match kind {
+            ReplyKind::Forward => None,
+            _ => self.reply_under_way(view),
+        };
         if attachments.is_empty() {
-            app.open_composer(draft, Signature::Add);
+            open_reply(&app, draft, under_way);
             return;
         }
         // Files the window already holds, by index: a loose message's, or
@@ -3290,16 +3294,53 @@ impl MainWindow {
                     )),
                 }
             }
-            app.open_composer(draft, Signature::Add);
+            open_reply(&app, draft, under_way);
         });
+    }
+
+    /// What brings up the reply already under way in `view`'s conversation:
+    /// an open composer answering one of its messages, or else the draft
+    /// it holds.
+    fn reply_under_way(self: &Rc<Self>, view: &ConversationView) -> Option<Box<dyn Fn()>> {
+        let app = self.app.upgrade()?;
+        let msgids: Vec<String> = view
+            .read(|open| {
+                open.messages
+                    .iter()
+                    .filter_map(|m| m.rfc822_msgid.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        if let Some(composer) = app.composer_answering(&msgids) {
+            let weak = Rc::downgrade(&composer);
+            return Some(Box::new(move || {
+                if let Some(composer) = weak.upgrade() {
+                    composer.window().present();
+                }
+            }));
+        }
+        let found = Self::draft_in(view).filter(|(_, _, in_thread, _)| *in_thread)?;
+        let weak = Rc::downgrade(self);
+        Some(Box::new(move || {
+            if let Some(this) = weak.upgrade() {
+                this.edit_draft(found.clone());
+            }
+        }))
     }
 
     /// Opens the draft in `view` in the composer.
     pub(super) fn edit_draft_from(self: &Rc<Self>, view: &ConversationView) {
-        let Some(app) = self.app.upgrade() else {
-            return;
-        };
-        let found = view.find(|open| {
+        if let Some(found) = Self::draft_in(view) {
+            self.edit_draft(found);
+        }
+    }
+
+    /// The newest draft in `view`, with its account, its thread, and
+    /// whether it sits in a thread with other messages.
+    fn draft_in(
+        view: &ConversationView,
+    ) -> Option<(AccountId, String, bool, mailrs_domain::MessageMeta)> {
+        view.find(|open| {
             let draft = open
                 .messages
                 .iter()
@@ -3312,8 +3353,20 @@ impl MainWindow {
                 open.messages.len() > 1,
                 draft,
             ))
-        });
-        let Some((account_id, thread_id, in_thread, message)) = found else {
+        })
+    }
+
+    /// Opens a draft found by [`Self::draft_in`] in the composer.
+    fn edit_draft(
+        self: &Rc<Self>,
+        (account_id, thread_id, in_thread, message): (
+            AccountId,
+            String,
+            bool,
+            mailrs_domain::MessageMeta,
+        ),
+    ) {
+        let Some(app) = self.app.upgrade() else {
             return;
         };
         let Some(sync) = self.core.account(account_id) else {
@@ -5495,6 +5548,15 @@ fn arranged_room(
         }
     };
     room::Room::new(assistant_split, decide, apply)
+}
+
+/// Opens `draft` as a new reply, saying so when the conversation already
+/// has one under way that `under_way` brings up.
+fn open_reply(app: &Rc<App>, draft: compose::Draft, under_way: Option<Box<dyn Fn()>>) {
+    let composer = app.open_composer(draft, Signature::Add);
+    if let (Some(composer), Some(open)) = (composer, under_way) {
+        composer.offer_reply_under_way(open);
+    }
 }
 
 #[cfg(test)]
