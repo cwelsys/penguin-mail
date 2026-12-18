@@ -18,6 +18,7 @@ mod richbuffer;
 mod saving;
 pub mod spell;
 mod web_picture;
+mod widen;
 mod work;
 
 use std::cell::{Cell, RefCell};
@@ -47,8 +48,8 @@ use mailrs_client::richtext::{Align, BlockKind, RichBody, hex_color};
 use mailrs_client::settings::ComposeFormat;
 use mailrs_client::stray_markdown;
 use mailrs_client::templates::{self, Filling};
-use mailrs_domain::Address;
 use mailrs_domain::translate::{fill, fill_plural, gettext, with_reason};
+use mailrs_domain::{AccountId, Address, MessageMeta};
 use mailrs_sync::MailBackend;
 
 pub use mailrs_client::compose::Identity;
@@ -78,7 +79,13 @@ pub struct Writing {
     pub sign_by_default: bool,
     /// Turn Encrypt on as soon as gpg holds a key for every recipient.
     pub encrypt_when_possible: bool,
+    /// Every address an account sends as, for a reply to this message,
+    /// so Reply All leaves them out.
+    pub own_addresses: OwnAddresses,
 }
+
+/// Every address an account sends as, given the message being answered.
+pub type OwnAddresses = Rc<dyn Fn(AccountId, &MessageMeta) -> Vec<Address>>;
 
 /// Something the composer learned that outlives it.
 pub enum Remembered {
@@ -157,6 +164,10 @@ fn more_menu(template_menu: &gio::Menu, has_engine: bool) -> gio::Menu {
     writing.append_submenu(Some(&gettext("Templates")), template_menu);
     writing.append(Some(&gettext("Preview")), Some("composer.preview"));
     writing.append(Some(&gettext("Send as Plain Text")), Some("composer.plain"));
+    // Only a reply with someone left to add offers Reply All.
+    let widen = gio::MenuItem::new(Some(&gettext("Reply All")), Some("composer.reply-all"));
+    widen.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+    writing.append_item(&widen);
     menu.append_section(None, &writing);
     if has_engine {
         let guarding = gio::Menu::new();
@@ -399,6 +410,11 @@ pub struct Composer {
     send_content: adw::ButtonContent,
     attach: gtk::Button,
     on_send: Box<dyn Fn(Draft, Built, SendWhen)>,
+    /// The message this reply answers, once the store has found it, and
+    /// the Reply All action that widens the reply to its people.
+    answering: RefCell<Option<MessageMeta>>,
+    own_addresses: OwnAddresses,
+    widen: gio::SimpleAction,
 }
 
 impl Composer {
@@ -425,6 +441,7 @@ impl Composer {
             autosave_drafts,
             sign_by_default,
             encrypt_when_possible,
+            own_addresses,
         } = writing;
         // One pair of toggles for both standards, offered as soon as
         // either engine is on this computer.
@@ -897,6 +914,9 @@ impl Composer {
             send_content,
             attach: attach.clone(),
             on_send: Box::new(on_send),
+            answering: RefCell::new(None),
+            own_addresses,
+            widen: gio::SimpleAction::new("reply-all", None),
         });
         composer.fill_body();
         composer.refresh_files();
@@ -913,6 +933,7 @@ impl Composer {
         composer.check_keys();
         composer.check_own();
         composer.load_templates();
+        composer.find_answered();
         // Preferences may add a template while this window is open, so the
         // list is read again each time the menu is asked for.
         let weak = Rc::downgrade(&composer);
@@ -978,6 +999,7 @@ impl Composer {
                 mark();
                 if let Some(c) = weak.upgrade() {
                     c.check_keys();
+                    c.check_widen();
                 }
             });
         }
@@ -1036,6 +1058,7 @@ impl Composer {
         self.from.connect_selected_notify(move |row| {
             if let Some(c) = weak.upgrade() {
                 c.identity_changed(row.selected() as usize);
+                c.check_widen();
             }
         });
         let weak = Rc::downgrade(self);
@@ -1185,6 +1208,14 @@ impl Composer {
                 c.stack.set_visible_child_name("edit");
             }
         });
+        self.widen.set_enabled(false);
+        let weak = Rc::downgrade(self);
+        self.widen.connect_activate(move |_, _| {
+            if let Some(c) = weak.upgrade() {
+                c.widen();
+            }
+        });
+        actions.add_action(&self.widen);
         for check in [
             &self.sign,
             &self.encrypt,

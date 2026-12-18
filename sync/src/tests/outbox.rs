@@ -37,6 +37,31 @@ async fn stored_pair(h: &Harness, message_id: &str) -> Option<String> {
         .unwrap()
 }
 
+#[tokio::test]
+async fn a_reply_finds_the_message_it_answers_by_its_message_id() {
+    let h = harness().await;
+    let account_id = h.account_id;
+    let upsert = Change::Upsert {
+        meta: Box::new(mailrs_domain::MessageMeta {
+            rfc822_msgid: Some("<plans@example.com>".into()),
+            ..meta("m1", "t1", 1, &[labels::INBOX])
+        }),
+        generation: 1,
+    };
+    h.db.write(move |c| messages::apply(c, account_id, &[upsert]).map(drop))
+        .await
+        .unwrap();
+    let found = h.sync.answered("<plans@example.com>").await.unwrap();
+    assert_eq!(found.map(|m| m.id), Some("m1".to_string()));
+    assert!(
+        h.sync
+            .answered("<other@example.com>")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
 /// The demo's list shows a saved draft by its text, as Gmail's does,
 /// rather than by a stand-in.
 #[tokio::test]

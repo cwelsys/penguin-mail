@@ -1078,21 +1078,7 @@ pub fn respond(
     });
     match kind {
         ReplyKind::Reply | ReplyKind::ReplyAll => {
-            let from_me = mine.iter().any(|a| same_address(&sender, a));
-            let mut to: Vec<Address> = if from_me {
-                original.to.clone()
-            } else {
-                vec![sender.clone()]
-            };
-            let mut cc = Vec::new();
-            if kind == ReplyKind::ReplyAll {
-                to.extend(original.to.iter().cloned());
-                cc.extend(original.cc.iter().cloned());
-            }
-            let ours: Vec<&Address> = mine.iter().collect();
-            draft.to = dedupe(to, &ours);
-            let taken: Vec<&Address> = draft.to.iter().chain(ours.iter().copied()).collect();
-            draft.cc = dedupe(cc, &taken);
+            (draft.to, draft.cc) = reply_recipients(kind == ReplyKind::ReplyAll, mine, original);
             draft.subject = prefixed("Re: ", &original.subject, &["re:"]);
             // Two blank lines to write on, and the quote folded under them.
             draft.markdown = "\n\n".into();
@@ -1138,6 +1124,50 @@ pub fn respond(
         }
     }
     draft
+}
+
+/// The To and Cc a reply to `original` starts with, `all` for Reply All:
+/// the sender, or the original's To when the person sent it, and with
+/// `all` the original's To and Cc as well. None of `mine` and no address
+/// twice.
+fn reply_recipients(
+    all: bool,
+    mine: &[Address],
+    original: &MessageMeta,
+) -> (Vec<Address>, Vec<Address>) {
+    let sender = original.from.clone().unwrap_or_else(|| Address {
+        name: None,
+        email: String::new(),
+    });
+    let from_me = mine.iter().any(|a| same_address(&sender, a));
+    let mut to: Vec<Address> = if from_me {
+        original.to.clone()
+    } else {
+        vec![sender]
+    };
+    let mut cc = Vec::new();
+    if all {
+        to.extend(original.to.iter().cloned());
+        cc.extend(original.cc.iter().cloned());
+    }
+    let ours: Vec<&Address> = mine.iter().collect();
+    let to = dedupe(to, &ours);
+    let taken: Vec<&Address> = to.iter().chain(ours.iter().copied()).collect();
+    let cc = dedupe(cc, &taken);
+    (to, cc)
+}
+
+/// The To and Cc a reply to `original` gains by becoming Reply All: the
+/// people Reply All starts with that are not in `present` yet, wherever
+/// the writer put them.
+pub fn widened(
+    mine: &[Address],
+    original: &MessageMeta,
+    present: &[Address],
+) -> (Vec<Address>, Vec<Address>) {
+    let (to, cc) = reply_recipients(true, mine, original);
+    let present: Vec<&Address> = present.iter().collect();
+    (dedupe(to, &present), dedupe(cc, &present))
 }
 
 fn same_address(a: &Address, b: &Address) -> bool {
@@ -2606,6 +2636,55 @@ mod tests {
             ]
         );
         assert_eq!(draft.cc, vec![addr(Some("Cy"), "cy@example.com")]);
+    }
+
+    #[test]
+    fn widening_a_reply_adds_only_who_reply_all_would_and_the_draft_lacks() {
+        let original = message(
+            "m1",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me(), addr(Some("Bob"), "bob@example.com")],
+            vec![
+                addr(Some("Cy"), "cy@example.com"),
+                addr(None, "di@example.com"),
+            ],
+        );
+        let present = [
+            addr(Some("Ann"), "ann@example.com"),
+            addr(None, "DI@example.com"),
+        ];
+        let (to, cc) = widened(&[me()], &original, &present);
+        assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
+        assert_eq!(cc, vec![addr(Some("Cy"), "cy@example.com")]);
+    }
+
+    #[test]
+    fn a_reply_to_one_person_writing_to_you_alone_has_nobody_to_add() {
+        let original = message(
+            "m1",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me()],
+            vec![],
+        );
+        let present = [addr(Some("Ann"), "ann@example.com")];
+        assert_eq!(widened(&[me()], &original, &present), (vec![], vec![]));
+    }
+
+    #[test]
+    fn widening_your_own_message_adds_its_recipients_back() {
+        let original = message(
+            "m1",
+            me(),
+            vec![
+                addr(Some("Ann"), "ann@example.com"),
+                addr(Some("Bob"), "bob@example.com"),
+            ],
+            vec![addr(Some("Cy"), "cy@example.com")],
+        );
+        let present = [addr(Some("Ann"), "ann@example.com")];
+        let (to, cc) = widened(&[me()], &original, &present);
+        assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
+        assert_eq!(cc, vec![addr(Some("Cy"), "cy@example.com")]);
     }
 
     fn sales() -> Address {

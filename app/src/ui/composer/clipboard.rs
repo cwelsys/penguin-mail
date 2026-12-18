@@ -98,6 +98,7 @@ pub(super) mod checks {
                 autosave_drafts: Rc::new(|| false),
                 sign_by_default: false,
                 encrypt_when_possible: false,
+                own_addresses: Rc::new(|_, _| Vec::new()),
             },
             Default::default(),
             Draft::new(1, address),

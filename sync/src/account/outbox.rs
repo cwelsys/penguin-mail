@@ -8,7 +8,7 @@ use tokio::io::{AsyncWrite, AsyncWriteExt};
 
 use mailrs_domain::mailbox::keyword::{ANSWERED, FORWARDED};
 use mailrs_domain::translate::gettext;
-use mailrs_domain::{ChangeEvent, Location, Role};
+use mailrs_domain::{ChangeEvent, Location, MessageMeta, Role};
 use mailrs_mime::head::{FORWARDED_HEADER, without_header};
 use mailrs_store::messages::Change;
 use mailrs_store::{drafts, messages, outbox};
@@ -414,6 +414,26 @@ impl AccountSync {
             .await?;
         self.emit_threads(threads);
         Ok(true)
+    }
+
+    /// The message whose `Message-ID` is `msgid`, which a reply names in
+    /// its `In-Reply-To`, when the store holds it. Any copy will do: on
+    /// IMAP one message filed in two mailboxes is two copies with the same
+    /// people on them.
+    pub async fn answered(&self, msgid: &str) -> Result<Option<MessageMeta>, SyncError> {
+        let account_id = self.account_id;
+        let msgid = msgid.trim().trim_matches(['<', '>']).to_string();
+        if msgid.is_empty() {
+            return Ok(None);
+        }
+        Ok(self
+            .db
+            .read(move |c| {
+                let ids = messages::with_msgid(c, account_id, &msgid)?;
+                messages::by_ids(c, account_id, &ids)
+            })
+            .await?
+            .pop())
     }
 
     /// The draft backed by `message_id`, for reopening a draft in the
