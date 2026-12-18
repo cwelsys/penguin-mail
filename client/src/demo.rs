@@ -186,6 +186,8 @@ struct Sample {
     invitation: Option<Invite>,
     /// The id Gmail keeps the draft under, for a message that is a draft.
     draft: Option<&'static str>,
+    /// Where the sender asks replies to go: the `Reply-To` header.
+    reply_to: &'static [(&'static str, &'static str)],
 }
 
 /// A calendar invitation inside a sample.
@@ -227,6 +229,7 @@ const PLAIN: Sample = Sample {
     in_the_clear: false,
     invitation: None,
     draft: None,
+    reply_to: &[],
 };
 
 const ME: (&str, &str) = ("", "");
@@ -839,6 +842,7 @@ fn samples() -> Vec<Sample> {
             subject: "Your parcel is out for delivery",
             minutes_ago: 2 * DAY + 2 * HOUR,
             labels: &["INBOX", "CATEGORY_UPDATES"],
+            reply_to: &[("Packet Post Support", "support@packetpost.example")],
             text: "Your parcel is out for delivery today between 10:00 and 14:00.",
             html: Some(
                 r#"<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#222"><div style="font-size:20px;font-weight:bold;color:#d9480f">Packet Post</div><h2 style="margin:18px 0 6px;font-size:22px">Arriving today</h2><p style="font-size:15px;color:#444;margin:0 0 18px">Your parcel from Linden Books is out for delivery between <b>10:00 and 14:00</b>.</p><div style="background:#fff4e6;border-radius:10px;padding:14px 16px;font-size:14px">Tracking number <b>PP 4417 2290 118</b></div><p style="font-size:12px;color:#888;margin-top:22px">You're receiving this because you placed an order with a Packet Post partner.</p></div>"#,
@@ -3474,6 +3478,15 @@ impl Sample {
             calendar: self.invitation.as_ref().map(|invite| (invite.ics)(now)),
             provenance: Provenance {
                 delivered_to: None,
+                reply_to: (!self.reply_to.is_empty()).then(|| {
+                    self.reply_to
+                        .iter()
+                        .map(|(name, email)| Address {
+                            name: Some(name.to_string()),
+                            email: email.to_string(),
+                        })
+                        .collect()
+                }),
                 mailed_by: Some(sender_domain(self.from.1)),
                 signed_by: Some(sender_domain(self.from.1)),
                 encrypted: Some(!self.in_the_clear),

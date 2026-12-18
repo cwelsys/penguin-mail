@@ -2252,6 +2252,10 @@ fn built_raw(state: &FakeState, id: &str) -> Result<Vec<u8>, GmailError> {
     if let Some(from) = &meta.from {
         message = message.from(address(from));
     }
+    let reply_to = body.provenance.reply_to_addresses();
+    if !reply_to.is_empty() {
+        message = message.reply_to(reply_to.iter().map(address).collect::<Vec<_>>());
+    }
     if let Some(msgid) = &meta.rfc822_msgid {
         message = message.message_id(msgid.trim_matches(['<', '>']));
     }

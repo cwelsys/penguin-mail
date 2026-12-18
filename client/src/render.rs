@@ -548,6 +548,16 @@ fn render_details(html: &mut String, meta: &MessageMeta, me: &[String], view: &M
             None => String::new(),
         },
     );
+    // Shown when it sends replies somewhere other than the sender, which
+    // is why a reply's To may not be who wrote.
+    let reply_to = provenance.reply_to_addresses();
+    if reply_to.iter().any(|a| {
+        meta.from
+            .as_ref()
+            .is_none_or(|from| !from.email.eq_ignore_ascii_case(&a.email))
+    }) {
+        row(gettext("reply-to"), escape(&addresses(reply_to)));
+    }
     row(gettext("to"), escape(&addresses(&meta.to)));
     let delivered: Vec<&str> = provenance
         .delivery_addresses()
@@ -2138,6 +2148,46 @@ mod tests {
         ));
         // The page carries no JavaScript, so the panel must open on its own.
         assert!(!html.contains("mailrs:details"));
+    }
+
+    #[test]
+    fn the_details_panel_shows_reply_to_only_when_it_is_not_the_sender() {
+        let m = meta("m1", "Ann", &[]);
+        let no_thumbs = HashMap::new();
+        let details = |reply_to: Vec<Address>| {
+            let body = MessageBody {
+                provenance: mailrs_domain::Provenance {
+                    reply_to: Some(reply_to),
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            page(
+                "x",
+                vec![MessageView {
+                    meta: &m,
+                    body: BodyState::Loaded(&body),
+                    expanded: true,
+                    thumbnails: &no_thumbs,
+                    event_slot: false,
+                    cards: &[],
+                    images: false,
+                    receipt: None,
+                    read_by: None,
+                    sanitized: None,
+                }],
+            )
+        };
+        let desk = details(vec![Address {
+            name: Some("Desk".into()),
+            email: "desk@example.com".into(),
+        }]);
+        assert!(desk.contains("<th>reply-to</th><td>Desk &lt;desk@example.com&gt;</td>"));
+        let sender = details(vec![Address {
+            name: None,
+            email: "ANN@example.com".into(),
+        }]);
+        assert!(!sender.contains("<th>reply-to</th>"));
     }
 
     #[test]
