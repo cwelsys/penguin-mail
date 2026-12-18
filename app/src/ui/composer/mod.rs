@@ -407,9 +407,10 @@ pub struct Composer {
     send_content: adw::ButtonContent,
     attach: gtk::Button,
     on_send: Box<dyn Fn(Draft, Built, SendWhen)>,
-    /// The message this reply answers, once the store has found it, and
-    /// the Reply All action that widens the reply to its people.
-    answering: RefCell<Option<MessageMeta>>,
+    /// The message this reply answers and its Reply-To, once the store
+    /// has found it, and the Reply All action that widens the reply to its
+    /// people.
+    answering: RefCell<Option<(MessageMeta, Vec<Address>)>>,
     own_addresses: OwnAddresses,
     widen: gio::SimpleAction,
 }

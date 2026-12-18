@@ -1078,7 +1078,8 @@ pub fn respond(
     });
     match kind {
         ReplyKind::Reply | ReplyKind::ReplyAll => {
-            (draft.to, draft.cc) = reply_recipients(kind == ReplyKind::ReplyAll, mine, original);
+            (draft.to, draft.cc) =
+                reply_recipients(kind == ReplyKind::ReplyAll, mine, original, &[]);
             draft.subject = prefixed("Re: ", &original.subject, &["re:"]);
             // Two blank lines to write on, and the quote folded under them.
             draft.markdown = "\n\n".into();
@@ -1126,22 +1127,61 @@ pub fn respond(
     draft
 }
 
+/// [`respond`] for an original whose Reply-To names `reply_to`, which a
+/// reply answers in place of its sender.
+#[allow(clippy::too_many_arguments)]
+pub fn respond_to(
+    kind: ReplyKind,
+    account_id: AccountId,
+    mine: &[Address],
+    original: &MessageMeta,
+    reply_to: &[Address],
+    original_text: &str,
+    original_html: Option<&str>,
+    thread: &[MessageMeta],
+) -> Draft {
+    let mut draft = respond(
+        kind,
+        account_id,
+        mine,
+        original,
+        original_text,
+        original_html,
+        thread,
+    );
+    if kind != ReplyKind::Forward {
+        (draft.to, draft.cc) =
+            reply_recipients(kind == ReplyKind::ReplyAll, mine, original, reply_to);
+    }
+    draft
+}
+
 /// The To and Cc a reply to `original` starts with, `all` for Reply All:
-/// the sender, or the original's To when the person sent it, and with
-/// `all` the original's To and Cc as well. None of `mine` and no address
-/// twice.
+/// the addresses its Reply-To names, or the sender when it names none of
+/// the person's, or the original's To when the person sent it; and with
+/// `all` the original's To and Cc as well. The sender is left out when
+/// Reply-To stands in for it, as Thunderbird and Evolution leave it out.
+/// None of `mine` and no address twice.
 fn reply_recipients(
     all: bool,
     mine: &[Address],
     original: &MessageMeta,
+    reply_to: &[Address],
 ) -> (Vec<Address>, Vec<Address>) {
     let sender = original.from.clone().unwrap_or_else(|| Address {
         name: None,
         email: String::new(),
     });
     let from_me = mine.iter().any(|a| same_address(&sender, a));
+    let asked: Vec<Address> = reply_to
+        .iter()
+        .filter(|a| !mine.iter().any(|own| same_address(a, own)))
+        .cloned()
+        .collect();
     let mut to: Vec<Address> = if from_me {
         original.to.clone()
+    } else if !asked.is_empty() {
+        asked
     } else {
         vec![sender]
     };
@@ -1163,9 +1203,10 @@ fn reply_recipients(
 pub fn widened(
     mine: &[Address],
     original: &MessageMeta,
+    reply_to: &[Address],
     present: &[Address],
 ) -> (Vec<Address>, Vec<Address>) {
-    let (to, cc) = reply_recipients(true, mine, original);
+    let (to, cc) = reply_recipients(true, mine, original, reply_to);
     let present: Vec<&Address> = present.iter().collect();
     (dedupe(to, &present), dedupe(cc, &present))
 }
@@ -2653,7 +2694,7 @@ mod tests {
             addr(Some("Ann"), "ann@example.com"),
             addr(None, "DI@example.com"),
         ];
-        let (to, cc) = widened(&[me()], &original, &present);
+        let (to, cc) = widened(&[me()], &original, &[], &present);
         assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
         assert_eq!(cc, vec![addr(Some("Cy"), "cy@example.com")]);
     }
@@ -2667,7 +2708,7 @@ mod tests {
             vec![],
         );
         let present = [addr(Some("Ann"), "ann@example.com")];
-        assert_eq!(widened(&[me()], &original, &present), (vec![], vec![]));
+        assert_eq!(widened(&[me()], &original, &[], &present), (vec![], vec![]));
     }
 
     #[test]
@@ -2682,9 +2723,105 @@ mod tests {
             vec![addr(Some("Cy"), "cy@example.com")],
         );
         let present = [addr(Some("Ann"), "ann@example.com")];
-        let (to, cc) = widened(&[me()], &original, &present);
+        let (to, cc) = widened(&[me()], &original, &[], &present);
         assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
         assert_eq!(cc, vec![addr(Some("Cy"), "cy@example.com")]);
+    }
+
+    fn answered_with_reply_to(kind: ReplyKind, reply_to: &[Address]) -> Draft {
+        let original = message(
+            "m1",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me(), addr(Some("Bob"), "bob@example.com")],
+            vec![addr(Some("Cy"), "cy@example.com")],
+        );
+        respond_to(
+            kind,
+            1,
+            &[me()],
+            &original,
+            reply_to,
+            "x",
+            None,
+            std::slice::from_ref(&original),
+        )
+    }
+
+    #[test]
+    fn a_reply_goes_to_reply_to_in_place_of_the_sender() {
+        let desk = addr(Some("Help Desk"), "desk@example.com");
+        let draft = answered_with_reply_to(ReplyKind::Reply, std::slice::from_ref(&desk));
+        assert_eq!(draft.to, vec![desk]);
+        assert!(draft.cc.is_empty());
+    }
+
+    #[test]
+    fn reply_all_puts_reply_to_first_and_leaves_the_sender_out() {
+        let desk = addr(Some("Help Desk"), "desk@example.com");
+        let draft = answered_with_reply_to(ReplyKind::ReplyAll, std::slice::from_ref(&desk));
+        assert_eq!(draft.to, vec![desk, addr(Some("Bob"), "bob@example.com")]);
+        assert_eq!(draft.cc, vec![addr(Some("Cy"), "cy@example.com")]);
+    }
+
+    #[test]
+    fn every_reply_to_address_is_answered() {
+        let both = [
+            addr(None, "desk@example.com"),
+            addr(None, "lead@example.com"),
+        ];
+        assert_eq!(answered_with_reply_to(ReplyKind::Reply, &both).to, both);
+    }
+
+    #[test]
+    fn a_reply_to_naming_only_you_falls_back_to_the_sender() {
+        let draft = answered_with_reply_to(ReplyKind::Reply, &[addr(None, "Dana@Example.com")]);
+        assert_eq!(draft.to, vec![addr(Some("Ann"), "ann@example.com")]);
+    }
+
+    #[test]
+    fn your_own_message_still_goes_back_to_its_recipients() {
+        let original = message(
+            "m1",
+            me(),
+            vec![addr(Some("Bob"), "bob@example.com")],
+            vec![],
+        );
+        let draft = respond_to(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &original,
+            &[addr(None, "desk@example.com")],
+            "x",
+            None,
+            std::slice::from_ref(&original),
+        );
+        assert_eq!(draft.to, vec![addr(Some("Bob"), "bob@example.com")]);
+    }
+
+    #[test]
+    fn a_forward_ignores_reply_to() {
+        let draft = answered_with_reply_to(ReplyKind::Forward, &[addr(None, "desk@example.com")]);
+        assert!(draft.to.is_empty());
+    }
+
+    #[test]
+    fn widening_adds_reply_to_and_not_the_sender_it_stands_for() {
+        let original = message(
+            "m1",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me(), addr(Some("Bob"), "bob@example.com")],
+            vec![],
+        );
+        let desk = addr(None, "desk@example.com");
+        let (to, cc) = widened(
+            &[me()],
+            &original,
+            std::slice::from_ref(&desk),
+            std::slice::from_ref(&desk),
+        );
+        assert_eq!(to, vec![addr(Some("Bob"), "bob@example.com")]);
+        assert!(cc.is_empty());
     }
 
     fn sales() -> Address {

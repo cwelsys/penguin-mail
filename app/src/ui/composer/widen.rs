@@ -80,7 +80,7 @@ impl Composer {
     /// another one, and the one the message goes out from now, which a
     /// suffix or a masked address can make different from both.
     fn reply_all_adds(&self) -> (Vec<Address>, Vec<Address>) {
-        let Some(original) = self.answering.borrow().clone() else {
+        let Some((original, reply_to)) = self.answering.borrow().clone() else {
             return (Vec::new(), Vec::new());
         };
         let mut mine = (self.own_addresses)(original.account_id, &original);
@@ -94,6 +94,6 @@ impl Composer {
             .iter()
             .flat_map(|field| field.addresses())
             .collect();
-        mailrs_client::compose::widened(&mine, &original, &present)
+        mailrs_client::compose::widened(&mine, &original, &reply_to, &present)
     }
 }

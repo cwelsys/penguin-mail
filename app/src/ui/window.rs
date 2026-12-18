@@ -3184,6 +3184,7 @@ impl MainWindow {
             account_id,
             target,
             delivered_to,
+            reply_to,
             text,
             html,
             thread,
@@ -3194,11 +3195,12 @@ impl MainWindow {
         // Every address the account sends as, so the reply comes from the
         // one the message was written to.
         let mine = app.my_addresses(account_id, &target, &delivered_to);
-        let mut draft = compose::respond(
+        let mut draft = compose::respond_to(
             kind,
             account_id,
             &mine,
             &target,
+            &reply_to,
             &text,
             html.as_deref(),
             &thread,

@@ -52,7 +52,26 @@ async fn a_reply_finds_the_message_it_answers_by_its_message_id() {
         .await
         .unwrap();
     let found = h.sync.answered("<plans@example.com>").await.unwrap();
-    assert_eq!(found.map(|m| m.id), Some("m1".to_string()));
+    assert_eq!(
+        found.map(|(m, reply_to)| (m.id, reply_to)),
+        Some(("m1".to_string(), vec![]))
+    );
+    let desk = mailrs_domain::Address {
+        name: None,
+        email: "desk@example.com".into(),
+    };
+    let body = mailrs_domain::MessageBody {
+        provenance: mailrs_domain::Provenance {
+            reply_to: Some(vec![desk.clone()]),
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    h.db.write(move |c| mailrs_store::bodies::put_body(c, account_id, "m1", &body, 1))
+        .await
+        .unwrap();
+    let found = h.sync.answered("<plans@example.com>").await.unwrap();
+    assert_eq!(found.map(|(_, reply_to)| reply_to), Some(vec![desk]));
     assert!(
         h.sync
             .answered("<other@example.com>")

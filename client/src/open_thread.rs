@@ -55,6 +55,9 @@ pub struct Answering {
     pub account_id: AccountId,
     pub target: MessageMeta,
     pub delivered_to: Vec<String>,
+    /// Where the sender asks replies to go; empty when the message has no
+    /// Reply-To or its body has not come.
+    pub reply_to: Vec<Address>,
     /// The words to quote.
     pub text: String,
     /// The original's HTML, which a reply quotes and a forward carries.
@@ -267,6 +270,9 @@ impl OpenThread {
             account_id: self.account_id,
             delivered_to: body
                 .map(|b| b.provenance.delivery_addresses().to_vec())
+                .unwrap_or_default(),
+            reply_to: body
+                .map(|b| b.provenance.reply_to_addresses().to_vec())
                 .unwrap_or_default(),
             text: match body {
                 Some(body) => crate::compose::body_text(body),
