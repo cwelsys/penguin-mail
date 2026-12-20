@@ -2,7 +2,7 @@ mod common;
 
 use mailrs_graph::{
     Granted, GraphError, Loopback, Me, MicrosoftClient, PERSONAL_TENANT, Pkce, SCOPES, Tenant,
-    client_from, mailbox_address, parse_redirect,
+    built_in_client, client_from, mailbox_address, parse_redirect,
 };
 use serde_json::json;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -36,6 +36,14 @@ fn a_build_without_a_client_id_has_no_client() {
     assert!(client_from(None).is_none());
     assert!(client_from(Some("  ")).is_none());
     assert_eq!(client_from(Some(CLIENT)).unwrap().id(), CLIENT);
+}
+
+#[test]
+fn every_build_carries_a_microsoft_client() {
+    let id = built_in_client().unwrap().id().to_owned();
+    let groups: Vec<usize> = id.split('-').map(str::len).collect();
+    assert_eq!(groups, [8, 4, 4, 4, 12], "{id} is not an application id");
+    assert!(id.chars().all(|c| c == '-' || c.is_ascii_hexdigit()));
 }
 
 #[test]
