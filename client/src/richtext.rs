@@ -62,6 +62,80 @@ pub struct Style {
     pub color: Option<[u8; 3]>,
     /// The color the text sits highlighted on, when one is set.
     pub highlight: Option<[u8; 3]>,
+    /// The font family, when one is set. None is the mail's own sans.
+    pub font: Option<Font>,
+    /// The size in points, when one is set.
+    pub size: Option<u8>,
+}
+
+/// The font families the composer offers: ones every recipient's computer
+/// has, each with the fallbacks that stand in when it does not.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Font {
+    Arial,
+    Georgia,
+    Times,
+    Verdana,
+    Courier,
+}
+
+/// The sizes, in points, the composer offers.
+pub const SIZES: [u8; 8] = [9, 10, 11, 12, 14, 16, 18, 24];
+
+impl Font {
+    pub const ALL: [Font; 5] = [
+        Font::Arial,
+        Font::Georgia,
+        Font::Times,
+        Font::Verdana,
+        Font::Courier,
+    ];
+
+    /// The family's name, which is not translated.
+    pub fn name(self) -> &'static str {
+        match self {
+            Font::Arial => "Arial",
+            Font::Georgia => "Georgia",
+            Font::Times => "Times New Roman",
+            Font::Verdana => "Verdana",
+            Font::Courier => "Courier New",
+        }
+    }
+
+    /// The `font-family` value: the family, then web-safe stand-ins. Single
+    /// quotes, since the value sits in a double-quoted attribute.
+    pub fn css(self) -> &'static str {
+        match self {
+            Font::Arial => "Arial,Helvetica,sans-serif",
+            Font::Georgia => "Georgia,'Times New Roman',serif",
+            Font::Times => "'Times New Roman',Times,serif",
+            Font::Verdana => "Verdana,Geneva,sans-serif",
+            Font::Courier => "'Courier New',Courier,monospace",
+        }
+    }
+
+    /// The listed family a `font-family` value starts with, if any.
+    fn from_css(value: &str) -> Option<Font> {
+        let first = value.split(',').next()?;
+        let first = first.trim().trim_matches(['\'', '"']).to_ascii_lowercase();
+        Some(match first.as_str() {
+            "arial" | "helvetica" => Font::Arial,
+            "georgia" => Font::Georgia,
+            "times new roman" | "times" => Font::Times,
+            "verdana" => Font::Verdana,
+            "courier new" | "courier" => Font::Courier,
+            _ => return None,
+        })
+    }
+}
+
+/// What new text is written in when the writer has chosen no style for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TypeDefaults {
+    pub font: Option<Font>,
+    pub size: Option<u8>,
+    pub color: Option<[u8; 3]>,
 }
 
 /// A run of text that shares one style, one link, or one image.
@@ -225,6 +299,27 @@ pub fn escape(text: &str) -> String {
 impl RichBody {
     pub fn is_empty(&self) -> bool {
         self.blocks.iter().all(Block::is_blank)
+    }
+
+    /// The body with `defaults` written into every unquoted word that has no
+    /// font, size or color of its own. Quoted lines keep the look they
+    /// arrived with, and a heading keeps its size.
+    pub fn with_defaults(mut self, defaults: &TypeDefaults) -> RichBody {
+        for block in self.blocks.iter_mut().filter(|b| b.quote == 0) {
+            let heading = matches!(block.kind, BlockKind::Heading(_));
+            for span in block.spans.iter_mut().filter(|s| s.image.is_none()) {
+                let style = &mut span.style;
+                if style.code {
+                    continue;
+                }
+                style.font = style.font.or(defaults.font);
+                style.color = style.color.or(defaults.color);
+                if !heading {
+                    style.size = style.size.or(defaults.size);
+                }
+            }
+        }
+        self
     }
 
     /// The body as email HTML.
@@ -422,9 +517,11 @@ pub(crate) fn span_to_markdown(span: &Span) -> String {
     format!("{head}{text}{tail}")
 }
 
-/// The CSS a run's color and highlight write, when it has either.
+/// The CSS a run's font, size, color and highlight write, when it has any.
 fn color_css(style: &Style) -> Option<String> {
     let rules: Vec<String> = [
+        style.font.map(|f| format!("font-family:{}", f.css())),
+        style.size.map(|pt| format!("font-size:{pt}pt")),
         style.color.map(|c| format!("color:{}", hex_color(c))),
         style
             .highlight
@@ -674,9 +771,9 @@ struct Builder {
     spans: Vec<Span>,
     style: Style,
     link: Option<String>,
-    /// The color and highlight each open inline `<span>` set aside,
-    /// outermost first, so a close gives the outer one back.
-    colors: Vec<Colors>,
+    /// The inline look each open inline `<span>` set aside, outermost
+    /// first, so a close gives the outer one back.
+    colors: Vec<Inline>,
     /// The list kinds we are inside, innermost last.
     lists: Vec<BlockKind>,
     /// How many blockquotes we are inside. Wide because a sender controls
@@ -879,9 +976,11 @@ impl Builder {
                 } else if tag.eq_ignore_ascii_case("</u>") {
                     self.style.underline = false;
                 } else if tag.eq_ignore_ascii_case("</span>") {
-                    if let Some((color, highlight)) = self.colors.pop() {
-                        self.style.color = color;
-                        self.style.highlight = highlight;
+                    if let Some(before) = self.colors.pop() {
+                        self.style.color = before.color;
+                        self.style.highlight = before.highlight;
+                        self.style.font = before.font;
+                        self.style.size = before.size;
                     }
                 } else if let Some(inner) = tag
                     .strip_prefix("<span style=\"")
@@ -889,10 +988,18 @@ impl Builder {
                 {
                     // Markdown has no color mark either; the writer uses
                     // inline HTML for it, read back rather than printed.
-                    self.colors.push((self.style.color, self.style.highlight));
-                    let (color, highlight) = css_colors(inner);
-                    self.style.color = color.or(self.style.color);
-                    self.style.highlight = highlight.or(self.style.highlight);
+                    let style = &mut self.style;
+                    self.colors.push(Inline {
+                        color: style.color,
+                        highlight: style.highlight,
+                        font: style.font,
+                        size: style.size,
+                    });
+                    let set = css_inline(inner);
+                    style.color = set.color.or(style.color);
+                    style.highlight = set.highlight.or(style.highlight);
+                    style.font = set.font.or(style.font);
+                    style.size = set.size.or(style.size);
                 } else if let Some(blocks) = aligned_html(tag) {
                     self.line();
                     self.open = false;
@@ -959,15 +1066,24 @@ fn container(name: &str) -> Option<BlockKind> {
     })
 }
 
-/// A text color and a highlight, either of which may be unset.
-type Colors = (Option<[u8; 3]>, Option<[u8; 3]>);
+/// The look an inline element gives its text; each part may be unset.
+#[derive(Clone, Copy, Default)]
+struct Inline {
+    color: Option<[u8; 3]>,
+    highlight: Option<[u8; 3]>,
+    font: Option<Font>,
+    size: Option<u8>,
+}
 
-/// The colors an open inline element sets, keyed by its tag's name so a
+/// What an open inline element sets, keyed by its tag's name so a
 /// close pops its own open even when the markup nests badly.
-type ColorFrame = (String, Colors);
+type ColorFrame = (String, Inline);
 
 /// The alignment an open block element sets, and whether it is a spaced div.
 type AlignFrame = (String, Align, bool);
+
+/// An open inline element's bold and italic, where it sets them.
+type FaceFrame = (String, Option<bool>, Option<bool>);
 
 /// A CSS color as red, green and blue: a hex `#rgb` or `#rrggbb`, an
 /// `rgb()` or `rgba()`, or one of the sixteen names HTML has always
@@ -1027,34 +1143,84 @@ pub fn hex_color(color: [u8; 3]) -> String {
     format!("#{:02x}{:02x}{:02x}", color[0], color[1], color[2])
 }
 
-/// The colors CSS rules give the text and its highlight, when they
-/// name them: `color`, `background-color`, or a color in `background`.
-fn css_colors(style: &str) -> (Option<[u8; 3]>, Option<[u8; 3]>) {
-    let mut colors = (None, None);
+/// The size in points a `font-size` value names: whole points, or pixels
+/// at 3 points to 4 pixels. Anything else (em, keywords) reads as none.
+fn parse_size(value: &str) -> Option<u8> {
+    let value = value.trim().to_ascii_lowercase();
+    let (number, px) = match value.strip_suffix("pt") {
+        Some(n) => (n, false),
+        None => (value.strip_suffix("px")?, true),
+    };
+    let number: f32 = number.trim().parse().ok()?;
+    let pt = if px { number * 0.75 } else { number };
+    (1.0..=200.0).contains(&pt).then(|| pt.round() as u8)
+}
+
+/// What CSS rules give the text: `color`, `background-color` or a color
+/// in `background`, `font-family` and `font-size`.
+fn css_inline(style: &str) -> Inline {
+    let mut colors = Inline::default();
     for rule in style.split(';') {
         let mut parts = rule.splitn(2, ':');
         let (Some(prop), Some(value)) = (parts.next(), parts.next()) else {
             continue;
         };
         let prop = prop.trim().to_ascii_lowercase();
-        if prop == "color" && colors.0.is_none() {
-            colors.0 = parse_color(value);
-        } else if prop == "background-color" && colors.1.is_none() {
-            colors.1 = parse_color(value);
-        } else if prop == "background" && colors.1.is_none() {
-            colors.1 = value.split_whitespace().find_map(parse_color);
+        if prop == "color" && colors.color.is_none() {
+            colors.color = parse_color(value);
+        } else if prop == "background-color" && colors.highlight.is_none() {
+            colors.highlight = parse_color(value);
+        } else if prop == "background" && colors.highlight.is_none() {
+            colors.highlight = value.split_whitespace().find_map(parse_color);
+        } else if prop == "font-family" && colors.font.is_none() {
+            colors.font = Font::from_css(value);
+        } else if prop == "font-size" && colors.size.is_none() {
+            colors.size = parse_size(value);
         }
     }
     colors
 }
 
-/// The colors a `style` attribute gives the text and its highlight, when
-/// it names them.
-fn style_colors(tag: &HtmlTag<'_>) -> (Option<[u8; 3]>, Option<[u8; 3]>) {
-    match attribute(tag, "style") {
-        Some(style) => css_colors(&style),
-        None => (None, None),
+/// The look a `style` attribute gives the text, when it names any.
+fn style_inline(tag: &HtmlTag<'_>) -> Inline {
+    attribute(tag, "style").map_or_else(Inline::default, |style| css_inline(&style))
+}
+
+/// Whether a `style` attribute makes text bold and italic, when it says.
+/// Browsers and office suites copy bold as `font-weight: 700` on a span,
+/// and Google Docs wraps a whole copy in `<b style="font-weight:normal">`.
+fn style_faces(tag: &HtmlTag<'_>) -> (Option<bool>, Option<bool>) {
+    let mut faces = (None, None);
+    let Some(style) = attribute(tag, "style") else {
+        return faces;
+    };
+    for rule in style.split(';') {
+        let mut parts = rule.splitn(2, ':');
+        let (Some(prop), Some(value)) = (parts.next(), parts.next()) else {
+            continue;
+        };
+        // `font-weight:700 !important` is still 700.
+        let value = value.trim().to_ascii_lowercase();
+        let value = value.strip_suffix("!important").unwrap_or(&value).trim();
+        match prop.trim().to_ascii_lowercase().as_str() {
+            "font-weight" => {
+                faces.0 = match value {
+                    "bold" | "bolder" => Some(true),
+                    "normal" | "lighter" => Some(false),
+                    number => number.parse::<u16>().ok().map(|weight| weight >= 600),
+                }
+            }
+            "font-style" => {
+                faces.1 = match value {
+                    "italic" | "oblique" => Some(true),
+                    "normal" => Some(false),
+                    _ => None,
+                }
+            }
+            _ => {}
+        }
     }
+    faces
 }
 
 /// The alignment a block tag asks for, from `text-align` in its inline
@@ -1170,6 +1336,11 @@ struct HtmlBuilder {
     /// last, keyed by its tag's name so a close pops its own open even
     /// when the markup nests badly.
     colors: Vec<ColorFrame>,
+    /// Bold and italic as each open inline element sets them, innermost
+    /// last, keyed by its tag's name like `colors`. `<b>` and `<em>` say
+    /// yes, and a `style` with `font-weight` or `font-style` says yes or
+    /// no, as text copied from a browser or an office suite spells it.
+    faces: Vec<FaceFrame>,
     /// A tag whose content the reader never sees, such as `<style>`.
     hidden: Option<String>,
 }
@@ -1187,18 +1358,18 @@ impl HtmlBuilder {
     }
 
     fn style(&self) -> Style {
+        let bold = self.faces.iter().rev().find_map(|(_, bold, _)| *bold);
+        let italic = self.faces.iter().rev().find_map(|(_, _, italic)| *italic);
         Style {
-            bold: self.bold > 0,
-            italic: self.italic > 0,
+            bold: bold.unwrap_or(self.bold > 0),
+            italic: italic.unwrap_or(self.italic > 0),
             strike: self.strike > 0,
             underline: self.underline > 0,
             code: self.code > 0 && self.pre == 0,
-            color: self.colors.iter().rev().find_map(|(_, (color, _))| *color),
-            highlight: self
-                .colors
-                .iter()
-                .rev()
-                .find_map(|(_, (_, highlight))| *highlight),
+            color: self.colors.iter().rev().find_map(|(_, i)| i.color),
+            highlight: self.colors.iter().rev().find_map(|(_, i)| i.highlight),
+            font: self.colors.iter().rev().find_map(|(_, i)| i.font),
+            size: self.colors.iter().rev().find_map(|(_, i)| i.size),
         }
     }
 
@@ -1358,19 +1529,29 @@ impl HtmlBuilder {
                     if let Some(at) = self.colors.iter().rposition(|(open, _)| open == name) {
                         self.colors.remove(at);
                     }
+                    if let Some(at) = self.faces.iter().rposition(|(open, ..)| open == name) {
+                        self.faces.remove(at);
+                    }
                 }
                 false => {
-                    let (mut color, mut highlight) = style_colors(tag);
-                    if color.is_none()
+                    let (mut bold, mut italic) = style_faces(tag);
+                    match name {
+                        "b" | "strong" => bold = bold.or(Some(true)),
+                        "i" | "em" => italic = italic.or(Some(true)),
+                        _ => {}
+                    }
+                    self.faces.push((name.to_string(), bold, italic));
+                    let mut inline = style_inline(tag);
+                    if inline.color.is_none()
                         && name == "font"
                         && let Some(value) = attribute(tag, "color")
                     {
-                        color = parse_color(&value);
+                        inline.color = parse_color(&value);
                     }
-                    if highlight.is_none() && name == "mark" {
-                        highlight = Some([0xff, 0xff, 0x00]);
+                    if inline.highlight.is_none() && name == "mark" {
+                        inline.highlight = Some([0xff, 0xff, 0x00]);
                     }
-                    self.colors.push((name.to_string(), (color, highlight)));
+                    self.colors.push((name.to_string(), inline));
                 }
             }
             return;
@@ -1590,6 +1771,136 @@ mod tests {
         ] {
             assert_eq!(RichBody::from_html(incoming), doc, "{incoming}");
         }
+    }
+
+    #[test]
+    fn bold_and_italic_spelled_as_css_read_back() {
+        let styled = |text: &str, bold: bool, italic: bool| Span {
+            style: Style {
+                bold,
+                italic,
+                ..Style::default()
+            },
+            ..Span::plain(text)
+        };
+        let doc = body(vec![Block::new(
+            BlockKind::Paragraph,
+            vec![
+                styled("Jane Doe", true, false),
+                Span::plain(", "),
+                styled("Example Role", false, true),
+            ],
+        )]);
+        for incoming in [
+            // A browser's copy.
+            "<p><span style=\"font-weight: 700\">Jane Doe</span>, <span style=\"font-style:italic\">Example Role</span></p>",
+            // Google Docs wraps the whole copy in a bold tag it turns off.
+            "<meta charset=\"utf-8\"><b style=\"font-weight:normal;\" id=\"docs-internal-guid-1\"><p dir=\"ltr\"><span style=\"font-weight:700;font-style:normal\">Jane Doe</span><span style=\"font-weight:400\">, </span><span style=\"font-weight:400;font-style:italic\">Example Role</span></p></b>",
+            // Plain tags still work, and a span inside them can turn them off.
+            "<p><b>Jane Doe<span style=\"font-weight:normal\">, </span></b><em>Example Role</em></p>",
+            // A sheet's `!important` does not change the weight.
+            "<p><span style=\"font-weight:700 !important\">Jane Doe</span>, <span style=\"font-style: italic!important\">Example Role</span></p>",
+        ] {
+            assert_eq!(RichBody::from_html(incoming), doc, "{incoming}");
+        }
+        assert_eq!(doc.to_markdown(), "**Jane Doe**, *Example Role*");
+    }
+
+    #[test]
+    fn font_and_size_round_trip_through_html_and_markdown() {
+        let styled = |text: &str| Span {
+            style: Style {
+                font: Some(Font::Georgia),
+                size: Some(12),
+                color: Some([0x00, 0x00, 0xff]),
+                ..Style::default()
+            },
+            ..Span::plain(text)
+        };
+        let doc = body(vec![Block::new(
+            BlockKind::Paragraph,
+            vec![Span::plain("see "), styled("this")],
+        )]);
+        let html = doc.to_html();
+        assert!(
+            html.contains("font-family:Georgia,'Times New Roman',serif;font-size:12pt"),
+            "{html}"
+        );
+        assert_eq!(RichBody::from_html(&html), doc, "our own HTML reads back");
+        let markdown = doc.to_markdown();
+        assert_eq!(RichBody::from_markdown(&markdown), doc, "{markdown}");
+        // Other composers spell the family and size their own ways; a size
+        // in pixels becomes points, and a family we do not list reads as none.
+        assert_eq!(
+            RichBody::from_html(
+                "<p>see <span style=\"font-family: 'Times New Roman', serif; font-size: 16px\">this</span></p>"
+            )
+            .blocks[0]
+            .spans[1]
+            .style,
+            Style {
+                font: Some(Font::Times),
+                size: Some(12),
+                ..Style::default()
+            }
+        );
+        let other =
+            RichBody::from_html("<p><span style=\"font-family:Comic Sans MS\">x</span></p>");
+        assert_eq!(other.blocks[0].spans[0].style.font, None);
+    }
+
+    #[test]
+    fn defaults_fill_new_text_but_not_quotes_or_styled_words() {
+        let defaults = TypeDefaults {
+            font: Some(Font::Verdana),
+            size: Some(11),
+            color: Some([0x80, 0x00, 0x80]),
+        };
+        let own = Span {
+            style: Style {
+                size: Some(18),
+                ..Style::default()
+            },
+            ..Span::plain("big")
+        };
+        let doc = body(vec![
+            Block::new(BlockKind::Paragraph, vec![Span::plain("new "), own]),
+            Block::new(BlockKind::Paragraph, vec![Span::plain("old")]).quoted(1),
+            Block::new(BlockKind::Heading(1), vec![Span::plain("title")]),
+        ])
+        .with_defaults(&defaults);
+        let [new, quote, heading] = &doc.blocks[..] else {
+            panic!("three blocks")
+        };
+        assert_eq!(new.spans[0].style.font, Some(Font::Verdana));
+        assert_eq!(new.spans[0].style.size, Some(11));
+        assert_eq!(new.spans[0].style.color, Some([0x80, 0x00, 0x80]));
+        assert_eq!(new.spans[1].style.size, Some(18), "its own size stays");
+        assert_eq!(new.spans[1].style.font, Some(Font::Verdana));
+        assert_eq!(
+            quote.spans[0].style,
+            Style::default(),
+            "the quote keeps its look"
+        );
+        assert_eq!(
+            heading.spans[0].style.size, None,
+            "a heading keeps its size"
+        );
+        assert_eq!(heading.spans[0].style.font, Some(Font::Verdana));
+        assert_eq!(
+            body(vec![Block::new(
+                BlockKind::Paragraph,
+                vec![Span::plain("x")]
+            )])
+            .with_defaults(&TypeDefaults::default())
+            .to_html(),
+            body(vec![Block::new(
+                BlockKind::Paragraph,
+                vec![Span::plain("x")]
+            )])
+            .to_html(),
+            "no defaults, no change"
+        );
     }
 
     #[test]

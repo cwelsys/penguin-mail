@@ -22,7 +22,7 @@ use super::richbuffer::{self, Anchors};
 use mailrs_client::compose::{
     LineChange, LinePrefix, OutgoingAttachment, Unfolding, signature_change, toggle_prefix,
 };
-use mailrs_client::richtext::{Align, Block, BlockKind, RichBody, Style};
+use mailrs_client::richtext::{Align, Block, BlockKind, Font, RichBody, Style, TypeDefaults};
 use mailrs_client::settings::ComposeFormat;
 use mailrs_client::stray_markdown;
 
@@ -71,6 +71,9 @@ pub struct Editor {
     format: Cell<ComposeFormat>,
     /// The style the next typed character takes, and where it applies.
     typing: RefCell<Option<(i32, Style, Option<String>)>>,
+    /// The writer's default font, size and color, asked as text is typed so
+    /// the editor shows what the recipient will get.
+    defaults: RefCell<Option<Rc<dyn Fn() -> TypeDefaults>>>,
     /// Text just inserted, waiting for its style: offset and length.
     inserted: RefCell<Vec<(i32, i32)>>,
     /// True while the editor changes the buffer itself, so its own edits
@@ -129,6 +132,7 @@ impl Editor {
             anchors: RefCell::new(Anchors::new()),
             format: Cell::new(format),
             typing: RefCell::new(None),
+            defaults: RefCell::new(None),
             inserted: RefCell::new(Vec::new()),
             busy: Cell::new(false),
             removals: RefCell::new(Removals::default()),
@@ -587,7 +591,9 @@ impl Editor {
                         for _ in 0..room {
                             body.blocks.insert(0, Block::default());
                         }
-                        parsed = body;
+                        // The signature comes in with the rest, so it takes
+                        // the writer's defaults like typed text does.
+                        parsed = self.with_defaults(body);
                         &parsed
                     }
                 };
@@ -672,6 +678,48 @@ impl Editor {
                 true => style.highlight = color,
                 false => style.color = color,
             }
+            *self.typing.borrow_mut() = Some((cursor.offset(), style, link));
+        }
+        self.busy.set(false);
+    }
+
+    /// Sets the font of the selection, or of what typing takes next, to
+    /// `font`; `None` is the mail's own font. Markdown has no font mark, so
+    /// there the bar hides the picker and this says nothing.
+    pub fn set_font(&self, font: Option<Font>) {
+        self.restyle(
+            |style| style.font = font,
+            |buffer, from, to| richbuffer::set_font(buffer, from, to, font),
+        );
+    }
+
+    /// Sets the size, in points, of the selection or of what typing takes
+    /// next; `None` is the mail's own size.
+    pub fn set_size(&self, points: Option<u8>) {
+        self.restyle(
+            |style| style.size = points,
+            |buffer, from, to| richbuffer::set_size(buffer, from, to, points),
+        );
+    }
+
+    /// Applies one character style to the selection, or to what typing
+    /// takes next when nothing is selected.
+    fn restyle(
+        &self,
+        pending: impl FnOnce(&mut Style),
+        selected: impl FnOnce(&gtk::TextBuffer, &gtk::TextIter, &gtk::TextIter),
+    ) {
+        let buffer = &self.buffer;
+        if self.format.get() == ComposeFormat::Markdown {
+            return;
+        }
+        self.busy.set(true);
+        if let Some((start, end)) = buffer.selection_bounds() {
+            selected(buffer, &start, &end);
+        } else {
+            let cursor = buffer.iter_at_mark(&buffer.get_insert());
+            let (mut style, link) = self.next_style(&cursor);
+            pending(&mut style);
             *self.typing.borrow_mut() = Some((cursor.offset(), style, link));
         }
         self.busy.set(false);
@@ -892,7 +940,8 @@ impl Editor {
                 let line = if self.format.get() == ComposeFormat::Rich {
                     let anchors = self.anchors.borrow();
                     let blocks = (0..buffer.line_count())
-                        .filter_map(|line| richbuffer::read_line(buffer, &anchors, line));
+                        .filter_map(|line| richbuffer::read_line(buffer, &anchors, line))
+                        .map(|block| self.without_defaults(block));
                     mailrs_client::compose::rich_signature_change(blocks, signature, "", separator)
                         .map(|(first, _, _)| first)
                 } else {
@@ -1529,12 +1578,14 @@ impl Editor {
         if self.format.get() == ComposeFormat::Rich {
             let anchors = self.anchors.borrow();
             let blocks = (0..self.buffer.line_count())
-                .filter_map(|line| richbuffer::read_line(&self.buffer, &anchors, line));
-            let Some((first, removed, mut replacement)) =
+                .filter_map(|line| richbuffer::read_line(&self.buffer, &anchors, line))
+                .map(|block| self.without_defaults(block));
+            let Some((first, removed, replacement)) =
                 mailrs_client::compose::rich_signature_change(blocks, old, new, separator)
             else {
                 return false;
             };
+            let mut replacement = self.with_defaults(replacement);
             let start = self
                 .buffer
                 .iter_at_line(first as i32)
@@ -1778,7 +1829,28 @@ impl Editor {
                 buffer.iter_at_offset(offset),
                 buffer.iter_at_offset(offset + length),
             );
-            let (style, link) = self.next_style(&from);
+            let (mut style, link) = self.next_style(&from);
+            // The line keeps its kind, so typing at its end stays in it.
+            // Text at the start of a line has no tags yet, so the line's own
+            // first character, now behind it, says what the line is.
+            let probe = if from.starts_line() && !to.ends_line() {
+                to
+            } else {
+                from
+            };
+            let kind = richbuffer::kind_of(&probe);
+            // The new characters carry no tags yet, so the quote depth comes
+            // from the character before them.
+            let mut before = from;
+            if !before.starts_line() {
+                before.backward_char();
+            }
+            let depth = richbuffer::quote_of(if probe == to { &to } else { &before });
+            // New unquoted words take the writer's defaults where they chose
+            // nothing, so the editor shows what goes out.
+            if depth == 0 && kind != BlockKind::Code && !style.code {
+                self.fill_defaults(&mut style, kind);
+            }
             for tag in richbuffer::STYLES {
                 if richbuffer::has(style, tag) {
                     buffer.apply_tag_by_name(tag, &from, &to);
@@ -1791,17 +1863,10 @@ impl Editor {
             }
             richbuffer::paint_color(buffer, &from, &to, style.color);
             richbuffer::paint_highlight(buffer, &from, &to, style.highlight);
-            // The line keeps its kind, so typing at its end stays in it.
-            // Text at the start of a line has no tags yet, so the line's own
-            // first character, now behind it, says what the line is.
-            let probe = if from.starts_line() && !to.ends_line() {
-                to
-            } else {
-                from
-            };
-            let kind = richbuffer::kind_of(&probe);
+            richbuffer::set_font(buffer, &from, &to, style.font);
+            richbuffer::set_size(buffer, &from, &to, style.size);
             buffer.apply_tag_by_name(richbuffer::block_tag(kind), &from, &to);
-            if let Some(quote) = richbuffer::quote_tag(buffer, richbuffer::quote_of(&probe)) {
+            if let Some(quote) = richbuffer::quote_tag(buffer, depth) {
                 buffer.apply_tag(&quote, &from, &to);
             }
             *self.typing.borrow_mut() = Some((to.offset(), style, link));
@@ -1820,6 +1885,51 @@ impl Editor {
             self.renumber.set(Some((from.min(first), to.max(last))));
         }
         self.busy.set(false);
+    }
+
+    /// Where the editor asks for the writer's default text style.
+    pub fn set_defaults(&self, source: Rc<dyn Fn() -> TypeDefaults>) {
+        *self.defaults.borrow_mut() = Some(source);
+    }
+
+    /// `body` with the writer's defaults in its unstyled, unquoted text.
+    fn with_defaults(&self, body: RichBody) -> RichBody {
+        let source = self.defaults.borrow().clone();
+        source.map_or(body.clone(), |source| body.with_defaults(&source()))
+    }
+
+    /// `block` with the writer's defaults taken back out, so a signature
+    /// the editor styled with them still matches the one generated.
+    fn without_defaults(&self, mut block: Block) -> Block {
+        let Some(source) = self.defaults.borrow().clone() else {
+            return block;
+        };
+        let defaults = source();
+        let heading = matches!(block.kind, BlockKind::Heading(_));
+        let spans = block.spans.iter_mut();
+        for span in spans.filter(|s| block.quote == 0 && s.image.is_none() && !s.style.code) {
+            let style = &mut span.style;
+            style.font = style.font.filter(|f| Some(*f) != defaults.font);
+            style.color = style.color.filter(|c| Some(*c) != defaults.color);
+            if !heading {
+                style.size = style.size.filter(|s| Some(*s) != defaults.size);
+            }
+        }
+        block
+    }
+
+    /// Fills the font, size and color `style` leaves unset with the
+    /// defaults. A heading keeps its own size.
+    fn fill_defaults(&self, style: &mut Style, kind: BlockKind) {
+        let Some(source) = self.defaults.borrow().clone() else {
+            return;
+        };
+        let defaults = source();
+        style.font = style.font.or(defaults.font);
+        style.color = style.color.or(defaults.color);
+        if !matches!(kind, BlockKind::Heading(_)) {
+            style.size = style.size.or(defaults.size);
+        }
     }
 
     /// Gives the lines an Undo or a Redo changed the kinds their text
@@ -2100,6 +2210,102 @@ pub(super) mod checks {
         the_quote_button_goes_one_level_at_a_time();
         alignment_follows_the_lines_the_cursor_touches();
         paint_colors_the_selection_and_what_is_typed();
+        font_and_size_style_the_selection_and_what_is_typed();
+        typed_text_takes_the_defaults_but_a_quote_does_not();
+        a_plain_signature_takes_the_defaults_and_a_swap_keeps_them();
+    }
+
+    fn a_plain_signature_takes_the_defaults_and_a_swap_keeps_them() {
+        let defaults = TypeDefaults {
+            font: Some(Font::Georgia),
+            size: Some(12),
+            color: Some([0x00, 0x00, 0xff]),
+        };
+        let view = gtk::TextView::new();
+        let editor = Editor::new(&view, ComposeFormat::Rich);
+        editor.set_defaults(Rc::new(move || defaults));
+        editor.fill("\n\n-- \nDana", None, &[]);
+        let styled = |editor: &Editor, text: &str| {
+            let body = editor.rich();
+            let span = body
+                .blocks
+                .iter()
+                .flat_map(|b| &b.spans)
+                .find(|s| s.text == text)
+                .unwrap_or_else(|| panic!("no span {text}"))
+                .style;
+            (span.font, span.size, span.color)
+        };
+        let want = (Some(Font::Georgia), Some(12), Some([0x00, 0x00, 0xff]));
+        assert_eq!(styled(&editor, "Dana"), want);
+        // The editor already shows what the sent HTML holds.
+        let shown = editor.rich().to_html();
+        assert_eq!(shown, editor.rich().with_defaults(&defaults).to_html());
+        assert!(shown.contains("font-family:Georgia"), "{shown}");
+        // A new From address swaps the signature, which is styled too.
+        assert!(editor.swap_signature("Dana", "Dana Reyes", true));
+        assert_eq!(styled(&editor, "Dana Reyes"), want);
+        assert_eq!(editor.rich().to_html(), shown.replace("Dana", "Dana Reyes"));
+    }
+
+    fn typed_text_takes_the_defaults_but_a_quote_does_not() {
+        let defaults = TypeDefaults {
+            font: Some(Font::Georgia),
+            size: Some(12),
+            color: Some([0x00, 0x00, 0xff]),
+        };
+        let (_view, editor) = opened("");
+        editor.set_defaults(Rc::new(move || defaults));
+        editor.buffer.insert_at_cursor("hello");
+        let style = editor.rich().blocks[0].spans[0].style;
+        assert_eq!(style.font, Some(Font::Georgia));
+        assert_eq!(style.size, Some(12));
+        assert_eq!(style.color, Some([0x00, 0x00, 0xff]));
+        // Typing on the next line takes them too, and the sent HTML has them.
+        editor.buffer.insert_at_cursor("\nworld");
+        let html = editor.rich().with_defaults(&defaults).to_html();
+        assert_eq!(html.matches("font-size:12pt").count(), 2, "{html}");
+        assert!(html.contains("font-family:Georgia"), "{html}");
+        // A chosen font beats the default, and a quote keeps its look.
+        let (_view, editor) = opened("> old");
+        editor.set_defaults(Rc::new(move || defaults));
+        let end = editor.buffer.end_iter().offset();
+        cursor_at(&editor, end);
+        editor.buffer.insert_at_cursor(" more");
+        let quote = &editor.rich().blocks[0];
+        assert!(quote.quote > 0);
+        assert!(quote.spans.iter().all(|s| s.style.font.is_none()));
+    }
+
+    fn font_and_size_style_the_selection_and_what_is_typed() {
+        let (_view, editor) = opened("plain words");
+        select(&editor, 6, 11);
+        editor.set_font(Some(Font::Georgia));
+        editor.set_size(Some(14));
+        let style = editor.rich().blocks[0].spans[1].style;
+        assert_eq!((style.font, style.size), (Some(Font::Georgia), Some(14)));
+        // One font replaces another, and None takes it off.
+        editor.set_font(Some(Font::Verdana));
+        assert_eq!(
+            editor.rich().blocks[0].spans[1].style.font,
+            Some(Font::Verdana)
+        );
+        editor.set_font(None);
+        editor.set_size(None);
+        assert_eq!(editor.rich().blocks[0].spans.len(), 1);
+        // With no selection they are what typing takes.
+        let (_view, editor) = opened("plain");
+        cursor_at(&editor, 5);
+        editor.set_size(Some(18));
+        editor.buffer.insert_at_cursor(" big");
+        let spans = editor.rich().blocks[0].spans.clone();
+        assert_eq!(spans.last().unwrap().style.size, Some(18));
+        // Markdown has no mark for either, so the body stays as written.
+        let (_view, editor) = opened("plain words");
+        editor.switch_format(ComposeFormat::Markdown, &[]);
+        select(&editor, 6, 11);
+        editor.set_font(Some(Font::Georgia));
+        assert_eq!(editor.source(), "plain words");
     }
 
     fn paint_colors_the_selection_and_what_is_typed() {

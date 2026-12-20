@@ -94,6 +94,8 @@ pub enum Change {
     UpdateAnnounced(String),
     /// What a new message starts as.
     ComposeFormat(ComposeFormat),
+    /// The font, size and color new rich-text messages are written in.
+    ComposeDefaults(crate::richtext::TypeDefaults),
     /// Ask before a message that promises a file goes without one.
     CheckAttachments(bool),
     /// Keep an open message in Drafts as it is written, or only when saved.
@@ -313,6 +315,8 @@ pub enum AiChange {
     /// How many model requests one assistant turn may make.
     MaxRounds(usize),
     AnalysisTools(bool),
+    ImageAttachments(bool),
+    FileAttachments(bool),
     /// A server the app found on this machine: its address and first model.
     LocalServer {
         base_url: String,
@@ -416,6 +420,7 @@ impl Change {
             Change::UpdateChecked(at) => settings.last_update_check = Some(at),
             Change::UpdateAnnounced(version) => settings.announced_update = Some(version),
             Change::ComposeFormat(format) => settings.compose_format = format,
+            Change::ComposeDefaults(defaults) => settings.compose_defaults = defaults,
             Change::CheckAttachments(on) => settings.check_attachments = on,
             Change::AutosaveDrafts(on) => settings.autosave_drafts = on,
             Change::ReadReceipts(when) => settings.read_receipts = when,
@@ -686,6 +691,8 @@ impl AiChange {
             AiChange::ConfirmActions(on) => ai.confirm_actions = on,
             AiChange::MaxRounds(rounds) => ai.max_rounds = rounds.clamp(MIN_ROUNDS, MAX_ROUNDS),
             AiChange::AnalysisTools(on) => ai.analysis_tools = on,
+            AiChange::ImageAttachments(on) => ai.image_attachments = on,
+            AiChange::FileAttachments(on) => ai.file_attachments = on,
             AiChange::LocalServer { base_url, model } => {
                 ai.base_url = base_url;
                 ai.local_model = model;
@@ -794,6 +801,7 @@ settable! {
         UndoSend => undo_send,
         DefaultAccount => default_account,
         ComposeFormat => compose_format,
+        ComposeDefaults => compose_defaults,
     }
     held_back {
         show_booking_cards,
@@ -1142,6 +1150,7 @@ impl Effects {
             send_as,
             send_as_checked,
             compose_format,
+            compose_defaults,
             check_attachments,
             autosave_drafts,
             read_receipts,
@@ -1209,6 +1218,8 @@ impl Effects {
             send_as,
             send_as_checked,
             compose_format,
+            // Each open composer asks for these when it saves or sends.
+            compose_defaults,
             check_attachments,
             // Each open composer asks for this at its next autosave tick,
             // so there is nothing for the window to do.
@@ -1566,6 +1577,13 @@ mod tests {
         // loop always had, rather than the range's floor.
         let older: Settings = toml::from_str("[ai]\n").unwrap();
         assert_eq!(older.ai.max_rounds, mailrs_ai::DEFAULT_ROUNDS);
+        assert!(!older.ai.image_attachments && !older.ai.file_attachments);
+        let mut ai = older.ai;
+        AiChange::ImageAttachments(true).apply_to(&mut ai);
+        AiChange::FileAttachments(true).apply_to(&mut ai);
+        let saved = toml::to_string(&ai).unwrap();
+        let loaded: crate::settings::AiSettings = toml::from_str(&saved).unwrap();
+        assert!(loaded.image_attachments && loaded.file_attachments);
     }
 
     #[test]

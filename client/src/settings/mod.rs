@@ -181,6 +181,8 @@ pub struct Settings {
     pub send_as_checked: BTreeMap<String, i64>,
     /// What a new message starts as: styled text, or Markdown source.
     pub compose_format: ComposeFormat,
+    /// The font, size and color new rich-text messages are written in.
+    pub compose_defaults: crate::richtext::TypeDefaults,
     /// Ask before sending a message that promises a file and carries none.
     pub check_attachments: bool,
     /// Keep an open message in Drafts as it is written, so closing the
@@ -484,6 +486,8 @@ pub struct AiSettings {
     pub max_rounds: usize,
     /// Allow tools in chats started by Summarize or Explain.
     pub analysis_tools: bool,
+    pub image_attachments: bool,
+    pub file_attachments: bool,
     /// Features other than the assistant that do not follow it. A feature
     /// missing here uses the assistant's model.
     pub uses: BTreeMap<Feature, Use>,
@@ -522,6 +526,8 @@ impl Default for AiSettings {
             confirm_actions: true,
             max_rounds: mailrs_ai::DEFAULT_ROUNDS,
             analysis_tools: false,
+            image_attachments: false,
+            file_attachments: false,
             uses: BTreeMap::new(),
             web_search: WebSearch::Claude,
             searxng_url: String::new(),
@@ -714,6 +720,7 @@ impl Default for Settings {
             send_as: BTreeMap::new(),
             send_as_checked: BTreeMap::new(),
             compose_format: ComposeFormat::Rich,
+            compose_defaults: Default::default(),
             check_attachments: true,
             autosave_drafts: true,
             read_receipts: ReadReceipts::Ask,
