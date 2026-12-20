@@ -5,12 +5,14 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ## Unreleased
 
+## 1.1.2 (2026-12-20)
+
 ### New
 
 - A Preview toggle at the end of the signature box's bar in Preferences shows the signature the way messages carry it.
 - Bold, Italic and Link buttons above the signature box in Preferences, with Ctrl+B, Ctrl+I and Ctrl+K, write the Markdown for you, or the tags in a signature written in HTML.
 - Let AI read image and original file attachments when allowed in AI preferences, with images and extracted document text for Claude Code and local vision models.
-- Seasonal Touches: for a few days around Christmas, New Year, Lunar New Year, Valentine's Day, Easter and Halloween, a garland hangs over the sidebar, the penguin dresses up in the empty reading pane and in an empty inbox, the accent takes the season's colour, and a greeting appears on the holiday's first day. Your mail and what you send never change. Preferences, under Appearance, turn it off, keep your own accent colour, stop the movement, or switch off single holidays.
+- Seasonal Touches: for a few days around Christmas, New Year, Lunar New Year, Valentine's Day, Easter and Halloween, a small dressed-up penguin hops into the sidebar's corner, the penguin also dresses up in the empty reading pane and in an empty inbox, the accent takes the season's colour, and a greeting appears on the holiday's first day. Your mail and what you send never change. Preferences, under Appearance, turn it off, keep your own accent colour, stop the movement, or switch off single holidays.
 - Mail from one provider and a calendar from another can share an address. Add the Google account through Online Accounts with Mail turned off, and it joins your IMAP account for its calendar and contacts. A Calendar for Invitations choice in each account's preferences saves the events you accept to any calendar you can write to, while your reply still goes out through that account. A Save New Contacts To choice does the same for the people you write to.
 - Write, improve, correct and translate drafts with AI, or review a suggested reply before applying it. Undo restores the original text and formatting.
 - Penguin Mail now comes as packages for 64-bit ARM computers too, for Ubuntu, Debian and Fedora, plus an AppImage, a tarball and a zip.
@@ -28,6 +30,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Improved
 
+- Read messages in the list now use regular text in a slightly softer colour, so unread ones stand out at a glance. Unread messages keep their dot, bold text and coloured time.
 - Messages sent as Markdown, with headings, lists, links and code, now show with that formatting instead of as plain text. Messages that also carry an HTML version still show the HTML.
 - The assistant can read long conversations and text or PDF attachments in parts.
 - Formatted text pasted into a signature in Preferences keeps its bold, italics and links, written as Markdown. Before, only the words arrived.
@@ -39,6 +42,18 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- Holiday decorations move for a few seconds when the window opens or you come back to it, then hold still. Before, they kept the processor busy all day.
+- The Calendar button works when no account has a calendar, so you can subscribe to a public calendar by its link without signing in. The page says what is missing and offers to add a calendar or subscribe to a link.
+- A Gmail account added through Online Accounts now tells you its calendar is not connected, with a button that connects it, instead of leaving the Calendar button dead.
+- Mail written in Markdown shows its words in the message list instead of the Markdown marks, and its tables show a grid.
+- A window left open through the night now changes its holiday look when the day changes, and takes it off again when the season ends. Before, it kept the old look until you changed a setting.
+- On a holiday, the tray icon keeps its unread dot under the hat.
+- A calendar subscription that cannot refresh now says why. Before, the Refresh button failed without a word.
+- When a link in Subscribe to Calendar Link does not work, the dialog stays open with the reason, and the link and name you typed stay in it.
+- A calendar whose changes were all very large events no longer stops syncing.
+- The installer stops when it cannot download the release signature on a system that can check it, and says when a system cannot check it.
+- A calendar subscription that fails to load waits ten minutes before it tries again, and a failed load no longer risks emptying the calendar.
+- A subscription link now refuses a website name that points to this computer or your local network. Links written as an address, and localhost, still work.
 - A signature in plain text or Markdown now shows your default font, size and color while you write, the way it goes out, and keeps them when you change the From address.
 - Oversized original attachments are refused before downloading, and allowing all attachments also shows images as allowed.
 - In the Sent folder, conversations are sorted and dated by the newest message you sent, not by a reply someone sent after it. Other folders still go by the newest message.

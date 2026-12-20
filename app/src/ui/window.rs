@@ -752,6 +752,14 @@ impl MainWindow {
                             win.grant_access(account_id);
                         }
                     }),
+                    add_calendar: Box::new({
+                        let win = weak.clone();
+                        move || {
+                            if let Some(win) = win.upgrade() {
+                                win.present_add_account(Opening::Calendar);
+                            }
+                        }
+                    }),
                     ask_permission: Box::new(move |account_id, permission| {
                         if let Some(win) = n.upgrade() {
                             win.ask_permission(account_id, permission, Occasion::Needed);
@@ -1351,14 +1359,37 @@ impl MainWindow {
             settings.show_protection,
         );
         window.dress_season();
-        window.list.garland.allow(window.split.is_collapsed());
+        window
+            .sidebar
+            .next
+            .corner
+            .allow(!window.split.is_collapsed());
         let weak = Rc::downgrade(&window);
         window.split.connect_collapsed_notify(move |split| {
             if let Some(win) = weak.upgrade() {
-                win.list.garland.allow(split.is_collapsed());
+                win.sidebar.next.corner.allow(!split.is_collapsed());
             }
         });
         window.greet_season();
+        // A session left open across a holiday's edge changes dress when the
+        // local day does. The minute poll also catches a wake from suspend,
+        // which a timer to midnight would sleep through.
+        let weak = Rc::downgrade(&window);
+        let day = Cell::new(super::seasonal::today());
+        glib::timeout_add_seconds_local(60, move || {
+            let Some(win) = weak.upgrade() else {
+                return glib::ControlFlow::Break;
+            };
+            let today = super::seasonal::today();
+            if day.replace(today) != today {
+                win.dress_season();
+                win.greet_season();
+                if let Some(app) = win.app.upgrade() {
+                    app.dress_tray();
+                }
+            }
+            glib::ControlFlow::Continue
+        });
         let weak = Rc::downgrade(&window);
         window.list.connect_previews(move |targets| {
             if let Some(window) = weak.upgrade() {
@@ -4969,13 +5000,13 @@ impl MainWindow {
     }
 
     /// Dresses the window for today's holiday, or strips it: the style
-    /// classes that carry the accent, the garlands and the empty panes.
+    /// classes that carry the accent, the corner penguin and the empty panes.
     fn dress_season(&self) {
         let settings = self.settings();
         let holiday = super::seasonal::current(&settings.seasonal);
         let motion = settings.seasonal.motion;
         super::seasonal::mark(&self.window, &settings.seasonal);
-        self.sidebar.garland.set(holiday, motion);
+        self.sidebar.next.corner.set(holiday, motion);
         self.list.set_season(holiday, motion);
         for view in self.views() {
             view.set_season(holiday, motion);
