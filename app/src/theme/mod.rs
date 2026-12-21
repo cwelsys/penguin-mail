@@ -264,7 +264,7 @@ pub fn css(r: &Resolved, dark: bool, use_accent: bool) -> String {
     let c = &r.colors;
     let popover = if dark { &c.card_bg } else { &c.view_bg };
     let mut css = format!(
-        "@define-color view_bg_color {view};\n@define-color window_fg_color {fg};\n@define-color penguin_theme_active {fg};\n\
+        "@define-color view_bg_color {view};\n@define-color penguin_view_bg {view};\n@define-color window_fg_color {fg};\n@define-color penguin_theme_active {fg};\n\
          window.app-surfaces {{\n\
          --window-bg-color: {window}; --window-fg-color: {fg};\n\
          --view-bg-color: {view}; --view-fg-color: {fg};\n\
@@ -624,6 +624,7 @@ mod tests {
         assert!(css(&r, false, true).contains("--accent-fill"));
         assert!(!css(&r, false, false).contains("--accent"));
         assert!(css(&r, false, false).contains("@define-color view_bg_color"));
+        assert!(css(&r, false, false).contains("@define-color penguin_view_bg"));
     }
 
     fn temp_dir(name: &str) -> PathBuf {

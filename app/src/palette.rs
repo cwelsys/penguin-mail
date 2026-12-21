@@ -25,21 +25,29 @@ fn named(name: &str) -> Option<gdk::RGBA> {
     gtk::Label::new(None).style_context().lookup_color(name)
 }
 
+/// The colour a theme from Preferences gives under `theme`, or the
+/// desktop's under `desktop` when no theme is chosen.
+fn themed(theme: &str, desktop: &str) -> Option<gdk::RGBA> {
+    named(theme).or_else(|| named(desktop))
+}
+
 /// The accent for shapes drawn in code. libadwaita's own reads the
 /// desktop's accent setting, which a palette in gtk.css does not change.
 pub fn accent() -> gdk::RGBA {
-    named("accent_bg_color").unwrap_or_else(|| adw::StyleManager::default().accent_color_rgba())
+    themed("penguin_accent", "accent_bg_color")
+        .unwrap_or_else(|| adw::StyleManager::default().accent_color_rgba())
 }
 
 /// The accent as text, for links in the composer.
 pub fn link() -> String {
-    named("accent_color").map_or_else(|| "#1c71d8".to_string(), |c| c.to_str().to_string())
+    themed("penguin_accent_text", "accent_color")
+        .map_or_else(|| "#1c71d8".to_string(), |c| c.to_str().to_string())
 }
 
 /// Quoted text in the composer: the view's text at 60 %, as the page's
 /// dim text is.
 pub fn quote() -> String {
-    named("view_fg_color").map_or_else(
+    themed("penguin_theme_active", "view_fg_color").map_or_else(
         || "#777777".to_string(),
         |c| c.with_alpha(0.6).to_str().to_string(),
     )
@@ -48,11 +56,14 @@ pub fn quote() -> String {
 /// Reads the view and accent colours of the current light or dark style.
 /// Runs on the GTK thread before a page is built.
 pub fn follow() {
-    let (Some(bg), Some(fg)) = (named("view_bg_color"), named("view_fg_color")) else {
+    let (Some(bg), Some(fg)) = (
+        themed("penguin_view_bg", "view_bg_color"),
+        themed("penguin_theme_active", "view_fg_color"),
+    ) else {
         return;
     };
-    let accent = named("accent_bg_color").map(|c| c.to_str().to_string());
-    let accent_text = named("accent_color").map(|c| c.to_str().to_string());
+    let accent = themed("penguin_accent", "accent_bg_color").map(|c| c.to_str().to_string());
+    let accent_text = themed("penguin_accent_text", "accent_color").map(|c| c.to_str().to_string());
     let mut css = page_vars(
         &bg.to_str(),
         &fg.to_str(),

@@ -134,8 +134,12 @@ pub fn theme_page_colors(
     widget: &impl IsA<gtk::Widget>,
 ) -> Option<(mailrs_client::render::PageColors, gdk::RGBA, bool)> {
     let context = widget.style_context();
-    let bg = context.lookup_color("view_bg_color")?;
-    let fg = context.lookup_color("window_fg_color")?;
+    let bg = context
+        .lookup_color("penguin_view_bg")
+        .or_else(|| context.lookup_color("view_bg_color"))?;
+    let fg = context
+        .lookup_color("penguin_theme_active")
+        .or_else(|| context.lookup_color("window_fg_color"))?;
     // A theme from Preferences names itself, so a page that happens to be
     // as white as the app's own still takes the theme's text colour.
     let themed = context.lookup_color("penguin_theme_active").is_some();
