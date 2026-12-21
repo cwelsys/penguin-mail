@@ -508,6 +508,9 @@ impl App {
             self.apply_style();
             self.show_tray_penguin();
         }
+        if effects.has(Effect::IconStyle) {
+            crate::icon_theme::apply(&self.settings.borrow().icon_style);
+        }
         if effects.has(Effect::Seasonal) {
             self.dress_tray();
         }
@@ -541,6 +544,7 @@ impl App {
         });
         mailrs_client::dark_messages::set_wanted(self.settings.borrow().dark_message_mode);
         mailrs_client::dark_messages::set_window_dark(adw::StyleManager::default().is_dark());
+        crate::ui::themes::apply(&self.settings.borrow().themes);
     }
 
     /// Marks the unread mail in every account's inbox read, the tray's
