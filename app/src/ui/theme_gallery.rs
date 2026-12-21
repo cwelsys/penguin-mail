@@ -235,7 +235,12 @@ pub fn open(app: &Rc<App>, dark: bool, row: &adw::ActionRow) {
     });
     nav.add(&gallery.page());
     // Whatever a hover or an unsaved edit showed goes back when the dialog does.
-    dialog.connect_closed(|_| themes::restore());
+    // The handlers hold the gallery weakly, so the dialog keeps it until it closes.
+    let keep = RefCell::new(Some(Rc::clone(&gallery)));
+    dialog.connect_closed(move |_| {
+        themes::restore();
+        keep.borrow_mut().take();
+    });
     gallery.fill();
     dialog.present(Some(row));
 }
