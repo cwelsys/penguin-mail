@@ -89,6 +89,9 @@ pub struct OpenThread {
     /// Set when the view shows one message of the thread, not all of it.
     pub only_message: Option<String>,
     pub me: Vec<String>,
+    /// Whether the person gets mail at more than one address, so "me" in a
+    /// recipient list also says which one.
+    pub several_addresses: bool,
     /// The pictures each message names by `cid:`, by content id, once they
     /// have arrived. A message missing here is still waiting for them.
     pub inline_images: HashMap<String, HashMap<String, InlineImage>>,
@@ -191,6 +194,7 @@ impl OpenThread {
             images_always_allowed: false,
             only_message: target.message_id.clone(),
             me,
+            several_addresses: false,
             inline_images: HashMap::new(),
             image_versions: HashMap::new(),
             thumbnails: HashMap::new(),
@@ -719,6 +723,7 @@ mod tests {
             images_always_allowed: false,
             only_message: None,
             me: Vec::new(),
+            several_addresses: false,
             inline_images: HashMap::new(),
             image_versions: HashMap::new(),
             thumbnails: HashMap::new(),
