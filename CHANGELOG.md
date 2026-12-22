@@ -9,6 +9,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 - Run Rule Now, in each rule's menu in the Rules window, and Run All Rules Now at the top of it, apply your rules to mail you already have. Pick a folder, see how many messages each rule would change, then run. Undo takes the whole run back. Rules Penguin Mail cannot check exactly, such as ones that forward mail or use Gmail search operators, say why they are left out.
 - Install Penguin Mail on macOS from its Homebrew tap, and get later releases with `brew upgrade`.
+- Install Penguin Mail on Windows from its Scoop bucket, and get later releases with `scoop update`.
 - Pick a color theme for light mode and one for dark mode in Preferences, under Appearance. There are 175 to choose from, such as Dracula, Catppuccin, Nord, Solarized and Gruvbox. Customize any of them with a color picker and an eyedropper, save your own, export a theme to a file, or import a VS Code or terminal theme. Every theme keeps text readable.
 - Pick how Penguin Mail's icons look in Preferences, under Appearance, then Icon Style. There are more than 30 styles, such as Lucide, Phosphor and Material, and you can also follow your desktop's icon theme. About lists each icon set and its license.
 
@@ -20,9 +21,23 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- An edited Send Later message that cannot be sent right away now keeps the edit, not the version before it.
+- Opening a Send Later message to change it no longer lets it go out half edited at its hour, or twice when you then send it. The message waits while its window is open, and the window says when the hour has passed.
+- Saving a change to a signed or encrypted Send Later message no longer sends the unsigned or unreadable draft copy. The message leaves Send Later and says so.
+- Removing an account now says how many messages have not been sent, saves each to Drafts first, and names the ones it could not save.
+- A power cut just after a message goes out no longer sends it a second time at the next start.
+- A message you send is no longer lost when you quit Penguin Mail, log out or lose power within the Undo delay or while it uploads. Quitting sends what waits, up to 15 seconds, and anything still on its way goes at the next start. Undo says "Too late to undo" when the message is already being sent.
+- A message to a mail server that takes several minutes to accept it, such as one that scans large attachments first, is no longer sent again when Penguin Mail gives up waiting.
+- A Send Later message on a Gmail account that reads mail over IMAP is no longer sent twice when the connection drops after Gmail took it. A POP3 draft is no longer sent twice when Penguin Mail cannot remove it afterwards.
+- A Send Later message whose draft you edited or deleted in another mail program is no longer reported as sent when nothing went out. It waits in the Outbox and says its draft is gone.
+- Deleting or editing a message in the Outbox while it is being sent no longer brings it back. Penguin Mail now says it is being sent, and the message goes out once.
+- On KDE, Penguin Mail's icon is sharp in the launcher and the tray. KDE was stretching the 16 pixel one.
+- The unread numbers on Primary, Updates and the other inbox categories sit in the middle of their circles again. They stood a pixel too high.
 - Unsubscribe no longer fails on a newsletter whose unsubscribe link is broken, such as one with stray words in the middle of it. Penguin Mail skips that link and uses the next way out the message offers.
 - When a list's server turns down or never answers the one-click unsubscribe request, the message that says so has an Open Page button that opens the list's own page, where you can finish it.
 - IMAP accounts reconnect within seconds after the computer wakes from sleep or changes network, and Check for Mail reconnects an offline account at once. In 1.1.2 they could stay offline for ten minutes.
+- On Microsoft accounts, the older versions of a draft you keep writing no longer come back into the conversation a moment after each save. Exchange keeps a deleted message in a hidden folder, and Penguin Mail took it for a move.
+- Answering No to an Outlook meeting, or to one occurrence of it, no longer says "deleted elsewhere" and puts the answer back. Outlook had taken the decline, then removed the meeting from your calendar as it always does.
 
 ## 1.1.2 (2026-12-20)
 
