@@ -9,6 +9,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 - Set up Claude Code in the snap using one copy shared across snap updates.
 - Tasks sits beside Mail, Calendar and Contacts. Type a day, a time or a #list into the entry and Penguin Mail reads it, tick a task off and undo it, repeat tasks, add steps and notes, and make a task from a message with Add Task. A task made from a message ticks itself when you reply. Tasks with a day show in the calendar. Tasks stay on this computer.
+- Hand a message to a program of your own, such as a script that files it in a ticket system. Add message actions in Preferences, under Reading, try them with Send Test Message, and run one from a message's menu or the More menu. The program can ask Penguin Mail to label, flag, mark, move or archive the message, to file it as junk or not junk, to bring it back later, or to open a reply with a draft in it for you to send. docs/message-actions.md has the details.
 - Run Rule Now, in each rule's menu in the Rules window, and Run All Rules Now at the top of it, apply your rules to mail you already have. Pick a folder, see how many messages each rule would change, then run. Undo takes the whole run back. Rules Penguin Mail cannot check exactly, such as ones that forward mail or use Gmail search operators, say why they are left out.
 - Install Penguin Mail on macOS from its Homebrew tap, and get later releases with `brew upgrade`.
 - Install Penguin Mail on Windows from its Scoop bucket, and get later releases with `scoop update`.
@@ -23,6 +24,30 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - Unsubscribe finds the unsubscribe link in a newsletter's text in every language Penguin Mail is translated into, such as German "abbestellen", when the message offers no other way out.
 
 ### Fixed
+
+- The assistant's questions show everything they are about. A long question scrolls instead of stopping after a few lines, a tool from another program shows each of its fields in full, and an automatic reply, a template, a calendar event, a new draft text and the conversations you are about to delete forever show their whole text or their subjects. A character that cannot be seen, such as a zero byte, shows as a mark instead of hiding the rest.
+- Before the assistant changes or deletes a calendar event, the question names the event as your calendar holds it, with its day and time, and says when it is a whole series. A sender it sorts shows the address, and a rule it deletes shows what it does.
+- Allow on the assistant's Undo undoes the action the question named, even when something else happened while it waited.
+- After the assistant's question times out or you press Stop, pressing Allow does nothing, and a call still waiting in the queue no longer runs.
+- A reply from DeepSeek or Gemini 3 no longer fails with an error after the first mail lookup.
+- When a model stops mid-answer, because of a length limit, a content filter or a dropped connection, the assistant says so. Apply no longer puts half a draft over yours.
+- A Claude reply with no text no longer stops the next questions in that chat.
+- The assistant saves a mail export in your Downloads folder under a new name, and never over a file you have.
+- A link in an assistant answer opens only if it is a web or mail address that passes the same checks as links in a message. Its tooltip and the text after it show where it goes. Other addresses show as text.
+- If Penguin Mail cannot read its settings file for a reason other than a missing file, it keeps a copy of it before anything saves over it, and tells you.
+- Preferences shows the signature Gmail sends when you have none of your own, and removing a signature that Gmail also holds keeps it removed.
+- An MCP server on the web that forgets its session starts a new one instead of failing every call.
+- An MCP program that stops reading no longer hangs a call for good, and saving an MCP server before its token has loaded no longer erases the token.
+- Changing the guests of an event with the assistant keeps the answers of the guests who stay, and the assistant refuses an end before the start.
+- The skills list and the sandbox test no longer freeze the window, and a skill allowed to use the network can no longer reach the display.
+- A follow-up question in a Summarize chat with Grok, Copilot or OpenCode still sees the start of the conversation.
+- Add Another Account clears the Exchange form, and the note that an Online Accounts sign-in has no filters or aliases stays on the last page.
+- The sandbox window points to Penguin Mail's own install page instead of a Flathub page that does not exist.
+- Calls from other AI apps reach the log without setting RUST_LOG.
+- The command line tool no longer prints terminal codes that a sender put in a subject or text.
+- A brief problem with the accept of outside tools no longer turns them off until the next restart.
+- On Windows, Claude Subscription finds Claude Code when it is installed as claude.exe or claude.cmd. On macOS a second demo no longer deletes the first one's folder.
+- A PDF that holds a huge amount of text no longer fills the memory when the assistant reads it.
 
 - The message list stays still while you write a reply. Each saved draft used to move the conversation to the top.
 - Verification codes are offered for mail on Outlook.com and Microsoft 365 accounts. Penguin Mail fetched these messages without the result of the sender checks, so it did not trust the code.

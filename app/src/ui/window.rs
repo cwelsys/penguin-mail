@@ -75,6 +75,7 @@ mod invitation;
 mod link_menu;
 mod listing;
 mod loose;
+mod message_actions;
 mod message_menu;
 mod notice;
 mod on_screen;
@@ -675,6 +676,8 @@ impl MainWindow {
             // window colour, as the mockup draws it, rather than the
             // sidebar shade an `AdwNavigationSplitView` pane takes by
             // default.
+            let settings = app.settings();
+            crate::ui::message_actions::list(&settings.message_actions);
             let nav = adw::NavigationSplitView::builder()
                 .sidebar(&list.page)
                 .content(&conversation.page)
@@ -1471,9 +1474,20 @@ impl MainWindow {
         let weak = Rc::downgrade(&window);
         glib::spawn_future_local(async move {
             while let Ok(request) = tool_calls.recv().await {
+                // Stop drops the receiver of every call still queued, and
+                // those calls must not run afterwards.
+                if request.reply.is_closed() {
+                    continue;
+                }
                 let Some(win) = weak.upgrade() else { break };
                 let outcome = win
-                    .run_tool(&request.name, request.input, request.picked_files, false)
+                    .run_tool(
+                        &request.name,
+                        request.input,
+                        request.picked_files,
+                        false,
+                        Some(&request.reply),
+                    )
                     .await;
                 let _ = request.reply.send(outcome).await;
             }
@@ -3206,6 +3220,21 @@ impl MainWindow {
         else {
             return;
         };
+        self.answer(&app, view, kind, answering, None);
+    }
+
+    /// Opens the composer on a reply to or a forward of the message in
+    /// `answering`, with `words` already written when there are any. `view`
+    /// holds the files a forward takes from the screen.
+    pub(super) fn answer(
+        self: &Rc<Self>,
+        app: &Rc<App>,
+        view: &Rc<ConversationView>,
+        kind: ReplyKind,
+        answering: mailrs_client::open_thread::Answering,
+        words: Option<&str>,
+    ) {
+        let app = Rc::clone(app);
         let mailrs_client::open_thread::Answering {
             account_id,
             target,
@@ -3254,11 +3283,14 @@ impl MainWindow {
                 });
             }
         }
+        if let Some(words) = words {
+            draft.markdown = format!("{words}\n\n");
+        }
         // A message that arrived encrypted is answered encrypted.
         draft.encrypt |= secret;
         let under_way = match kind {
             ReplyKind::Forward => None,
-            _ => self.reply_under_way(view),
+            _ => self.reply_under_way(view, &target, &thread),
         };
         if attachments.is_empty() {
             open_reply(&app, draft, under_way);
@@ -3320,19 +3352,21 @@ impl MainWindow {
         });
     }
 
-    /// What brings up the reply already under way in `view`'s conversation:
-    /// an open composer answering one of its messages, or else the draft
-    /// it holds.
-    fn reply_under_way(self: &Rc<Self>, view: &ConversationView) -> Option<Box<dyn Fn()>> {
+    /// What brings up the reply already under way in `thread`, the
+    /// conversation of `target`: an open composer answering one of its
+    /// messages, or else the draft `view` holds while it shows that
+    /// conversation.
+    fn reply_under_way(
+        self: &Rc<Self>,
+        view: &ConversationView,
+        target: &mailrs_domain::MessageMeta,
+        thread: &[mailrs_domain::MessageMeta],
+    ) -> Option<Box<dyn Fn()>> {
         let app = self.app.upgrade()?;
-        let msgids: Vec<String> = view
-            .read(|open| {
-                open.messages
-                    .iter()
-                    .filter_map(|m| m.rfc822_msgid.clone())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let msgids: Vec<String> = thread
+            .iter()
+            .filter_map(|m| m.rfc822_msgid.clone())
+            .collect();
         if let Some(composer) = app.composer_answering(&msgids) {
             let weak = Rc::downgrade(&composer);
             return Some(Box::new(move || {
@@ -3341,7 +3375,9 @@ impl MainWindow {
                 }
             }));
         }
-        let found = Self::draft_in(view).filter(|(_, _, in_thread, _)| *in_thread)?;
+        let found = Self::draft_in(view).filter(|(account_id, thread_id, in_thread, _)| {
+            *in_thread && *account_id == target.account_id && *thread_id == target.thread_id
+        })?;
         let weak = Rc::downgrade(self);
         Some(Box::new(move || {
             if let Some(this) = weak.upgrade() {
@@ -4366,6 +4402,8 @@ impl MainWindow {
                 win.dock_assistant(false);
                 win.conversation.stop_rendering();
                 win.previews.forget_decrypted();
+                // Nobody is left to read how a message action went.
+                mailrs_client::message_actions::stop_all();
                 // A held calendar change whose Undo toast is still up
                 // must not vanish with the window: nothing else would
                 // queue it (AGENTS.md "Late answers", carried from Task 4).
@@ -4717,6 +4755,10 @@ impl MainWindow {
             if std::env::var_os("MAILRS_DEMO_OFFLINE").is_some() {
                 this.calendar.synced(true);
                 this.calendar.synced(false);
+            }
+            if std::env::var_os("MAILRS_DEMO_ASSISTANT_CARD").is_some() {
+                this.assistant_split.set_show_sidebar(true);
+                this.assistant.demo_card();
             }
             if let Ok(page) = std::env::var("MAILRS_DEMO_PREFERENCES") {
                 this.show_preferences_page(&page);
@@ -5469,6 +5511,7 @@ impl MainWindow {
                     view.set_hidden_lists(settings.hidden_list_notices.clone());
                 }
             }
+            Effect::MessageActions => crate::ui::message_actions::list(&settings.message_actions),
             Effect::TextSize => {
                 for view in self.views() {
                     view.set_zoom(settings.text_size.zoom());
