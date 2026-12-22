@@ -101,3 +101,49 @@ levelbar.server-space.full block.filled { background-color: var(--error-bg-color
 .app-dark .avatar-hue-6 avatar { background-color: #f5c2e7; color: #11111b; }
 .app-dark .avatar-hue-7 avatar { background-color: #cba6f7; color: #11111b; }
 .app-dark .avatar-hue-8 avatar { background-color: #9399b2; color: #11111b; }
+
+/* The sidebar button draws checked like unchecked: the open sidebar
+   beside it already says which state it is in. */
+headerbar button.sidebar-toggle:checked { background: none; }
+headerbar button.sidebar-toggle:checked:hover { background: alpha(currentColor, 0.07); }
+headerbar button.sidebar-toggle:checked:active { background: alpha(currentColor, 0.16); }
+
+/* The calendar's all-day label fits its gutter, and the fold under a
+   reply follows the text size. */
+.trimmed-pill { font-size: 0.75em; }
+.all-day-label { font-size: 0.6em; letter-spacing: 0; }
+
+/* The first-run and Add Account pages in em, so they follow the text
+   size. style.css gives them in pixels. */
+.post-title { font-size: 1.36em; }
+.post-body.centered .post-title { font-size: 1.5em; }
+.post-lede { font-size: 0.99em; }
+.post-lede-small { font-size: 0.89em; }
+.post-note { font-size: 0.85em; }
+.post-mark.mark-38 { font-size: 1.3em; }
+.post-mark.mark-34 { font-size: 1.16em; }
+.post-tile-name { font-size: 1.02em; }
+.post-tile-sub { font-size: 0.82em; }
+.post-legend { font-size: 0.85em; }
+.post-card-title { font-size: 0.99em; }
+.post-card-body { font-size: 0.89em; }
+.post-card-source { font-size: 0.85em; }
+.post-said { font-size: 0.82em; }
+.post-links button.link { font-size: 0.95em; }
+list.post-list row label.title { font-size: 0.99em; }
+list.post-list row label.subtitle { font-size: 0.85em; }
+.post-check-title { font-size: 0.99em; }
+.post-check-state { font-size: 0.89em; }
+.post-step-number { font-size: 0.85em; }
+.post-step-text { font-size: 0.95em; }
+.post-wait-title { font-size: 0.99em; }
+.post-left { font-size: 0.89em; }
+.post-folder-name { font-size: 0.99em; }
+.post-folder-state { font-size: 0.85em; }
+.post-first-title { font-size: 1.77em; }
+.post-first-lede { font-size: 0.99em; }
+/* style.css sizes these more closely, and a rule here outranks it. */
+.post-lede.post-consent-text { font-size: 13.5px; }
+.post-body.app-password .post-title { font-size: 19px; }
+.post-body.app-password .post-lede.post-consent-text { font-size: 13px; }
+.post-body.app-password list.post-steps-list .post-step-text { font-size: 13.5px; }
