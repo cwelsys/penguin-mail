@@ -1097,7 +1097,7 @@ impl MainWindow {
             let room = {
                 let least =
                     |widget: &gtk::Widget| widget.measure(gtk::Orientation::Horizontal, -1).0;
-                let mailboxes = sidebar_body.clone().upcast::<gtk::Widget>().downgrade();
+                let mailboxes = sidebar_body.downgrade();
                 let list_page = list.page.clone().upcast::<gtk::Widget>().downgrade();
                 let panel = assistant.page.clone().upcast::<gtk::Widget>().downgrade();
                 let sidebar_panes = split.downgrade();
@@ -1128,11 +1128,14 @@ impl MainWindow {
                         days.upgrade().map_or((0, 0), |view| view.least_width());
                     buttons.set(buttons.get().max(bar_buttons).max(calendar_buttons));
                     room::Needs {
-                        mailboxes: mailboxes.upgrade().map_or(0, |w| least(&w)).max(
-                            sidebar_panes
-                                .upgrade()
-                                .map_or(0, |split| split.min_sidebar_width() as i32),
-                        ),
+                        mailboxes: mailboxes
+                            .upgrade()
+                            .map_or(0, |w| column_width::least(&w))
+                            .max(
+                                sidebar_panes
+                                    .upgrade()
+                                    .map_or(0, |split| split.min_sidebar_width() as i32),
+                            ),
                         // Contacts folds to its list alone, so it asks for
                         // little and leaves the mailboxes in view.
                         space: match contacts_on
