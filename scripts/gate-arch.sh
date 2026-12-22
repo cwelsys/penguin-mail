@@ -14,6 +14,10 @@
 # The OAuth clients .envrc exports would make the sign-in tests find a client
 # in the environment where they expect none, so the gate runs without them.
 #
+# The app's tests build the whole app over the demo store, which posts its
+# sample reminders. They run on a session bus of their own that can start no
+# services, so none of it reaches the desktop.
+#
 # Clippy here is newer than upstream's toolchain and reads needless_bool into
 # `if` blocks followed by a `#[cfg(windows)]` branch, so that lint is allowed.
 set -euo pipefail
@@ -61,11 +65,26 @@ if $quick; then
     echo "gate --quick: ${scope[*]}"
 fi
 
-GDK_BACKEND=x11 "${run[@]}" xvfb-run -a cargo test "${scope[@]}"
+bus=$(mktemp)
+copy=
+trap 'rm -f "$bus" ${copy:+"$copy"}' EXIT
+cat >"$bus" <<'XML'
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=/tmp</listen>
+  <policy context="default">
+    <allow send_destination="*"/>
+    <allow receive_sender="*"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+XML
+
+GDK_BACKEND=x11 "${run[@]}" dbus-run-session --config-file="$bus" -- \
+    xvfb-run -a cargo test "${scope[@]}"
 "${run[@]}" cargo clippy "${scope[@]}" --all-targets -- -D warnings -A clippy::needless_bool
 if $ui; then
     copy=scripts/a11y-names.arch.sh
-    trap 'rm -f "$copy"' EXIT
     sed 's#/usr/libexec/#/usr/lib/#' scripts/a11y-names.sh >"$copy"
     "${run[@]}" bash "$copy"
 fi
