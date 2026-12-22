@@ -148,58 +148,43 @@ const SCHEME: &[u8] = b"cid:";
 
 /// Whether `html` points at the inline image `cid` from one of its tags.
 pub fn refers_to_cid(html: &str, cid: &str) -> bool {
-    CidRefs::of(html).names(cid)
+    refers_to_cids(html, &[cid])[0]
 }
 
-/// The values of an HTML document's tags that mention `cid:`, such as an
-/// image's `src` or a cell's `background`. A reply quotes the signature
-/// images of every message before it, so a long thread's messages hold
-/// dozens of them; one walk answers for all.
-pub struct CidRefs(Vec<String>);
-
-impl CidRefs {
-    pub fn of(html: &str) -> CidRefs {
-        let mut values = Vec::new();
-        walk(html, |piece| {
-            if let Piece::Tag(tag) = piece {
-                values.extend(
-                    tag.values()
-                        .filter(|value| names_a_cid(value))
-                        .map(str::to_string),
-                );
-            }
-        });
-        CidRefs(values)
-    }
-
-    /// Every value that mentions an inline image, as it stands in its tag.
-    pub fn values(&self) -> &[String] {
-        &self.0
-    }
-
-    /// Whether a tag points at the inline image `cid`. The whole id has to
-    /// match, because `cid:logo` and `cid:logo2` name two different images.
-    /// Text that mentions the id, and a comment, point at nothing. The
-    /// scheme may come in any case; the id is the sender's and keeps its
-    /// own.
-    pub fn names(&self, cid: &str) -> bool {
-        self.0.iter().any(|value| {
+/// [`refers_to_cid`] for several ids at once, in one pass over the HTML:
+/// whether it points at each of them, in the order given. A message with
+/// many inline pictures asks about all of them together, since reading
+/// the HTML once for each took a megabyte of mail seconds.
+pub fn refers_to_cids(html: &str, cids: &[&str]) -> Vec<bool> {
+    let mut found = vec![false; cids.len()];
+    walk(html, |piece| {
+        let Piece::Tag(tag) = piece else {
+            return;
+        };
+        for value in tag.values() {
             let bytes = value.as_bytes();
-            (0..bytes.len()).any(|at| {
-                let Some(after) = bytes[at..]
+            for at in 0..bytes.len() {
+                let Some(rest) = bytes[at..]
                     .get(..SCHEME.len())
                     .filter(|scheme| scheme.eq_ignore_ascii_case(SCHEME))
                     // The scheme is ASCII, so the id starts on a character.
-                    .and_then(|_| value[at + SCHEME.len()..].strip_prefix(cid))
+                    .map(|_| &value[at + SCHEME.len()..])
                 else {
-                    return false;
+                    continue;
                 };
-                after.chars().next().is_none_or(|c| {
-                    !c.is_ascii_alphanumeric() && !matches!(c, '-' | '_' | '.' | '@' | '+')
-                })
-            })
-        })
-    }
+                for (seen, cid) in found.iter_mut().zip(cids) {
+                    *seen = *seen
+                        || rest.strip_prefix(cid).is_some_and(|after| {
+                            after.chars().next().is_none_or(|c| {
+                                !c.is_ascii_alphanumeric()
+                                    && !matches!(c, '-' | '_' | '.' | '@' | '+')
+                            })
+                        });
+                }
+            }
+        }
+    });
+    found
 }
 
 /// Whether `name`, given in lower case, is an element that has no content
@@ -327,6 +312,10 @@ impl Text {
     }
 
     fn tag(&mut self, tag: &Tag<'_>) {
+        // A browser ends the head at the body, with or without `</head>`.
+        if tag.name == "body" && !tag.closing {
+            self.hidden = 0;
+        }
         if hidden(tag.name) {
             self.hidden = match tag.closing {
                 true => self.hidden.saturating_sub(1),
@@ -429,25 +418,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_head_that_is_never_closed_ends_at_the_body() {
+        assert_eq!(html_to_text("<head><title>x</title><body>Hello"), "Hello");
+        assert_eq!(
+            html_to_text("<html><head><title>x</title></head><body>Hello"),
+            "Hello"
+        );
+    }
+
+    #[test]
+    fn many_ids_are_checked_in_one_pass() {
+        let html = r#"<img src="cid:a"><td background="CID:b2"><p>cid:c</p><img src="cid:b">"#;
+        assert_eq!(
+            refers_to_cids(html, &["a", "b", "b2", "c", "zz"]),
+            [true, true, true, false, false]
+        );
+    }
+
+    #[test]
     fn only_a_tag_refers_to_an_inline_image() {
         assert!(refers_to_cid(r#"<img alt="a > b" src="cid:logo">"#, "logo"));
         assert!(!refers_to_cid(r#"<img src="cid:logo2">"#, "logo"));
         // Words about the image, and markup nobody will render, are not it.
         assert!(!refers_to_cid("<p>see cid:logo above</p>", "logo"));
         assert!(!refers_to_cid(r#"<!-- <img src="cid:logo"> -->"#, "logo"));
-    }
-
-    #[test]
-    fn one_walk_answers_for_every_inline_image() {
-        let refs = CidRefs::of(
-            r#"<img src="cid:logo"><td background="cid:bg@x.com"><!-- <img src="cid:old"> --><p>cid:text</p>"#,
-        );
-        assert!(refs.names("logo"));
-        assert!(refs.names("bg@x.com"));
-        assert!(!refs.names("bg"));
-        assert!(!refs.names("old"));
-        assert!(!refs.names("text"));
-        assert!(!refs.names("missing"));
     }
 
     #[test]

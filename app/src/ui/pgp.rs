@@ -16,7 +16,7 @@ use crate::ui::name;
 use mailrs_client::protection::{Mark, Tone};
 
 pub struct PgpCard {
-    pub widget: gtk::Overlay,
+    pub widget: adw::Clamp,
     icon: gtk::Image,
     title: gtk::Label,
     detail: gtk::Label,

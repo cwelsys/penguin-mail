@@ -2,7 +2,6 @@
 //! JavaScript: expanding a message or saving an attachment is a `mailrs:`
 //! link that the app intercepts.
 
-use std::cell::OnceCell;
 use std::collections::HashMap;
 use std::fmt::Write;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -14,7 +13,6 @@ use mailrs_domain::{Address, MessageBody, MessageMeta, Provenance, ReadReport};
 use crate::format::{avatar_hue, full_date, header_date, human_size, initials};
 use crate::quoted;
 use mailrs_domain::translate::{fill, fill_plural, gettext};
-use mailrs_mime::html::CidRefs;
 
 mod card_icons;
 pub mod cards;
@@ -574,7 +572,7 @@ fn render_details(html: &mut String, meta: &MessageMeta, me: Me, view: &MessageV
     );
     // Shown when it sends replies somewhere other than the sender, which
     // is why a reply's To may not be who wrote.
-    let reply_to = provenance.reply_to_addresses();
+    let reply_to = provenance.reply_to.as_deref().unwrap_or_default();
     if reply_to.iter().any(|a| {
         meta.from
             .as_ref()
@@ -646,12 +644,12 @@ fn render_attachments(
     body: &MessageBody,
     thumbnails: &HashMap<String, String>,
 ) {
-    let shown = ShownInBody::new(body);
+    let shown = shown_images(body);
     let listed: Vec<(usize, &mailrs_domain::Attachment)> = body
         .attachments
         .iter()
         .enumerate()
-        .filter(|(_, a)| !shown.shows(a))
+        .filter(|(i, _)| !shown[*i])
         .collect();
     if listed.is_empty() {
         return;
@@ -756,37 +754,35 @@ fn language_tag(asked: impl IntoIterator<Item = String>) -> String {
     String::new()
 }
 
-/// Which attachments a message already shows where the reader is looking,
-/// so a row for one would be a second copy. Only an image the HTML points
-/// at by `cid:` counts. A `Content-ID` on its own does not: Apple Mail and
-/// Outlook put one on files they mean you to save, and treating that as
-/// shown is what made an attached photo vanish from the message it arrived
-/// in. The HTML is parsed on the first question and once per message.
-pub struct ShownInBody<'a> {
-    body: &'a MessageBody,
-    refs: OnceCell<CidRefs>,
-}
-
-impl<'a> ShownInBody<'a> {
-    pub fn new(body: &'a MessageBody) -> ShownInBody<'a> {
-        ShownInBody {
-            body,
-            refs: OnceCell::new(),
-        }
+/// Whether the message already shows each attachment where the reader is
+/// looking, so a row for it would be a second copy. Only an image the HTML
+/// points at by `cid:` counts. A `Content-ID` on its own does not: Apple
+/// Mail and Outlook put one on files they mean you to save, and treating
+/// that as shown is what made an attached photo vanish from the message it
+/// arrived in.
+///
+/// Answers for every attachment of `body` at once, in the order of its list,
+/// by reading the HTML once however many pictures it holds.
+pub fn shown_images(body: &MessageBody) -> Vec<bool> {
+    let mut shown = vec![false; body.attachments.len()];
+    let Some(html) = body.html.as_deref() else {
+        return shown;
+    };
+    let candidates: Vec<(usize, &str)> = body
+        .attachments
+        .iter()
+        .enumerate()
+        .filter(|(_, a)| a.mime_type.starts_with("image/"))
+        .filter_map(|(i, a)| Some((i, a.content_id.as_deref()?)))
+        .collect();
+    let cids: Vec<&str> = candidates.iter().map(|(_, cid)| *cid).collect();
+    for ((i, _), named) in candidates
+        .iter()
+        .zip(mailrs_mime::html::refers_to_cids(html, &cids))
+    {
+        shown[*i] = named;
     }
-
-    pub fn shows(&self, attachment: &mailrs_domain::Attachment) -> bool {
-        let Some(cid) = attachment.content_id.as_deref() else {
-            return false;
-        };
-        if !attachment.mime_type.starts_with("image/") {
-            return false;
-        }
-        let Some(html) = self.body.html.as_deref() else {
-            return false;
-        };
-        self.refs.get_or_init(|| CidRefs::of(html)).names(cid)
-    }
+    shown
 }
 
 /// "me, Bob Smith, and 2 others", or "me (work@example.com), Bob Smith"
@@ -1402,6 +1398,45 @@ mod tests {
     use mailrs_domain::{Address, Attachment, MessageBody, MessageMeta, ReadReport};
 
     use super::*;
+
+    /// A message of a megabyte of HTML with hundreds of logos in it, which
+    /// the page asks about each time it draws.
+    fn many_inline_pictures() -> MessageBody {
+        let count = 300;
+        let mut html = String::new();
+        for n in 0..count {
+            html.push_str(&format!("<img src=\"cid:logo{n}\">"));
+        }
+        html.push_str(&"<p>Padding to make the message long.</p>".repeat(30_000));
+        MessageBody {
+            html: Some(html),
+            attachments: (0..count)
+                .map(|n| Attachment {
+                    part_id: format!("{}", n + 2),
+                    filename: format!("logo{n}.png"),
+                    mime_type: "image/png".into(),
+                    size: 100,
+                    attachment_id: Some(format!("a{n}")),
+                    content_id: Some(format!("logo{n}")),
+                })
+                .collect(),
+            ..MessageBody::default()
+        }
+    }
+
+    #[test]
+    fn a_message_with_hundreds_of_inline_pictures_reads_its_html_once_to_list_its_files() {
+        let body = many_inline_pictures();
+        let mut html = String::new();
+        let started = std::time::Instant::now();
+        render_attachments(&mut html, "m1", &body, &HashMap::new());
+        assert!(html.is_empty(), "the body shows every one");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "{:?}",
+            started.elapsed()
+        );
+    }
 
     fn meta(id: &str, name: &str, labels: &[&str]) -> MessageMeta {
         let mut meta = MessageMeta {
@@ -2164,6 +2199,7 @@ mod tests {
                     "list+news@example.com".into(),
                     "<unsafe>@example.com".into(),
                 ]),
+                reply_to: Some(vec![]),
                 mailed_by: Some("bounce.example.net".into()),
                 signed_by: Some("example.net".into()),
                 encrypted: Some(true),

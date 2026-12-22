@@ -463,7 +463,7 @@ impl AccountSync {
                     return Ok(None);
                 };
                 let reply_to = bodies::peek_body(c, account_id, &meta.id)?
-                    .map(|body| body.provenance.reply_to_addresses().to_vec())
+                    .and_then(|body| body.provenance.reply_to)
                     .unwrap_or_default();
                 Ok(Some((meta, reply_to)))
             })

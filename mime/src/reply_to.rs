@@ -52,11 +52,11 @@ mod tests {
             b"From: a@example.com\r\nReply-To: Desk <desk@example.com>\r\nSubject: s\r\n\r\nhi\r\n",
         );
         assert_eq!(
-            body.provenance.reply_to_addresses(),
-            [Address {
+            body.provenance.reply_to,
+            Some(vec![Address {
                 name: Some("Desk".into()),
                 email: "desk@example.com".into(),
-            }]
+            }])
         );
         let none = crate::read(b"From: a@example.com\r\nSubject: s\r\n\r\nhi\r\n");
         assert_eq!(none.provenance.reply_to, Some(vec![]));

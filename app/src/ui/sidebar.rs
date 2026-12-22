@@ -310,7 +310,9 @@ mod foot_tests {
 
 pub struct Sidebar {
     pub page: adw::ToolbarView,
-    pub header: adw::HeaderBar,
+    /// The row above the sidebar: window buttons, the switch, the menu
+    /// button. The window's main menu button is appended at its end.
+    pub header: gtk::Box,
     /// The next event, above Undo Send at the foot of the card. Belongs
     /// to the Mail space only; hidden while the calendar shows.
     pub next: NextEvent,
@@ -325,6 +327,10 @@ pub struct Sidebar {
     mail_showing: Cell<bool>,
     /// Whether the Contacts space shows.
     contacts_showing: Cell<bool>,
+    /// Whether the Tasks space shows.
+    tasks_showing: Cell<bool>,
+    /// Open tasks due today or before.
+    due: Cell<i64>,
     calendar_offered: Cell<bool>,
     /// Switches between the mail and the calendar. Its toggles are named
     /// `mail` and `calendar`; it hides while no account offers a
@@ -333,7 +339,7 @@ pub struct Sidebar {
     /// too while no account has mail, and "Calendars" shows in its place.
     pub switch: adw::ToggleGroup,
     /// The badge on the Mail toggle and on the Calendar one.
-    badges: [(Space, CountBadge); 3],
+    badges: [(Space, CountBadge); 4],
     /// Unread mail in the unified inbox, for the Mail toggle's badge.
     unread: Cell<i64>,
     /// The accounts whose server has a Junk mailbox, which Empty Junk needs.
@@ -447,6 +453,60 @@ pub struct LabelDrop {
     pub zone: tree::Zone,
 }
 
+/// The switch between the spaces, an icon each, and the count badge of
+/// each.
+fn build_switch() -> (adw::ToggleGroup, [(Space, CountBadge); 4]) {
+    let switch = adw::ToggleGroup::builder()
+        .css_classes(["round", "space-switch"])
+        .homogeneous(false)
+        .build();
+    let badges = [
+        (Space::Mail, "mail", gettext("Mail"), "mail-unread-symbolic"),
+        (
+            Space::Calendar,
+            "calendar",
+            gettext("Calendar"),
+            "x-office-calendar-symbolic",
+        ),
+        (
+            Space::Tasks,
+            "tasks",
+            gettext("Tasks"),
+            "penguin-mail-task-symbolic",
+        ),
+        (
+            Space::Contacts,
+            "contacts",
+            gettext("Contacts"),
+            "penguin-mail-ct-person-symbolic",
+        ),
+    ]
+    .map(|(space, name, label, icon)| {
+        let content = gtk::Image::from_icon_name(icon);
+        // Each toggle counts what waits in the other space, in a small
+        // accent pill on the corner of its icon while that space is away,
+        // so the count takes no width from the switch.
+        let badge = glib::Object::builder::<CountBadge>()
+            .property("css-classes", ["space-badge"].as_slice())
+            .property("halign", gtk::Align::End)
+            .property("valign", gtk::Align::Start)
+            .property("can-target", false)
+            .property("visible", false)
+            .build();
+        let child = gtk::Overlay::builder().child(&content).build();
+        child.add_overlay(&badge);
+        let toggle = adw::Toggle::builder()
+            .name(name)
+            .label(&label)
+            .child(&child)
+            .build();
+        switch.add(toggle);
+        (space, badge)
+    });
+    switch.set_active_name(Some("mail"));
+    (switch, badges)
+}
+
 impl Sidebar {
     pub fn new(
         on_select: impl Fn(Mailbox) + 'static,
@@ -468,63 +528,33 @@ impl Sidebar {
             .ellipsize(pango::EllipsizeMode::End)
             .css_classes(["title"])
             .build();
-        let switch = adw::ToggleGroup::builder()
-            .css_classes(["round", "space-switch"])
-            .homogeneous(false)
-            .valign(gtk::Align::Center)
-            .visible(false)
-            .build();
-        let badges = [
-            (Space::Mail, "mail", gettext("Mail"), "mail-unread-symbolic"),
-            (
-                Space::Calendar,
-                "calendar",
-                gettext("Calendar"),
-                "x-office-calendar-symbolic",
-            ),
-            (
-                Space::Contacts,
-                "contacts",
-                gettext("Contacts"),
-                "penguin-mail-ct-person-symbolic",
-            ),
-        ]
-        .map(|(space, name, label, icon)| {
-            let content = gtk::Image::from_icon_name(icon);
-            // Each toggle counts what waits in the other space, in a small
-            // accent pill on the corner of its icon while that space is away,
-            // so the count takes no width from the switch.
-            let badge = glib::Object::builder::<CountBadge>()
-                .property("css-classes", ["space-badge"].as_slice())
-                .property("halign", gtk::Align::End)
-                .property("valign", gtk::Align::Start)
-                .property("can-target", false)
-                .property("visible", false)
-                .build();
-            let child = gtk::Overlay::builder().child(&content).build();
-            child.add_overlay(&badge);
-            let toggle = adw::Toggle::builder()
-                .name(name)
-                .label(&label)
-                .child(&child)
-                .build();
-            switch.add(toggle);
-            (space, badge)
-        });
+        let (switch, badges) = build_switch();
+        switch.set_valign(gtk::Align::Center);
+        switch.set_visible(false);
         switch.set_active_name(Some("mail"));
         // 8 px past the header's own padding puts the switch 14 px into
         // the card, as mockups.py's `sidebar_shell` draws it.
         let titles = gtk::Box::builder().margin_start(8).build();
         titles.append(&title);
         titles.append(&switch);
-        // At the start rather than as the title: a title widget is centred
-        // in the room beside the menu button, and moves when the calendar
+        // The switch sits at the start rather than in the middle of the
+        // room beside the menu button, so it stays put when the calendar
         // widens the sidebar.
-        let header = adw::HeaderBar::builder()
-            .show_end_title_buttons(false)
-            .show_title(false)
+        let header = gtk::Box::builder()
+            .css_classes(["sidebar-bar"])
+            .spacing(4)
             .build();
-        header.pack_start(&titles);
+        // An empty set of window buttons would still take a gap.
+        let controls = gtk::WindowControls::new(gtk::PackType::Start);
+        controls
+            .bind_property("empty", &controls, "visible")
+            .invert_boolean()
+            .sync_create()
+            .build();
+        header.append(&controls);
+        titles.set_hexpand(true);
+        header.append(&titles);
+        let handle = gtk::WindowHandle::builder().child(&header).build();
         let content = gtk::Stack::builder()
             .transition_type(gtk::StackTransitionType::Crossfade)
             .transition_duration(150)
@@ -539,7 +569,7 @@ impl Sidebar {
             .margin_start(8)
             .margin_end(8)
             .build();
-        page.add_top_bar(&header);
+        page.add_top_bar(&handle);
         page.set_content(Some(&content));
         let next = NextEvent::new();
         let undo = UndoPill::new();
@@ -560,6 +590,8 @@ impl Sidebar {
             foot,
             mail_showing: Cell::new(true),
             contacts_showing: Cell::new(false),
+            tasks_showing: Cell::new(false),
+            due: Cell::new(0),
             calendar_offered: Cell::new(false),
             switch,
             badges,
@@ -833,9 +865,30 @@ impl Sidebar {
         }
         self.content.set_visible_child_name("contacts");
         self.contacts_showing.set(true);
+        self.tasks_showing.set(false);
         self.mail_showing.set(false);
         self.title.set_label(&gettext("Contacts"));
         self.sync_foot();
+        self.sync_badges();
+    }
+
+    /// Puts the tasks' own sidebar, `content`, in place of the mailbox list.
+    pub fn show_tasks(&self, content: &gtk::Widget) {
+        if self.content.child_by_name("tasks").is_none() {
+            self.content.add_named(content, Some("tasks"));
+        }
+        self.content.set_visible_child_name("tasks");
+        self.contacts_showing.set(false);
+        self.tasks_showing.set(true);
+        self.mail_showing.set(false);
+        self.title.set_label(&gettext("Tasks"));
+        self.sync_foot();
+        self.sync_badges();
+    }
+
+    /// The number of open tasks due today or before changed.
+    pub fn set_due(&self, count: i64) {
+        self.due.set(count);
         self.sync_badges();
     }
 
@@ -847,6 +900,7 @@ impl Sidebar {
         self.hold_calendar(content);
         self.content.set_visible_child_name("calendar");
         self.contacts_showing.set(false);
+        self.tasks_showing.set(false);
         self.mail_showing.set(false);
         self.title.set_label(&gettext("Calendars"));
         self.sync_foot();
@@ -865,6 +919,7 @@ impl Sidebar {
     pub fn show_mail(&self) {
         self.content.set_visible_child_name("mail");
         self.contacts_showing.set(false);
+        self.tasks_showing.set(false);
         self.mail_showing.set(true);
         self.title.set_label(&gettext("Mailboxes"));
         self.sync_foot();
@@ -890,10 +945,17 @@ impl Sidebar {
             Space::Mail
         } else if self.contacts_showing.get() {
             Space::Contacts
+        } else if self.tasks_showing.get() {
+            Space::Tasks
         } else {
             Space::Calendar
         };
-        let badges = space_badges(on_screen, self.unread.get(), self.waiting.get());
+        let badges = space_badges(
+            on_screen,
+            self.unread.get(),
+            self.waiting.get(),
+            self.due.get(),
+        );
         // An `adw::Toggle` is not a widget, and the group points each of
         // its buttons' `LabelledBy` at the toggle's content, which wins
         // over a label set later. The buttons are the group's radio
@@ -905,6 +967,7 @@ impl Sidebar {
             let count = match space {
                 Space::Mail => badges.mail,
                 Space::Calendar => badges.calendar,
+                Space::Tasks => badges.tasks,
                 Space::Contacts => 0,
             };
             let text = badge_text(count);
@@ -1925,6 +1988,18 @@ impl Sidebar {
             .collect()
     }
 
+    /// The mailboxes whose rows the sidebar shows, in order. A flag color
+    /// nobody uses has a row that stays hidden, and Ctrl and a number
+    /// count only the rows a person sees.
+    pub fn shown_mailboxes(&self) -> Vec<Mailbox> {
+        self.rows
+            .borrow()
+            .iter()
+            .filter(|r| r.row.is_visible())
+            .map(|r| r.mailbox.clone())
+            .collect()
+    }
+
     /// Unread counts for mailboxes, totals for drafts and queued mail.
     pub fn set_counts(&self, result: &mailrs_sync::mailbox::Counts) {
         use mailrs_sync::mailbox::SmartCountState;
@@ -2068,7 +2143,7 @@ fn mailbox_row_name(mailbox: &str, count: i64, unread: bool) -> String {
     }
 }
 
-/// The counts the Mail and Calendar toggles carry. Each counts only
+/// The counts the Mail, Calendar and Tasks toggles carry. Each counts only
 /// while the other space shows, since the space on screen already shows
 /// its own numbers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2077,10 +2152,13 @@ pub struct SpaceBadges {
     pub mail: i64,
     /// Invitations waiting for the person's answer.
     pub calendar: i64,
+    /// Open tasks due today or before.
+    pub tasks: i64,
 }
 
-pub fn space_badges(on_screen: Space, unread: i64, waiting: i64) -> SpaceBadges {
+pub fn space_badges(on_screen: Space, unread: i64, waiting: i64, due: i64) -> SpaceBadges {
     SpaceBadges {
+        tasks: if on_screen != Space::Tasks { due } else { 0 },
         mail: if on_screen != Space::Mail { unread } else { 0 },
         calendar: if on_screen != Space::Calendar {
             waiting
@@ -2107,6 +2185,13 @@ pub fn toggle_name(space: Space, count: i64) -> String {
         (Space::Mail, false) => gettext("Mail"),
         (Space::Calendar, false) => gettext("Calendar"),
         (Space::Contacts, _) => gettext("Contacts"),
+        (Space::Tasks, false) => gettext("Tasks"),
+        (Space::Tasks, true) => fill_plural(
+            "Tasks, {count} due",
+            "Tasks, {count} due",
+            count as usize,
+            &values,
+        ),
         (Space::Mail, true) => fill_plural(
             "Mail, {count} unread",
             "Mail, {count} unread",
@@ -3496,14 +3581,14 @@ mod badge_tests {
 
     #[test]
     fn mail_shows_its_unread_only_while_the_calendar_shows() {
-        let badges = space_badges(Space::Calendar, 12, 3);
+        let badges = space_badges(Space::Calendar, 12, 3, 4);
         assert_eq!(badges.mail, 12);
         assert_eq!(badges.calendar, 0);
     }
 
     #[test]
     fn the_calendar_shows_what_waits_only_while_mail_shows() {
-        let badges = space_badges(Space::Mail, 12, 3);
+        let badges = space_badges(Space::Mail, 12, 3, 4);
         assert_eq!(badges.mail, 0);
         assert_eq!(badges.calendar, 3);
     }
@@ -3605,7 +3690,27 @@ pub(crate) mod checks {
         );
     }
 
+    /// Ctrl and a number count the rows a person sees, not the flag colors
+    /// nobody uses, whose rows stay hidden.
+    fn numbered_shortcuts_skip_hidden_rows() {
+        let sidebar = Sidebar::new(|_| {}, |_| false, |_| {}, |_| {});
+        let inbox = Mailbox::Unified(Standard::Inbox);
+        let accounts = vec![(account(1), vec![label(1, "Work")])];
+        sidebar.rebuild(&accounts, &Extras::default(), &inbox, |_| {
+            Offers::EVERYTHING
+        });
+        let all = sidebar.mailboxes();
+        assert!(
+            all.iter().any(sections::hidden_until_used),
+            "the sidebar builds rows for unused flag colors"
+        );
+        let shown = sidebar.shown_mailboxes();
+        assert!(shown.len() < all.len());
+        assert!(!shown.iter().any(sections::hidden_until_used));
+    }
+
     pub fn run() {
+        numbered_shortcuts_skip_hidden_rows();
         a_label_change_patches_its_account_only();
         let sidebar = Sidebar::new(|_| {}, |_| false, |_| {}, |_| {});
         // A held drag opens a closed account: every heading row carries
@@ -3664,6 +3769,48 @@ pub(crate) mod checks {
                 .0,
             event_min
         );
+        sidebar.set_waiting(0);
+        // The real stylesheet, since the toggles' size decides what fits.
+        let css = gtk::CssProvider::new();
+        css.load_from_string(include_str!("../../data/style.css"));
+        let display = gdk::Display::default().expect("a display");
+        gtk::style_context_add_provider_for_display(
+            &display,
+            &css,
+            gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+        );
+        let sidebar = Sidebar::new(|_| {}, |_| false, |_| {}, |_| {});
+        sidebar.set_switch_visible(true);
+        let window = adw::Window::new();
+        window.set_content(Some(&sidebar.page));
+        let menu = gtk::MenuButton::builder()
+            .icon_name("open-menu-symbolic")
+            .has_frame(false)
+            .build();
+        sidebar.header.append(&menu);
+        let controls = sidebar
+            .header
+            .first_child()
+            .and_downcast::<gtk::WindowControls>()
+            .expect("the row starts with the window buttons");
+        for layout in [":close", ":", ":minimize,maximize,close"] {
+            controls.set_decoration_layout(Some(layout));
+            let mut widths = Vec::new();
+            for place in ["mail", "calendar", "tasks", "contacts"] {
+                sidebar.switch.set_active_name(Some(place));
+                // The default card is 232 px wide: the 256 px pane less its
+                // margin and the divider.
+                let least = sidebar.header.measure(gtk::Orientation::Horizontal, -1).0;
+                assert!(least <= 232, "{layout}, {place}: the row asks for {least}");
+                widths.push(sidebar.switch.measure(gtk::Orientation::Horizontal, -1).1);
+            }
+            assert!(
+                widths.iter().all(|width| *width == widths[0]),
+                "{layout}: the switch keeps one width: {widths:?}"
+            );
+        }
+        gtk::style_context_remove_provider_for_display(&display, &css);
+        window.set_content(gtk::Widget::NONE);
         a_folder_menu_is_built_when_it_opens();
     }
 

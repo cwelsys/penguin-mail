@@ -15,7 +15,7 @@ use mailrs_client::translation::Language;
 use mailrs_domain::translate::{fill, gettext};
 
 pub struct TranslationCard {
-    pub widget: gtk::Overlay,
+    pub widget: adw::Clamp,
     title: gtk::Label,
     detail: gtk::Label,
     button: gtk::Button,
@@ -56,28 +56,38 @@ impl TranslationCard {
         lines.append(&title);
         lines.append(&detail);
 
-        let button = gtk::Button::builder().label(gettext("Translate")).build();
-        button.connect_clicked(move |_| on_press());
-        let never = gtk::Button::builder().visible(false).build();
-        // The buttons go under the words, as the queued card's do, and wrap
-        // onto a line each when the pane is narrow. Never Translate carries
-        // a language's name, and beside the words it left them a column one
-        // letter wide.
-        let actions = adw::WrapBox::builder()
-            .child_spacing(6)
-            .line_spacing(6)
-            .margin_top(6)
+        let button = gtk::Button::builder()
+            .label(gettext("Translate"))
+            .valign(gtk::Align::Center)
             .build();
-        actions.append(&button);
-        actions.append(&never);
-        lines.append(&actions);
+        button.connect_clicked(move |_| on_press());
+        let never = gtk::Button::builder()
+            .valign(gtk::Align::Center)
+            .css_classes(["flat"])
+            .visible(false)
+            .build();
 
-        let inside = gtk::Box::builder()
-            .spacing(12)
+        let words = gtk::Box::builder().spacing(12).hexpand(true).build();
+        words.append(&icon);
+        words.append(&lines);
+        let buttons = gtk::Box::builder()
+            .spacing(6)
+            .halign(gtk::Align::End)
+            .valign(gtk::Align::Center)
+            .build();
+        buttons.append(&never);
+        buttons.append(&button);
+        // The buttons go under the words once the two no longer fit side
+        // by side, so neither is squeezed.
+        let inside = adw::WrapBox::builder()
+            .child_spacing(12)
+            .line_spacing(10)
+            .justify(adw::JustifyMode::Fill)
+            .justify_last_line(true)
             .css_classes(["card", "translation-card"])
             .build();
-        inside.append(&icon);
-        inside.append(&lines);
+        inside.append(&words);
+        inside.append(&buttons);
 
         let widget = super::page_column(&inside, "translation-area");
 
@@ -182,4 +192,20 @@ impl TranslationCard {
             false => self.detail.remove_css_class("error"),
         }
     }
+}
+
+/// The band asks for the height its words need: on a narrow page they wrap
+/// and the buttons go under them. Run from the one GTK test.
+#[cfg(test)]
+pub(crate) fn check_height_follows_width() {
+    let card = TranslationCard::new(|| {}, |_| {});
+    let portuguese = mailrs_client::translation::named("pt");
+    card.offer(
+        portuguese,
+        Err("Translation has no model. Choose one in Preferences, on the AI page."),
+    );
+    let height = |width| card.widget.measure(gtk::Orientation::Vertical, width).0;
+    let inside = card.widget.child().expect("the clamp holds the card");
+    assert!(height(400) > height(1000), "the strip kept one line's height");
+    assert!(height(400) >= inside.measure(gtk::Orientation::Vertical, 400).0);
 }

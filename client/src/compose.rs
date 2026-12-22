@@ -28,7 +28,7 @@ use mail_builder::mime::MimePart;
 use mailrs_domain::{AccountId, Address, EpochMillis, MessageBody, MessageMeta};
 use mailrs_mime::address::parse_address_list_keeping_invalid;
 use mailrs_mime::head::FORWARDED_HEADER;
-use mailrs_mime::html::{CidRefs, refers_to_cid};
+use mailrs_mime::html::{refers_to_cid, refers_to_cids};
 use pulldown_cmark::{Event, Options, Parser, html};
 use serde::{Deserialize, Serialize};
 
@@ -519,10 +519,15 @@ fn has_class(tag: &str, class: &str) -> bool {
 }
 
 /// The same for the text part, which marks the forward with the line
-/// every mail client writes there.
+/// every mail client writes there. The line counts only as a line of its
+/// own: a reply to a forwarded message quotes it behind a `> `.
 fn split_forwarded_text(text: &str) -> (String, Option<String>) {
     const MARK: &str = "---------- Forwarded message ----------";
-    match text.find(MARK) {
+    let at = text
+        .match_indices(MARK)
+        .map(|(at, _)| at)
+        .find(|&at| at == 0 || text[..at].ends_with('\n'));
+    match at {
         Some(at) => (
             text[..at].trim_end().to_string(),
             Some(text[at..].to_string()),
@@ -563,24 +568,25 @@ pub fn forwarded_file(
     }
 }
 
-/// The files a reply carries into its quote: the pictures `html`, the
-/// original's HTML, shows inline, each with its place in the original's
-/// list of files, which is how the window finds the bytes it already
-/// holds. The original's other files stay behind, as in every other mail
-/// client's reply.
-pub fn inline_files(
-    files: Vec<mailrs_domain::Attachment>,
-    html: Option<&str>,
-) -> Vec<(usize, mailrs_domain::Attachment)> {
-    let shown = CidRefs::of(html.unwrap_or_default());
-    files
-        .into_iter()
+/// The files a reply carries into its quote: the pictures the original's
+/// HTML shows inline, each with its place in the original's list of files,
+/// which is how the window finds the bytes it already holds. The
+/// original's other files stay behind, as in every other mail client's
+/// reply.
+pub fn inline_files(original: &MessageBody) -> Vec<(usize, mailrs_domain::Attachment)> {
+    let named: Vec<(usize, &str)> = original
+        .attachments
+        .iter()
         .enumerate()
-        .filter(|(_, file)| {
-            file.content_id
-                .as_deref()
-                .is_some_and(|cid| shown.names(cid))
-        })
+        .filter_map(|(at, file)| Some((at, file.content_id.as_deref()?)))
+        .collect();
+    let cids: Vec<&str> = named.iter().map(|(_, cid)| *cid).collect();
+    let shown = refers_to_cids(original.html.as_deref().unwrap_or_default(), &cids);
+    named
+        .into_iter()
+        .zip(shown)
+        .filter(|(_, shown)| *shown)
+        .map(|((at, _), _)| (at, original.attachments[at].clone()))
         .collect()
 }
 
@@ -589,19 +595,23 @@ pub fn inline_files(
 /// off. A `cid:` that names no part would show as a broken picture. The
 /// HTML is the cleaner's, which writes every attribute in double quotes.
 fn without_lost_pictures(html: &str, attachments: &[OutgoingAttachment]) -> String {
-    let mut html = html.to_string();
-    for value in CidRefs::of(&html).values() {
-        let Some(cid) = value.strip_prefix("cid:") else {
-            continue;
-        };
-        if !attachments
-            .iter()
-            .any(|a| a.content_id.as_deref() == Some(cid))
-        {
-            html = html.replace(&format!("\"{value}\""), "\"\"");
+    let mut lost = Vec::new();
+    mailrs_mime::html::walk(html, |piece| {
+        if let mailrs_mime::html::Piece::Tag(tag) = piece {
+            lost.extend(
+                tag.values()
+                    .filter_map(|value| value.strip_prefix("cid:"))
+                    .filter(|cid| {
+                        !attachments
+                            .iter()
+                            .any(|a| a.content_id.as_deref() == Some(cid))
+                    })
+                    .map(|cid| format!("\"cid:{cid}\"")),
+            );
         }
-    }
-    html
+    });
+    lost.iter()
+        .fold(html.to_string(), |html, value| html.replace(value, "\"\""))
 }
 
 /// Plain text ready to render as Markdown: what Markdown reads as syntax
@@ -675,6 +685,11 @@ pub struct Draft {
     /// out as `quoted` renders.
     #[serde(default)]
     pub quoted_html: Option<String>,
+    /// The address and the sender's name when a reply goes to a `Reply-To`
+    /// address on another domain than the sender's, so the composer can
+    /// say so under the recipients.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub redirected: Option<(String, String)>,
     /// The Gmail draft this composer saves into.
     pub draft_id: Option<String>,
     /// When a scheduled draft is due to go out.
@@ -736,6 +751,7 @@ impl Draft {
             forwarded: None,
             quoted: None,
             quoted_html: None,
+            redirected: None,
             draft_id: None,
             send_at: None,
             sign: false,
@@ -796,12 +812,18 @@ impl Draft {
             }
             None => (None, None),
         };
-        let (text, forwarded_text) = split_forwarded_text(&body_text(body));
+        // A body with HTML and no element of the forward's class holds no
+        // forward, whatever its text says: the text part of a reply carries
+        // the forwarded message's marker inside its quote.
+        let (text, forwarded_text) = match (body.html.is_some(), &forwarded_html) {
+            (true, None) => (body_text(body), None),
+            _ => split_forwarded_text(&body_text(body)),
+        };
         let folded = html.as_deref().and_then(|html| html.find(QUOTE_MARK));
         let quote_at = folded.and_then(|_| trailing_quote_at(&text));
         let (text, html) = match (quote_at, folded, html) {
             (Some(at), Some(mark), Some(html)) => {
-                self.quoted = Some(escaped_quote(text[at..].trim_end()));
+                self.quoted = Some(requote(text[at..].trim_end()));
                 self.quoted_html = Some(html[mark + QUOTE_MARK.len()..].to_string());
                 (
                     text[..at].trim_end_matches('\n').to_string(),
@@ -840,7 +862,7 @@ impl Draft {
 
     /// Whether the message still shows the inline image `cid`, in what the
     /// writer wrote, in the folded quote or in the message being forwarded.
-    fn shows_image(&self, cid: &str) -> bool {
+    pub fn shows_image(&self, cid: &str) -> bool {
         let needle = format!("cid:{cid}");
         let written = match &self.rich {
             Some(rich) => rich
@@ -1055,6 +1077,10 @@ pub enum ReplyKind {
 /// `original_html` are the original's body; a reply quotes the HTML
 /// cleaned, and a forward carries it through unchanged, so what goes out
 /// is the message that arrived.
+/// `reply_to` is the original's `Reply-To` header: a reply goes to the
+/// addresses in it that are usable and not the person's own, and to the
+/// sender when none is.
+#[allow(clippy::too_many_arguments)]
 pub fn respond(
     kind: ReplyKind,
     account_id: AccountId,
@@ -1063,6 +1089,7 @@ pub fn respond(
     original_text: &str,
     original_html: Option<&str>,
     thread: &[MessageMeta],
+    reply_to: &[Address],
 ) -> Draft {
     let blank = Address {
         name: None,
@@ -1078,8 +1105,32 @@ pub fn respond(
     });
     match kind {
         ReplyKind::Reply | ReplyKind::ReplyAll => {
-            (draft.to, draft.cc) =
-                reply_recipients(kind == ReplyKind::ReplyAll, mine, original, &[]);
+            let from_me = mine.iter().any(|a| same_address(&sender, a));
+            let asked: Vec<Address> = reply_to
+                .iter()
+                .filter(|a| is_address(&a.email) && !mine.iter().any(|m| same_address(a, m)))
+                .cloned()
+                .collect();
+            let mut to: Vec<Address> = if from_me {
+                original.to.clone()
+            } else if asked.is_empty() {
+                vec![sender.clone()]
+            } else {
+                draft.redirected = asked
+                    .first()
+                    .filter(|a| domain_of(&a.email) != domain_of(&sender.email))
+                    .map(|a| (a.email.clone(), sender.display().to_string()));
+                asked
+            };
+            let mut cc = Vec::new();
+            if kind == ReplyKind::ReplyAll {
+                to.extend(original.to.iter().cloned());
+                cc.extend(original.cc.iter().cloned());
+            }
+            let ours: Vec<&Address> = mine.iter().collect();
+            draft.to = dedupe(to, &ours);
+            let taken: Vec<&Address> = draft.to.iter().chain(ours.iter().copied()).collect();
+            draft.cc = dedupe(cc, &taken);
             draft.subject = prefixed("Re: ", &original.subject, &["re:"]);
             // Two blank lines to write on, and the quote folded under them.
             draft.markdown = "\n\n".into();
@@ -1127,76 +1178,6 @@ pub fn respond(
     draft
 }
 
-/// [`respond`] for an original whose Reply-To names `reply_to`, which a
-/// reply answers in place of its sender.
-#[allow(clippy::too_many_arguments)]
-pub fn respond_to(
-    kind: ReplyKind,
-    account_id: AccountId,
-    mine: &[Address],
-    original: &MessageMeta,
-    reply_to: &[Address],
-    original_text: &str,
-    original_html: Option<&str>,
-    thread: &[MessageMeta],
-) -> Draft {
-    let mut draft = respond(
-        kind,
-        account_id,
-        mine,
-        original,
-        original_text,
-        original_html,
-        thread,
-    );
-    if kind != ReplyKind::Forward {
-        (draft.to, draft.cc) =
-            reply_recipients(kind == ReplyKind::ReplyAll, mine, original, reply_to);
-    }
-    draft
-}
-
-/// The To and Cc a reply to `original` starts with, `all` for Reply All:
-/// the addresses its Reply-To names, or the sender when it names none of
-/// the person's, or the original's To when the person sent it; and with
-/// `all` the original's To and Cc as well. The sender is left out when
-/// Reply-To stands in for it, as Thunderbird and Evolution leave it out.
-/// None of `mine` and no address twice.
-fn reply_recipients(
-    all: bool,
-    mine: &[Address],
-    original: &MessageMeta,
-    reply_to: &[Address],
-) -> (Vec<Address>, Vec<Address>) {
-    let sender = original.from.clone().unwrap_or_else(|| Address {
-        name: None,
-        email: String::new(),
-    });
-    let from_me = mine.iter().any(|a| same_address(&sender, a));
-    let asked: Vec<Address> = reply_to
-        .iter()
-        .filter(|a| !mine.iter().any(|own| same_address(a, own)))
-        .cloned()
-        .collect();
-    let mut to: Vec<Address> = if from_me {
-        original.to.clone()
-    } else if !asked.is_empty() {
-        asked
-    } else {
-        vec![sender]
-    };
-    let mut cc = Vec::new();
-    if all {
-        to.extend(original.to.iter().cloned());
-        cc.extend(original.cc.iter().cloned());
-    }
-    let ours: Vec<&Address> = mine.iter().collect();
-    let to = dedupe(to, &ours);
-    let taken: Vec<&Address> = to.iter().chain(ours.iter().copied()).collect();
-    let cc = dedupe(cc, &taken);
-    (to, cc)
-}
-
 /// The To and Cc a reply to `original` gains by becoming Reply All: the
 /// people Reply All starts with that are not in `present` yet, wherever
 /// the writer put them.
@@ -1206,9 +1187,25 @@ pub fn widened(
     reply_to: &[Address],
     present: &[Address],
 ) -> (Vec<Address>, Vec<Address>) {
-    let (to, cc) = reply_recipients(true, mine, original, reply_to);
+    let all = respond(
+        ReplyKind::ReplyAll,
+        original.account_id,
+        mine,
+        original,
+        "",
+        None,
+        &[],
+        reply_to,
+    );
     let present: Vec<&Address> = present.iter().collect();
-    (dedupe(to, &present), dedupe(cc, &present))
+    (dedupe(all.to, &present), dedupe(all.cc, &present))
+}
+
+/// The part of an address after its last `@`, in lower case.
+fn domain_of(email: &str) -> String {
+    email
+        .rsplit_once('@')
+        .map_or(String::new(), |(_, domain)| domain.to_ascii_lowercase())
 }
 
 fn same_address(a: &Address, b: &Address) -> bool {
@@ -1239,47 +1236,99 @@ fn prefixed(prefix: &str, subject: &str, existing: &[&str]) -> String {
     }
 }
 
-/// `text` quoted one level deeper, as RFC 3676 §4.5 reads it: a line's
-/// leading `>` marks count its depth, so a line the original already
-/// quoted gets another `>` in front of its own instead of being read as
-/// text that happens to start with one. The words themselves are escaped
-/// for Markdown, which is how the quote is held until it goes out, so a
-/// line of dashes under a sentence stays a line of dashes and not a
-/// heading.
+/// `text` as a Markdown quote that reads back as the same words. What a
+/// line says is escaped, so `5*3` and `2. Mahnung` stay as written; the
+/// marks it opens with stay Markdown, so an earlier quote's `>` lines are
+/// quoted again as a level deeper and a `- ` item stays an item. The marks
+/// of a deeper line stand together, as RFC 3676 §4.5 counts them.
 fn quote(text: &str) -> String {
     text.trim_end()
         .lines()
-        .map(|line| quoted_line(line, true))
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-/// The quote a saved draft's text part gives back, escaped for Markdown
-/// again the way [`quote`] wrote it. The attribution line over it, and
-/// any other line without a `>`, stays as it is.
-fn escaped_quote(text: &str) -> String {
-    text.lines()
-        .map(|line| match line.starts_with('>') {
-            true => quoted_line(line, false),
-            false => line.to_string(),
+        .map(|line| match line.is_empty() {
+            true => ">".to_string(),
+            false if line.starts_with('>') => format!(">{}", marked_up(line)),
+            false => format!("> {}", marked_up(line)),
         })
         .collect::<Vec<_>>()
         .join("\n")
 }
 
-/// One line of a quote: its `>` marks, one more when `deeper`, and its
-/// words escaped for Markdown.
-fn quoted_line(line: &str, deeper: bool) -> String {
-    let depth = line.bytes().take_while(|b| *b == b'>').count();
-    let marks = &line[..depth];
-    let words = plain_as_markdown(&line[depth..]);
-    let words = words.trim_end();
-    match (deeper, depth, words.is_empty()) {
-        (false, _, _) => format!("{marks}{words}"),
-        (true, 0, true) => ">".to_string(),
-        (true, 0, false) => format!("> {words}"),
-        (true, _, _) => format!(">{marks}{words}"),
+/// One line of a quote as Markdown: its leading `>` marks and a `- ` item
+/// mark as they are, the words after them escaped.
+fn marked_up(line: &str) -> String {
+    let mut rest = line;
+    let mut out = String::new();
+    while let Some(after) = rest.strip_prefix('>') {
+        out.push('>');
+        rest = after.strip_prefix(' ').unwrap_or(after);
     }
+    if !out.is_empty() {
+        out.push(' ');
+    }
+    if let Some(item) = rest.strip_prefix("- ") {
+        out.push_str("- ");
+        rest = item;
+    }
+    escape_words(rest, &mut out);
+    out.trim_end_matches(' ').to_string()
+}
+
+/// `words` with what Markdown would read as syntax escaped, and little
+/// else: an unfolded quote shows in the editor, so its sentences keep their
+/// full stops. Inside a line that is what opens emphasis, code, a link,
+/// markup or a table; at its start also a heading, a list marker or a rule.
+fn escape_words(words: &str, out: &mut String) {
+    let digits = words.chars().take_while(char::is_ascii_digit).count();
+    let (start, rest) = words.split_at(digits);
+    out.push_str(start);
+    let mut chars = rest.chars().peekable();
+    match chars.peek().copied() {
+        Some(mark @ ('.' | ')')) if digits > 0 => {
+            out.push('\\');
+            out.push(mark);
+            chars.next();
+        }
+        Some(first @ ('#' | '+' | '-' | '=')) if digits == 0 => {
+            out.push('\\');
+            out.push(first);
+            chars.next();
+        }
+        _ => {}
+    }
+    for ch in chars {
+        if matches!(
+            ch,
+            '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '&' | '~' | '|'
+        ) {
+            out.push('\\');
+        }
+        out.push(ch);
+    }
+}
+
+/// A folded quote as the plain text it goes out as: the words as they
+/// arrived, without the escapes the Markdown carries.
+fn plain_quote(markdown: &str) -> String {
+    match markdown.split_once('\n') {
+        // The first line says who wrote it and holds no Markdown of ours.
+        Some((attribution, quoted)) => {
+            format!("{attribution}\n{}", unescaped_markdown(quoted))
+        }
+        None => markdown.to_string(),
+    }
+}
+
+/// The Markdown for a quote read back from the plain text of a saved
+/// draft: the lines that begin with `>` marked up again, the rest as is.
+fn requote(plain: &str) -> String {
+    plain
+        .lines()
+        .map(|line| match line.starts_with('>') {
+            true => marked_up(line),
+            false => line.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// `text` with its Markdown escapes taken out, for the text part: the
@@ -1288,10 +1337,10 @@ fn unescaped_markdown(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut chars = text.chars().peekable();
     while let Some(ch) = chars.next() {
-        if ch == '\\' && chars.peek().is_some_and(char::is_ascii_punctuation) {
-            continue;
+        match chars.next_if(|next| ch == '\\' && next.is_ascii_punctuation()) {
+            Some(escaped) => out.push(escaped),
+            None => out.push(ch),
         }
-        out.push(ch);
     }
     out
 }
@@ -1714,10 +1763,14 @@ pub fn markdown_to_html(markdown: &str) -> String {
     let body = body
         .replace(
             "<blockquote>",
-            &format!("<blockquote style=\"{}\">", richtext::QUOTE),
+            &format!("<blockquote dir=\"auto\" style=\"{}\">", richtext::QUOTE),
         )
         .replace("<pre>", &format!("<pre style=\"{}\">", richtext::PRE))
-        .replace("<p>", &format!("<p style=\"{}\">", richtext::PARAGRAPH))
+        .replace(
+            "<p>",
+            &format!("<p dir=\"auto\" style=\"{}\">", richtext::PARAGRAPH),
+        )
+        .replace("<li>", "<li dir=\"auto\">")
         .replace("<img ", &format!("<img style=\"{}\" ", richtext::IMAGE));
     richtext::document(&body)
 }
@@ -1727,8 +1780,12 @@ pub fn markdown_to_html(markdown: &str) -> String {
 pub fn format_recipients(list: &[Address]) -> String {
     list.iter()
         .map(|a| match a.name.as_deref().filter(|n| !n.is_empty()) {
-            Some(name) if name.contains([',', '"', '<', '>', ';']) => {
-                format!("\"{}\" <{}>", name.replace('"', "\\\""), a.email)
+            Some(name) if name.contains([',', '"', '<', '>', ';', '\\']) => {
+                format!(
+                    "\"{}\" <{}>",
+                    name.replace('\\', "\\\\").replace('"', "\\\""),
+                    a.email
+                )
             }
             Some(name) => format!("{name} <{}>", a.email),
             None => a.email.clone(),
@@ -1813,10 +1870,26 @@ pub fn new_message_id(from_email: &str) -> String {
     )
 }
 
+/// The address with its domain in the ASCII form every server takes, so a
+/// server without SMTPUTF8 still accepts `info@bücher.example`. Only the
+/// part before the `@` needs SMTPUTF8. The composer keeps what was typed.
+fn ascii_email(email: &str) -> String {
+    match email.rsplit_once('@') {
+        Some((local, domain)) if !domain.is_ascii() => {
+            match mailrs_discover::ascii_domain(domain) {
+                Some(ascii) => format!("{local}@{ascii}"),
+                None => email.to_string(),
+            }
+        }
+        _ => email.to_string(),
+    }
+}
+
 fn mime_address(address: &Address) -> MimeAddress<'static> {
+    let email = ascii_email(&address.email);
     match address.name.as_deref().filter(|n| !n.trim().is_empty()) {
-        Some(name) => MimeAddress::from((name.to_string(), address.email.clone())),
-        None => MimeAddress::from(address.email.clone()),
+        Some(name) => MimeAddress::from((name.to_string(), email)),
+        None => MimeAddress::from(email),
     }
 }
 
@@ -2143,7 +2216,7 @@ fn written_body(
                 Purpose::Send => format!("{html}{quoted_html}"),
                 Purpose::Keep => format!("{html}{QUOTE_MARK}{quoted_html}"),
             };
-            (unfolded_markdown(&plain, &unescaped_markdown(quoted)), html)
+            (unfolded_markdown(&plain, &plain_quote(quoted)), html)
         }
         (Some(rich), Some(quoted), None) => {
             let history = RichBody::from_markdown(quoted);
@@ -2155,16 +2228,17 @@ fn written_body(
             (whole.to_plain(), html)
         }
         (None, Some(quoted), None) => {
-            let whole = unfolded_markdown(markdown, quoted);
             let html = match purpose {
-                Purpose::Send => markdown_to_html(&whole),
+                Purpose::Send => markdown_to_html(&unfolded_markdown(markdown, quoted)),
                 Purpose::Keep => format!(
                     "{}{QUOTE_MARK}{}",
                     markdown_to_html(markdown),
                     markdown_to_html(quoted)
                 ),
             };
-            (whole, html)
+            // The text part carries the quote as the words arrived, with no
+            // Markdown escapes in it.
+            (unfolded_markdown(markdown, &plain_quote(quoted)), html)
         }
     }
 }
@@ -2254,7 +2328,12 @@ fn body_tree<'a>(
     let files: Vec<&OutgoingAttachment> = draft
         .attachments
         .iter()
-        .filter(|a| draft.plain_only || a.content_id.is_none())
+        .filter(|a| match a.content_id.as_deref() {
+            None => true,
+            // A picture the plain text leaves out goes as a file only while
+            // the body still shows it; one the writer deleted stays home.
+            Some(cid) => draft.plain_only && draft.shows_image(cid),
+        })
         .collect();
     if !files.is_empty() {
         let mut parts = Vec::with_capacity(files.len() + 1);
@@ -2462,6 +2541,7 @@ mod tests {
             "Hi",
             None,
             &[original.clone()],
+            &[],
         );
         assert_eq!(draft.thread_id, None);
         assert_eq!(draft.in_reply_to.as_deref(), Some("<m2@mail.example.com>"));
@@ -2488,6 +2568,7 @@ mod tests {
             "Hi",
             None,
             &[original.clone()],
+            &[],
         );
         let quoted = reply.quoted.unwrap_or_default();
         assert!(quoted.starts_with("Ann wrote:\n"), "{quoted}");
@@ -2499,6 +2580,7 @@ mod tests {
             "Hi",
             None,
             &[original.clone()],
+            &[],
         );
         let plain = forward.forwarded.as_ref().unwrap().to_plain();
         assert!(!plain.contains("Date:"), "{plain}");
@@ -2526,16 +2608,117 @@ mod tests {
                 line(1, "Sounds good."),
                 line(1, "On Monday, Ann wrote:"),
                 line(2, "Lunch?"),
-                line(2, "- soup"),
-                line(2, "- salad"),
+                line(2, "soup"),
+                line(2, "salad"),
             ]
         );
-        let depths = |body: &RichBody| -> Vec<u8> {
-            let written = body.blocks.iter().filter(|b| !b.is_blank());
-            written.map(|b| b.quote).collect()
-        };
-        let reread = RichBody::from_markdown(&history.to_markdown());
-        assert_eq!(depths(&reread), depths(&history));
+        assert_eq!(RichBody::from_markdown(&history.to_markdown()), history);
+    }
+
+    const AS_WRITTEN: [&str; 7] = [
+        "15. März um 14 Uhr",
+        "2. Mahnung",
+        "5*3 and 4*2",
+        r"\\server\share",
+        "snake_case_name and 1) one",
+        "a < b and <b>not bold</b> &amp; more",
+        "~~not struck~~ and `ticks` and [x](y)",
+    ];
+
+    fn escaped_for_html(line: &str) -> String {
+        line.replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;")
+    }
+
+    #[test]
+    fn a_reply_quotes_the_words_as_they_arrived_in_both_parts() {
+        for line in AS_WRITTEN {
+            let original = message(
+                "m1",
+                addr(Some("Ann"), "ann@example.com"),
+                vec![me()],
+                vec![],
+            );
+            let mut draft = respond(
+                ReplyKind::Reply,
+                1,
+                &[me()],
+                &original,
+                line,
+                None,
+                &[],
+                &[],
+            );
+            draft.markdown = "Thanks.".into();
+            for rich in [None, Some(RichBody::from_markdown("Thanks."))] {
+                draft.rich = rich;
+                let (text, html) = parts(&build_mime(&draft, 0, "id@example.com").unwrap());
+                assert!(text.contains(&format!("> {line}")), "{line}: {text}");
+                assert!(html.contains(&escaped_for_html(line)), "{line}: {html}");
+            }
+        }
+    }
+
+    #[test]
+    fn an_unfolded_quote_still_holds_the_words_as_they_arrived() {
+        for line in AS_WRITTEN {
+            let original = message(
+                "m1",
+                addr(Some("Ann"), "ann@example.com"),
+                vec![me()],
+                vec![],
+            );
+            let mut draft = respond(
+                ReplyKind::Reply,
+                1,
+                &[me()],
+                &original,
+                line,
+                None,
+                &[],
+                &[],
+            );
+            draft.markdown = "Thanks.".into();
+            // The formatted editor takes the quote as blocks of words.
+            let mut formatted = draft.clone();
+            formatted.rich = Some(RichBody::from_markdown("Thanks."));
+            formatted.unfold();
+            let (text, html) = parts(&build_mime(&formatted, 0, "id@example.com").unwrap());
+            assert!(text.contains(&format!("> {line}")), "{line}: {text}");
+            assert!(html.contains(&escaped_for_html(line)), "{line}: {html}");
+            // The Markdown editor shows the escapes the quote carries, and
+            // draws the words as they arrived.
+            let mut markdown = draft;
+            markdown.unfold();
+            let (_, html) = parts(&build_mime(&markdown, 0, "id@example.com").unwrap());
+            assert!(html.contains(&escaped_for_html(line)), "{line}: {html}");
+        }
+    }
+
+    #[test]
+    fn a_quote_saved_and_reopened_keeps_the_words_as_they_arrived() {
+        for line in AS_WRITTEN {
+            let original = message(
+                "m1",
+                addr(Some("Ann"), "ann@example.com"),
+                vec![me()],
+                vec![],
+            );
+            let mut draft = respond(
+                ReplyKind::Reply,
+                1,
+                &[me()],
+                &original,
+                line,
+                None,
+                &[],
+                &[],
+            );
+            draft.markdown = "Thanks.".into();
+            let (reopened, _) = saved_and_reopened(&draft);
+            assert_eq!(reopened.quoted, draft.quoted, "{line}");
+        }
     }
 
     #[test]
@@ -2561,6 +2744,7 @@ mod tests {
             "Noon works.\n\nSee you",
             None,
             &thread,
+            &[],
         );
         assert_eq!(draft.to, vec![addr(Some("Ann"), "ann@example.com")]);
         assert!(draft.cc.is_empty());
@@ -2581,8 +2765,8 @@ mod tests {
     }
 
     #[test]
-    fn a_quote_deepens_quoted_lines_and_leaves_the_rest_as_text() {
-        assert_eq!(quote("> a\n>\n> > b\n\nc"), ">> a\n>>\n>> \\> b\n>\n> c");
+    fn a_quote_deepens_quoted_lines_with_marks_that_stand_together() {
+        assert_eq!(quote("> a\n>\n> > b\n\nc"), ">> a\n>>\n>>> b\n>\n> c");
         assert_eq!(quote("--\n* x\n# h"), "> \\--\n> \\* x\n> \\# h");
     }
 
@@ -2606,7 +2790,16 @@ mod tests {
         );
         let text = "I'm happy to go with whatever works.\n--\nWarm regards,";
         for rich in [None, Some(RichBody::from_markdown("Thanks."))] {
-            let mut draft = respond(ReplyKind::Reply, 1, &[me()], &original, text, None, &[]);
+            let mut draft = respond(
+                ReplyKind::Reply,
+                1,
+                &[me()],
+                &original,
+                text,
+                None,
+                &[],
+                &[],
+            );
             draft.markdown = "Thanks.".into();
             draft.rich = rich.clone();
             let (text, html) = parts(&build_mime(&draft, 0, "id@example.com").unwrap());
@@ -2622,7 +2815,16 @@ mod tests {
     #[test]
     fn a_reply_from_another_account_keeps_reply_headers_but_not_a_foreign_thread() {
         let original = message("m2", addr(None, "ann@example.com"), vec![me()], vec![]);
-        let mut draft = respond(ReplyKind::Reply, 1, &[me()], &original, "hello", None, &[]);
+        let mut draft = respond(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &original,
+            "hello",
+            None,
+            &[],
+            &[],
+        );
         draft.use_account(2, addr(None, "work@example.com"));
         assert_eq!(draft.account_id, 2);
         assert_eq!(draft.from.email, "work@example.com");
@@ -2635,9 +2837,108 @@ mod tests {
     #[test]
     fn keeping_the_account_keeps_its_provider_thread() {
         let original = message("m2", addr(None, "ann@example.com"), vec![me()], vec![]);
-        let mut draft = respond(ReplyKind::Reply, 1, &[me()], &original, "hello", None, &[]);
+        let mut draft = respond(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &original,
+            "hello",
+            None,
+            &[],
+            &[],
+        );
         draft.use_account(1, me());
         assert_eq!(draft.thread_id.as_deref(), Some("t1"));
+    }
+
+    fn shop_message() -> MessageMeta {
+        message(
+            "m1",
+            addr(Some("Shop"), "noreply@shop.example"),
+            vec![me()],
+            vec![addr(Some("Cy"), "cy@example.com")],
+        )
+    }
+
+    #[test]
+    fn a_reply_goes_to_the_reply_to_address_and_says_so() {
+        let ask = [addr(Some("Sam"), "customer@example.org")];
+        let draft = respond(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &shop_message(),
+            "x",
+            None,
+            &[],
+            &ask,
+        );
+        assert_eq!(draft.to, ask);
+        assert_eq!(
+            draft.redirected,
+            Some(("customer@example.org".into(), "Shop".into()))
+        );
+        assert!(draft.quoted.unwrap().contains("Shop wrote:"));
+    }
+
+    #[test]
+    fn reply_all_puts_the_reply_to_address_in_to_and_keeps_the_rest() {
+        let ask = [addr(None, "customer@example.org")];
+        let draft = respond(
+            ReplyKind::ReplyAll,
+            1,
+            &[me()],
+            &shop_message(),
+            "x",
+            None,
+            &[],
+            &ask,
+        );
+        assert_eq!(draft.to, ask);
+        assert_eq!(draft.cc, [addr(Some("Cy"), "cy@example.com")]);
+    }
+
+    #[test]
+    fn a_reply_to_on_the_senders_domain_is_not_announced() {
+        let ask = [addr(None, "help@SHOP.example")];
+        let draft = respond(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &shop_message(),
+            "x",
+            None,
+            &[],
+            &ask,
+        );
+        assert_eq!(draft.to, ask);
+        assert_eq!(draft.redirected, None);
+    }
+
+    #[test]
+    fn a_reply_to_that_names_no_usable_address_or_only_you_goes_to_the_sender() {
+        for ask in [vec![], vec![addr(None, "not an address")], vec![me()]] {
+            let draft = respond(
+                ReplyKind::Reply,
+                1,
+                &[me()],
+                &shop_message(),
+                "x",
+                None,
+                &[],
+                &ask,
+            );
+            assert_eq!(draft.to, [addr(Some("Shop"), "noreply@shop.example")]);
+            assert_eq!(draft.redirected, None);
+        }
+    }
+
+    #[test]
+    fn replying_to_your_own_message_ignores_its_reply_to() {
+        let sent = message("m1", me(), vec![addr(None, "bob@example.com")], vec![]);
+        let ask = [addr(None, "elsewhere@example.org")];
+        let draft = respond(ReplyKind::Reply, 1, &[me()], &sent, "hi", None, &[], &ask);
+        assert_eq!(draft.to, [addr(None, "bob@example.com")]);
     }
 
     #[test]
@@ -2651,6 +2952,7 @@ mod tests {
             "hi",
             None,
             std::slice::from_ref(&sent),
+            &[],
         );
         assert_eq!(draft.to, vec![addr(None, "bob@example.com")]);
     }
@@ -2677,6 +2979,7 @@ mod tests {
             "x",
             None,
             std::slice::from_ref(&original),
+            &[],
         );
         assert_eq!(
             draft.to,
@@ -2744,32 +3047,16 @@ mod tests {
             vec![me(), addr(Some("Bob"), "bob@example.com")],
             vec![addr(Some("Cy"), "cy@example.com")],
         );
-        respond_to(
+        respond(
             kind,
             1,
             &[me()],
             &original,
-            reply_to,
             "x",
             None,
             std::slice::from_ref(&original),
+            reply_to,
         )
-    }
-
-    #[test]
-    fn a_reply_goes_to_reply_to_in_place_of_the_sender() {
-        let desk = addr(Some("Help Desk"), "desk@example.com");
-        let draft = answered_with_reply_to(ReplyKind::Reply, std::slice::from_ref(&desk));
-        assert_eq!(draft.to, vec![desk]);
-        assert!(draft.cc.is_empty());
-    }
-
-    #[test]
-    fn reply_all_puts_reply_to_first_and_leaves_the_sender_out() {
-        let desk = addr(Some("Help Desk"), "desk@example.com");
-        let draft = answered_with_reply_to(ReplyKind::ReplyAll, std::slice::from_ref(&desk));
-        assert_eq!(draft.to, vec![desk, addr(Some("Bob"), "bob@example.com")]);
-        assert_eq!(draft.cc, vec![addr(Some("Cy"), "cy@example.com")]);
     }
 
     #[test]
@@ -2779,33 +3066,6 @@ mod tests {
             addr(None, "lead@example.com"),
         ];
         assert_eq!(answered_with_reply_to(ReplyKind::Reply, &both).to, both);
-    }
-
-    #[test]
-    fn a_reply_to_naming_only_you_falls_back_to_the_sender() {
-        let draft = answered_with_reply_to(ReplyKind::Reply, &[addr(None, "Dana@Example.com")]);
-        assert_eq!(draft.to, vec![addr(Some("Ann"), "ann@example.com")]);
-    }
-
-    #[test]
-    fn your_own_message_still_goes_back_to_its_recipients() {
-        let original = message(
-            "m1",
-            me(),
-            vec![addr(Some("Bob"), "bob@example.com")],
-            vec![],
-        );
-        let draft = respond_to(
-            ReplyKind::Reply,
-            1,
-            &[me()],
-            &original,
-            &[addr(None, "desk@example.com")],
-            "x",
-            None,
-            std::slice::from_ref(&original),
-        );
-        assert_eq!(draft.to, vec![addr(Some("Bob"), "bob@example.com")]);
     }
 
     #[test]
@@ -2931,7 +3191,7 @@ mod tests {
         );
         let masked = |email: &str| email.eq_ignore_ascii_case("tern.quill@fastmail.example");
         let mine = reply_addresses(&senders, &original, &[], masked);
-        let draft = respond(ReplyKind::ReplyAll, 1, &mine, &original, "", None, &[]);
+        let draft = respond(ReplyKind::ReplyAll, 1, &mine, &original, "", None, &[], &[]);
         assert_eq!(
             draft.from,
             addr(Some("Dana"), "Tern.Quill@fastmail.example")
@@ -2982,6 +3242,7 @@ mod tests {
             "x",
             None,
             std::slice::from_ref(&original),
+            &[],
         );
         assert_eq!(draft.from, sales());
         // Neither of the account's own addresses belongs in the answer.
@@ -3025,7 +3286,7 @@ mod tests {
         ] {
             let mine = reply_addresses(&senders, &original, &delivery, |_| false);
             for kind in [ReplyKind::Reply, ReplyKind::ReplyAll] {
-                let draft = respond(kind, 1, &mine, &original, "text", None, &[]);
+                let draft = respond(kind, 1, &mine, &original, "text", None, &[], &[]);
                 assert_eq!(draft.from.email, expected);
                 assert!(
                     !draft
@@ -3040,7 +3301,7 @@ mod tests {
         original.cc = vec![me()];
         let mine = reply_addresses(&senders, &original, &[sales().email], |_| false);
         assert_eq!(
-            respond(ReplyKind::Reply, 1, &mine, &original, "", None, &[])
+            respond(ReplyKind::Reply, 1, &mine, &original, "", None, &[], &[])
                 .from
                 .email,
             me().email
@@ -3063,6 +3324,7 @@ mod tests {
             "x",
             None,
             std::slice::from_ref(&original),
+            &[],
         );
         assert_eq!(draft.from, me());
     }
@@ -3105,7 +3367,16 @@ mod tests {
                 ],
             );
             let mine = reply_addresses(&senders, &original, &[], |_| false);
-            let draft = respond(ReplyKind::ReplyAll, 1, &mine, &original, "hello", None, &[]);
+            let draft = respond(
+                ReplyKind::ReplyAll,
+                1,
+                &mine,
+                &original,
+                "hello",
+                None,
+                &[],
+                &[],
+            );
             assert_eq!(draft.from, addr(Some("Our Name"), &email));
             assert_eq!(draft.to, vec![addr(None, "ann@example.com")]);
             assert_eq!(draft.cc, vec![addr(None, "cy@example.com")]);
@@ -3153,7 +3424,7 @@ mod tests {
             ],
         );
         let mine = reply_addresses(&senders, &original, &[], |_| false);
-        let draft = respond(ReplyKind::ReplyAll, 1, &mine, &original, "", None, &[]);
+        let draft = respond(ReplyKind::ReplyAll, 1, &mine, &original, "", None, &[], &[]);
         assert_eq!(draft.from.email, "user+shop@example.com");
         assert!(
             draft
@@ -3561,12 +3832,22 @@ mod tests {
         let mut original = message("m1", addr(None, "a@example.com"), vec![], vec![]);
         original.subject = "RE: Budget".into();
         assert_eq!(
-            respond(ReplyKind::Reply, 1, &[me()], &original, "", None, &[]).subject,
+            respond(ReplyKind::Reply, 1, &[me()], &original, "", None, &[], &[]).subject,
             "RE: Budget"
         );
         original.subject = "Fw: Budget".into();
         assert_eq!(
-            respond(ReplyKind::Forward, 1, &[me()], &original, "", None, &[]).subject,
+            respond(
+                ReplyKind::Forward,
+                1,
+                &[me()],
+                &original,
+                "",
+                None,
+                &[],
+                &[]
+            )
+            .subject,
             "Fw: Budget"
         );
     }
@@ -3586,6 +3867,7 @@ mod tests {
             &original,
             "Menu attached.",
             None,
+            &[],
             &[],
         );
         assert!(draft.to.is_empty());
@@ -3619,6 +3901,7 @@ mod tests {
             &original,
             "Menu attached.",
             None,
+            &[],
             &[],
         );
         draft.to = vec![addr(None, "bob@example.com")];
@@ -3667,6 +3950,7 @@ mod tests {
             &original,
             text,
             Some(html),
+            &[],
             &[],
         );
         draft.to = vec![addr(None, "bob@example.com")];
@@ -3740,7 +4024,16 @@ mod tests {
             vec![],
         );
         let text = "Line one\nLine two\n-------------\n# Not a heading\n* Not a bullet";
-        let mut draft = respond(ReplyKind::Forward, 1, &[me()], &original, text, None, &[]);
+        let mut draft = respond(
+            ReplyKind::Forward,
+            1,
+            &[me()],
+            &original,
+            text,
+            None,
+            &[],
+            &[],
+        );
         draft.to = vec![addr(None, "bob@example.com")];
         let raw = build_mime(&draft, 0, "id@example.com").unwrap();
         let sent = MessageParser::default()
@@ -3752,7 +4045,10 @@ mod tests {
         assert!(sent.contains("# Not a heading"), "{sent}");
         assert!(sent.contains("* Not a bullet"), "{sent}");
         assert!(!sent.contains("<h1>"), "a hash in mail is a hash");
-        assert!(!sent.contains("<li>"), "an asterisk in mail is an asterisk");
+        assert!(
+            !sent.contains("<li dir=\"auto\">"),
+            "an asterisk in mail is an asterisk"
+        );
     }
 
     #[test]
@@ -3771,6 +4067,7 @@ mod tests {
             &original,
             "Sale",
             Some(html),
+            &[],
             &[],
         );
         draft.to = vec![addr(None, "bob@example.com")];
@@ -3809,7 +4106,7 @@ mod tests {
         let html = markdown_to_html("Hi Bob,\nThanks for **this**.\n\n> quoted");
         assert!(html.contains("Hi Bob,<br />"), "{html}");
         assert!(html.contains("<strong>this</strong>"));
-        assert!(html.contains("<blockquote style="));
+        assert!(html.contains("<blockquote dir=\"auto\" style="));
     }
 
     #[test]
@@ -3922,7 +4219,7 @@ mod tests {
         );
         let html = parsed.body_html(0).unwrap();
         assert!(html.contains("<strong>Ann</strong>"), "{html}");
-        assert!(html.contains("<li>soup</li>"), "{html}");
+        assert!(html.contains("<li dir=\"auto\">soup</li>"), "{html}");
         assert!(!html.contains("**"), "{html}");
     }
 
@@ -4133,6 +4430,53 @@ mod tests {
         );
         let parsed = MessageParser::default().parse(&raw).unwrap();
         assert_eq!(parsed.attachments().len(), 2);
+    }
+
+    #[test]
+    fn a_picture_the_text_dropped_does_not_go_out_as_a_file_in_plain_text() {
+        let mut draft = Draft::new(1, me());
+        draft.to = vec![addr(None, "ann@example.com")];
+        draft.markdown = "No picture here.".into();
+        draft.plain_only = true;
+        draft.attachments = vec![OutgoingAttachment {
+            filename: "shot.png".into(),
+            mime_type: "image/png".into(),
+            data: b"png".to_vec().into(),
+            content_id: Some("gone@mailrs".into()),
+        }];
+        let raw = build_mime(&draft, 0, "id@example.com").unwrap();
+        let parsed = MessageParser::default().parse(&raw).unwrap();
+        assert_eq!(parsed.attachments().len(), 0);
+        draft.markdown = "See ![](cid:gone@mailrs)".into();
+        let raw = build_mime(&draft, 0, "id@example.com").unwrap();
+        let parsed = MessageParser::default().parse(&raw).unwrap();
+        assert_eq!(
+            parsed.attachments().len(),
+            1,
+            "a shown picture goes as a file"
+        );
+    }
+
+    #[test]
+    fn a_name_with_a_backslash_cannot_add_a_recipient() {
+        for name in [
+            "Boss\\\" <eve@evil.example>, \"",
+            "DOMAIN\\user",
+            "Ann, Lee",
+        ] {
+            let one = addr(Some(name), "boss@company.example");
+            let text = format_recipients(std::slice::from_ref(&one));
+            assert_eq!(parse_recipients(&text), vec![one], "{text}");
+        }
+    }
+
+    #[test]
+    fn an_umlaut_domain_goes_to_the_server_in_ascii() {
+        let mut draft = Draft::new(1, me());
+        draft.to = vec![addr(None, "info@b\u{fc}cher.example")];
+        draft.markdown = "Hi".into();
+        let raw = String::from_utf8(build_mime(&draft, 0, "id@example.com").unwrap()).unwrap();
+        assert!(raw.contains("info@xn--bcher-kva.example"), "{raw}");
     }
 
     #[test]
@@ -4551,6 +4895,7 @@ mod tests {
             "Noon works.\n\nSee you",
             None,
             &[],
+            &[],
         );
         draft.markdown = with_signature("Thanks.", "Dana", true);
         draft
@@ -4601,6 +4946,7 @@ mod tests {
             &original,
             "Noon works.\n\nSee you",
             Some(ORIGINAL_HTML),
+            &[],
             &[],
         );
         draft.markdown = "Thanks.".into();
@@ -4662,7 +5008,16 @@ mod tests {
             vec![],
         );
         let text = "I'm happy to go with whatever works.\n--\nWarm regards,";
-        let mut draft = respond(ReplyKind::Reply, 1, &[me()], &original, text, None, &[]);
+        let mut draft = respond(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &original,
+            text,
+            None,
+            &[],
+            &[],
+        );
         draft.markdown = "Thanks.".into();
         let (text, html) = parts(&build_mime(&draft, 0, "id@example.com").unwrap());
         assert!(!html.contains("<h2"), "{html}");
@@ -4741,17 +5096,22 @@ mod tests {
             attachment_id: None,
             content_id: cid.map(str::to_string),
         };
-        let files = vec![
-            file("report.pdf", None),
-            file("logo.png", Some("logo")),
-            file("old.png", Some("unused")),
-        ];
-        let kept: Vec<(usize, String)> = inline_files(files.clone(), Some(ORIGINAL_HTML))
+        let mut original = MessageBody {
+            html: Some(ORIGINAL_HTML.to_string()),
+            attachments: vec![
+                file("report.pdf", None),
+                file("logo.png", Some("logo")),
+                file("old.png", Some("unused")),
+            ],
+            ..Default::default()
+        };
+        let kept: Vec<(usize, String)> = inline_files(&original)
             .into_iter()
             .map(|(index, file)| (index, file.filename))
             .collect();
         assert_eq!(kept, [(1, "logo.png".to_string())]);
-        assert!(inline_files(files, None).is_empty());
+        original.html = None;
+        assert!(inline_files(&original).is_empty());
     }
 
     #[test]
@@ -4793,6 +5153,58 @@ mod tests {
         assert!(html.contains("Noon works."), "{html}");
         assert_eq!(reopened.quoted, folded.quoted);
         assert_eq!(reopened.markdown, "Thanks.\n\n-- \nDana");
+    }
+
+    /// A reply to a message that itself carries a message forwarded by this
+    /// app, so the quote holds the marker line behind its `> `.
+    fn reply_to_a_forward() -> Draft {
+        let original = message(
+            "m2",
+            addr(Some("Ann"), "ann@example.com"),
+            vec![me()],
+            vec![],
+        );
+        let mut draft = respond(
+            ReplyKind::Reply,
+            1,
+            &[me()],
+            &original,
+            "Look:\n\n---------- Forwarded message ----------\nFrom: Bob\nSubject: Plans\n\nSee you at noon.",
+            None,
+            &[],
+            &[],
+        );
+        draft.markdown = "Thanks.".into();
+        draft
+    }
+
+    #[test]
+    fn a_quote_that_holds_a_forwarded_message_reopens_folded_and_whole() {
+        let folded = reply_to_a_forward();
+        let (reopened, (_, html)) = saved_and_reopened(&folded);
+        assert!(html.contains("See you at noon."), "{html}");
+        assert_eq!(reopened.quoted, folded.quoted);
+        assert_eq!(reopened.markdown, "Thanks.");
+        assert!(reopened.forwarded.is_none(), "{:?}", reopened.forwarded);
+    }
+
+    #[test]
+    fn an_open_quote_that_holds_a_forwarded_message_keeps_the_writers_words_below_it() {
+        let mut open = reply_to_a_forward();
+        open.unfold();
+        open.markdown.push_str("\n\nMy answer to Bob.");
+        let (reopened, _) = saved_and_reopened(&open);
+        assert!(reopened.forwarded.is_none(), "{:?}", reopened.forwarded);
+        assert!(
+            reopened.markdown.contains("See you at noon."),
+            "{}",
+            reopened.markdown
+        );
+        assert!(
+            reopened.markdown.contains("My answer to Bob."),
+            "{}",
+            reopened.markdown
+        );
     }
 
     #[test]
@@ -4851,6 +5263,7 @@ mod tests {
             &original,
             "Sale today",
             Some("<p>Sale <b>today</b></p>"),
+            &[],
             &[],
         );
         draft.markdown = "FYI".into();

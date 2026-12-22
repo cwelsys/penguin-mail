@@ -235,11 +235,12 @@ pub fn open(app: &Rc<App>, dark: bool, row: &adw::ActionRow) {
     });
     nav.add(&gallery.page());
     // Whatever a hover or an unsaved edit showed goes back when the dialog does.
-    // The handlers hold the gallery weakly, so the dialog keeps it until it closes.
+    // Every handler holds the gallery weakly, so the dialog keeps it alive
+    // until it closes.
     let keep = RefCell::new(Some(Rc::clone(&gallery)));
     dialog.connect_closed(move |_| {
-        themes::restore();
         keep.borrow_mut().take();
+        themes::restore();
     });
     gallery.fill();
     dialog.present(Some(row));
@@ -460,10 +461,8 @@ impl Gallery {
             });
         }
         self.fill();
-        let toast = adw::Toast::builder()
-            .title(fill(&gettext("Deleted {name}"), &[("name", &theme.name)]))
-            .button_label(gettext("Undo"))
-            .build();
+        let toast = crate::ui::toast(&fill(&gettext("Deleted {name}"), &[("name", &theme.name)]));
+        toast.set_button_label(Some(&gettext("Undo")));
         let (this, id) = (Rc::downgrade(self), theme.id.clone());
         toast.connect_button_clicked(move |_| {
             let Some(this) = this.upgrade() else { return };
@@ -623,7 +622,7 @@ impl Gallery {
     }
 
     fn toast(&self, text: &str) {
-        self.toasts.add_toast(adw::Toast::new(text));
+        self.toasts.add_toast(crate::ui::toast(text));
     }
 
     fn window(&self) -> Option<gtk::Window> {
@@ -1087,4 +1086,45 @@ fn editor(gallery: &Rc<Gallery>, base: Theme) -> adw::NavigationPage {
         .build();
     editor.connect_hidden(|_| themes::restore());
     editor
+}
+
+#[cfg(test)]
+pub(crate) mod checks {
+    use super::*;
+    use crate::ui::composer::fixes;
+
+    pub fn run() {
+        fixes::each(&[(
+            "a card chosen in the gallery changes the setting",
+            a_card_chosen_in_the_gallery_changes_the_setting,
+        )]);
+    }
+
+    fn a_card_chosen_in_the_gallery_changes_the_setting() {
+        let app = crate::app::checks::app();
+        let row = adw::ActionRow::new();
+        let window = adw::Window::builder().content(&row).build();
+        window.present();
+        let before = app.settings().themes.light;
+        open(&app, false, &row);
+        fixes::spin(std::time::Duration::from_millis(300));
+        let dialog = window.visible_dialog().expect("the gallery is up");
+        let cards: Vec<gtk::Button> = fixes::descendants(dialog.upcast_ref())
+            .into_iter()
+            .filter_map(|widget| widget.downcast::<gtk::Button>().ok())
+            .filter(|button| button.has_css_class("theme-card"))
+            .collect();
+        let other = cards
+            .iter()
+            .find(|card| !card.has_css_class("selected"))
+            .expect("a card that is not chosen");
+        other.emit_clicked();
+        assert_ne!(
+            app.settings().themes.light,
+            before,
+            "the card did nothing: the gallery was gone"
+        );
+        dialog.force_close();
+        window.destroy();
+    }
 }
