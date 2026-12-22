@@ -1336,6 +1336,7 @@ impl<A: Accounts> Outbox<A> {
                         {
                             tracing::warn!(error = %err, "sent, but could not delete the draft");
                         }
+                        sync.mark_sent(raw).await;
                         return Ok::<_, SyncError>(sent);
                     }
                     sync.send(raw.clone(), message.thread_id.clone(), draft_id.clone())

@@ -385,6 +385,75 @@ async fn sending_a_draft_that_replies_marks_the_original_answered() {
 }
 
 #[tokio::test]
+async fn a_reply_draft_found_in_sent_on_a_retry_marks_the_original_answered() {
+    let settings = ImapSettings {
+        files_sent_mail: true,
+        ..fake_settings()
+    };
+    let h = imap_harness_on(FakeImap::new(), settings).await;
+    h.imap
+        .deliver_flagged("INBOX", &message("a", "Kites", ""), &[], days_ago(1));
+    h.bootstrap().await;
+    let saved = h.sync.save_draft(reply_to("a"), None, None).await.unwrap();
+    h.smtp
+        .fail_next(ImapError::Network("the answer was lost".into()));
+    h.sync.send_draft(&saved.draft_id).await.unwrap_err();
+    assert!(!answered(&h, "INBOX", 1), "nothing says it went out yet");
+    h.imap
+        .deliver_flagged("Sent", &reply_to("a"), &["\\Seen"], days_ago(0));
+
+    let sent = h.sync.send_draft(&saved.draft_id).await.unwrap();
+
+    assert_eq!(sent, crate::DraftSent::AlreadySent);
+    assert!(answered(&h, "INBOX", 1));
+}
+
+#[tokio::test]
+async fn an_outbox_message_found_in_sent_on_a_retry_marks_its_original() {
+    use std::collections::HashMap;
+
+    use mailrs_store::outbox::{self, Queued};
+
+    use crate::tests::Connected;
+    use crate::{Outbox, now_millis};
+
+    let h = imap_harness().await;
+    h.imap
+        .deliver_flagged("INBOX", &message("a", "Kites", ""), &[], days_ago(1));
+    h.imap
+        .deliver_flagged("INBOX", &message("b", "Plans", ""), &[], days_ago(1));
+    h.bootstrap().await;
+    let outbox = Outbox::new(
+        Arc::new(Connected(HashMap::from([(
+            h.account_id,
+            Arc::clone(&h.sync),
+        )]))),
+        h.db.clone(),
+    );
+    let at = now_millis();
+    for raw in [reply_to("a"), forward_of("b")] {
+        h.imap
+            .deliver_flagged("Sent", &raw, &["\\Seen"], days_ago(0));
+        let tried = Queued {
+            account_id: h.account_id,
+            send_at: at,
+            raw: Some(raw),
+            composer: "{}".into(),
+            attempts: 1,
+            ..Queued::default()
+        };
+        h.db.write(move |c| outbox::put(c, &tried)).await.unwrap();
+    }
+
+    let drained = outbox.send_due(at + 1).await.unwrap();
+
+    assert_eq!(drained.sent.len(), 2, "{drained:?}");
+    assert!(h.smtp.sent().is_empty(), "the retry sent nothing");
+    assert!(answered(&h, "INBOX", 1));
+    assert!(flagged(&h, "INBOX", 2, "$forwarded"));
+}
+
+#[tokio::test]
 async fn sending_a_forward_marks_the_original_forwarded_and_keeps_the_header_to_itself() {
     let h = imap_harness().await;
     h.imap

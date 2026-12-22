@@ -400,10 +400,12 @@ impl AccountSync {
             Err(err) => return Err(err),
         };
         self.forget_draft(draft_id).await;
+        if sent != DraftSent::Gone
+            && let Some(raw) = &raw
+        {
+            self.mark_answered(raw).await;
+        }
         if let DraftSent::Sent(id) = &sent {
-            if let Some(raw) = &raw {
-                self.mark_answered(raw).await;
-            }
             self.tell_local(id).await;
         }
         Ok(sent)
