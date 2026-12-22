@@ -147,3 +147,13 @@ list.post-list row label.subtitle { font-size: 0.85em; }
 .post-body.app-password .post-title { font-size: 19px; }
 .post-body.app-password .post-lede.post-consent-text { font-size: 13px; }
 .post-body.app-password list.post-steps-list .post-step-text { font-size: 13.5px; }
+
+/* The switch between the spaces shows icons alone, 34 px tall like the
+   header buttons beside it: 40 x 30 px toggles, 2 px in. No padding, so a
+   badge sits in the toggle's corner rather than over its icon. 8 px past
+   the row's own padding puts it 14 px into the card. */
+toggle-group.space-switch { margin-left: 8px; }
+.sidebar-bar label.title { margin-left: 8px; }
+toggle-group.space-switch > toggle {
+  -gtk-icon-size: 16px; padding: 0; min-width: 40px; min-height: 30px;
+}

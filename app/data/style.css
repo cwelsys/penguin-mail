@@ -1058,11 +1058,10 @@ toggle-group.view-switch > toggle,
 toggle-group.space-switch > toggle { font-weight: 600; }
 /* The mockup's switch is a 204 x 32 pill of three 64 px toggles. */
 toggle-group.view-switch > toggle { min-width: 64px; padding-left: 0; padding-right: 0; }
-/* The switch between the spaces shows icons alone, 34 px tall like the
-   header buttons beside it: 40 x 30 px toggles, 2 px in. No padding, so a
-   badge sits in the toggle's corner rather than over its icon. */
-toggle-group.space-switch > toggle { -gtk-icon-size: 16px; padding: 0; min-width: 40px; min-height: 30px; }
+toggle-group.space-switch > toggle { -gtk-icon-size: 14px; padding: 0 12px; min-height: 28px; }
+/* The mockup's Mail / Calendar pill is 32 px tall: 28 px toggles, 2 px in. */
 toggle-group.space-switch { padding: 2px; }
+toggle-group.space-switch.compact > toggle { padding-left: 6px; padding-right: 6px; }
 /* The view switch folded into one button when the header runs short: the
    same grey pill and 32 px height, naming the view on screen. */
 menubutton.view-menu > button {
@@ -2299,6 +2298,15 @@ popover.notice-popover separator { background: var(--line-color); margin: 0 10px
 /* ---- Contacts space. The sizes and colours are the contacts mockup's
    (docs/superpowers/specs/contacts-mockup/index.html). 1em = 14.67px. ---- */
 
+/* The switch: an idle space is its icon alone and the active one opens to
+   its name, so three spaces fit the 240 px card. */
+toggle-group.space-switch > toggle:not(:checked) buttoncontent > box { border-spacing: 0; }
+toggle-group.space-switch > toggle:not(:checked) buttoncontent label { font-size: 0; min-width: 0; }
+/* The mockup's sizes: an idle space is a 28 px round button, and the open one
+   has 9 px each side (the tasks mockup's, so four spaces fit the card) and 6 px between its icon and name. */
+toggle-group.space-switch > toggle:not(:checked) { padding-left: 0; padding-right: 0; min-width: 28px; }
+toggle-group.space-switch > toggle:checked { padding-left: 9px; padding-right: 9px; }
+toggle-group.space-switch > toggle:checked buttoncontent > box { border-spacing: 6px; }
 /* The count sits on the idle icon's top corner, solid accent so it reads
    over the icon; the mockup has no separators between the spaces. */
 toggle-group.space-switch .space-badge {
