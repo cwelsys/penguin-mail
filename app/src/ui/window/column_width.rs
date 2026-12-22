@@ -9,6 +9,20 @@ use mailrs_domain::translate::gettext;
 
 use mailrs_client::settings::MailColumn;
 
+/// The narrowest a row from [`wrap`] can go, its divider counted while it
+/// is hidden too. A folded sidebar hides its divider, and a width that
+/// left it out would let the window unfold a sidebar it has no room for,
+/// then fold it again, without end.
+pub(super) fn least(row: &gtk::Box) -> i32 {
+    let child = row
+        .first_child()
+        .map_or(0, |child| child.measure(gtk::Orientation::Horizontal, -1).0);
+    child
+        + row
+            .last_child()
+            .map_or(0, |divider| divider.width_request())
+}
+
 /// The separator owns keyboard focus; its split view measures drags,
 /// because a right-to-left pane moves its origin while being resized.
 /// Widths pass through `changed` at Normal text size; `factor` says how

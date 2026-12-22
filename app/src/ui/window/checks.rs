@@ -1,6 +1,8 @@
 //! Checks on a real main window over a throwaway demo store, run from the
 //! one GTK test (`composer::richbuffer`).
 
+mod fork;
+
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -45,6 +47,7 @@ pub(crate) async fn run() {
     a_click_on_mail_brings_the_mail_space_up(&win).await;
     a_thread_no_row_holds_still_opens(&win).await;
     leaving_the_queue_keeps_what_was_opened_since(&win);
+    fork::a_folded_sidebar_asks_for_the_width_it_takes_open(&win);
     a_question_comes_up_over_the_window_of_its_view(&win);
     win.window.destroy();
 }
