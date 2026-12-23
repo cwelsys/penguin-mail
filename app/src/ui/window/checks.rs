@@ -48,6 +48,7 @@ pub(crate) async fn run() {
     a_thread_no_row_holds_still_opens(&win).await;
     leaving_the_queue_keeps_what_was_opened_since(&win);
     fork::a_folded_sidebar_asks_for_the_width_it_takes_open(&win);
+    fork::the_message_pane_keeps_its_width_between_messages(&win);
     a_question_comes_up_over_the_window_of_its_view(&win);
     win.window.destroy();
 }
