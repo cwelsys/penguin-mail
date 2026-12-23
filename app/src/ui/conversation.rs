@@ -582,6 +582,8 @@ pub struct ConversationView {
     /// The page's requests for pictures that have not arrived yet.
     held: RefCell<Vec<(Address, web::Request)>>,
     compact: Cell<bool>,
+    /// How wide the bar of buttons was when the pane last settled.
+    settled_bar: Cell<i32>,
     detached: Cell<bool>,
     /// A loose message's window, which has no mailbox to act on.
     loose: Cell<bool>,
@@ -1031,6 +1033,7 @@ impl ConversationView {
             waiting: RefCell::new(Vec::new()),
             held: RefCell::new(Vec::new()),
             compact: Cell::new(false),
+            settled_bar: Cell::new(0),
             detached: Cell::new(false),
             loose: Cell::new(false),
             tags: Cell::new(false),
@@ -1206,9 +1209,17 @@ impl ConversationView {
 
     /// The narrowest the pane can go, its bar of buttons, without and
     /// then with the window's buttons (`ui::header_least`). The message
-    /// itself reflows to any width.
+    /// itself reflows to any width. While the next thread loads or several
+    /// messages are selected, the bar holds fewer buttons for a moment and
+    /// counts as wide as it was, so the mailboxes do not unfold into that
+    /// room only to fold again.
     pub fn least_width(&self) -> (i32, i32) {
-        crate::ui::header_least(&self.header)
+        let (bar, buttons) = crate::ui::header_least(&self.header);
+        if self.showing_many() || self.loading_for.borrow().is_some() {
+            return (bar.max(self.settled_bar.get()), buttons);
+        }
+        self.settled_bar.set(bar);
+        (bar, buttons)
     }
 
     /// Words the Labels button and its menu item for how the accounts in
