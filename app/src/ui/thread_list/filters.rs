@@ -7,7 +7,7 @@ use mailrs_domain::ListFilter;
 use mailrs_domain::translate::gettext;
 
 pub struct Filters {
-    pub button: gtk::MenuButton,
+    pub button: gtk::ToggleButton,
     unread: gtk::CheckButton,
     flagged: gtk::CheckButton,
     attachments: gtk::CheckButton,
@@ -44,11 +44,8 @@ impl Filters {
             }
         });
         let popover = gtk::Popover::builder().child(&content).build();
-        let button = gtk::MenuButton::builder()
-            .icon_name("penguin-mail-filter-symbolic")
-            .tooltip_text(gettext("Filter Messages"))
-            .popover(&popover)
-            .build();
+        let checks = [&unread, &flagged, &attachments];
+        let button = super::filter_button::new(&popover, checks, "penguin-mail-filter-symbolic");
         super::super::name(&button, &gettext("Filter Messages"));
         Self {
             button,
@@ -100,11 +97,17 @@ impl Filters {
                 } else {
                     gettext("Filter Messages")
                 };
-                button.set_tooltip_text(Some(&label));
                 super::super::name(&button, &label);
                 changed();
             });
         }
+    }
+}
+
+#[cfg(test)]
+impl Filters {
+    pub(super) fn set_flagged(&self, on: bool) {
+        self.flagged.set_active(on);
     }
 }
 
