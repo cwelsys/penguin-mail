@@ -997,6 +997,7 @@ impl Composer {
         composer.wire_ai(&header);
         release_content_on_close(&composer.window);
         composer.wire_history();
+        composer.wire_paste_link();
         composer.wire_markdown();
         composer.refresh_history();
         composer.fill_format_bar(&format_bar);

@@ -8,6 +8,8 @@
 //! The composer gives it commands and reads the body back out; it never
 //! touches a tag.
 
+pub(super) mod paste_link;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
