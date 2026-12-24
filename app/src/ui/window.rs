@@ -75,6 +75,7 @@ mod invitation;
 mod link_menu;
 mod listing;
 mod loose;
+mod mailboxes_hidden;
 mod message_actions;
 mod message_menu;
 mod notice;
@@ -911,7 +912,9 @@ impl MainWindow {
                 .min_sidebar_width(256.0)
                 .max_sidebar_width(256.0)
                 .sidebar_width_fraction(0.178)
+                .show_sidebar(mailboxes_hidden::wanted(&Rc::downgrade(app)))
                 .build();
+            mailboxes_hidden::remember(&split, &Rc::downgrade(app));
             split.set_sidebar(None::<&gtk::Widget>);
             let (panes, owner, window) = (split.downgrade(), Rc::downgrade(app), weak.clone());
             let measure = Rc::downgrade(app);
@@ -978,19 +981,13 @@ impl MainWindow {
                 tip(button);
                 button.connect_active_notify(tip);
             }
-            split
-                .bind_property("collapsed", &tasks.sidebar_button, "visible")
-                .sync_create()
-                .build();
+            mailboxes_hidden::offer(&split, &tasks.sidebar_button);
             split
                 .bind_property("show-sidebar", &tasks.sidebar_button, "active")
                 .bidirectional()
                 .sync_create()
                 .build();
-            split
-                .bind_property("collapsed", &contacts.sidebar_button, "visible")
-                .sync_create()
-                .build();
+            mailboxes_hidden::offer(&split, &contacts.sidebar_button);
             split
                 .bind_property("show-sidebar", &contacts.sidebar_button, "active")
                 .bidirectional()
@@ -1116,7 +1113,9 @@ impl MainWindow {
                 // are. The mail needs its list beside the conversation's
                 // bar of buttons, whether or not they stack now: the room
                 // decides from that width when they stack.
-                arranged_room(&split, &assistant_split, &nav, move || {
+                let owner = Rc::downgrade(app);
+                let wanted = move || mailboxes_hidden::wanted(&owner);
+                arranged_room(&split, &assistant_split, &nav, wanted, move || {
                     let list = list_page.upgrade().map_or(0, |w| least(&w));
                     let list = columns
                         .upgrade()
@@ -6013,6 +6012,7 @@ fn arranged_room(
     split: &adw::OverlaySplitView,
     assistant_split: &adw::OverlaySplitView,
     columns: &adw::NavigationSplitView,
+    wanted: impl Fn() -> bool + 'static,
     needs: impl Fn() -> room::Needs + 'static,
 ) -> room::Room {
     // The panel eases out beside the space when closed, and goes over it
@@ -6058,8 +6058,7 @@ fn arranged_room(
         if let Some(split) = split_weak.upgrade()
             && split.is_collapsed() != arranged.mailboxes_fold
         {
-            split.set_collapsed(arranged.mailboxes_fold);
-            split.set_show_sidebar(!arranged.mailboxes_fold);
+            mailboxes_hidden::fold(&split, arranged.mailboxes_fold, wanted());
         }
         if let Some(assistant) = assistant_weak.upgrade() {
             let width = f64::from(arranged.panel_width);

@@ -243,6 +243,9 @@ pub struct Settings {
     /// the responsive defaults.
     pub mailbox_width: Option<i32>,
     pub message_list_width: Option<i32>,
+    /// Whether the mailbox sidebar is shown. A window too narrow for it
+    /// folds it away whatever this says.
+    pub show_mailboxes: bool,
     /// The order of the message list, for every mailbox the store lists.
     /// One choice for all of them: a per-mailbox key would have to survive
     /// an account signing in again under a new id.
@@ -769,6 +772,7 @@ impl Default for Settings {
             announced_update: None,
             space: Space::Mail,
             mailbox_width: None,
+            show_mailboxes: true,
             message_list_width: None,
             list_sort: mailrs_domain::ListSort::default(),
             window_size: None,
@@ -1611,6 +1615,9 @@ fn ensure_default(senders: &mut [crate::compose::SendAsAddress], account: &str) 
         own.default = true;
     }
 }
+
+#[cfg(test)]
+mod fork;
 
 #[cfg(test)]
 mod tests {

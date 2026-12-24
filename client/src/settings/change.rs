@@ -127,6 +127,8 @@ pub enum Change {
         column: super::MailColumn,
         width: i32,
     },
+    /// Whether the mailbox sidebar is shown.
+    ShowMailboxes(bool),
     /// How the message list is ordered.
     ListSort(mailrs_domain::ListSort),
     /// The main window's size, saved as it closes.
@@ -362,6 +364,7 @@ impl Change {
                     super::MailColumn::Messages => settings.message_list_width = width,
                 }
             }
+            Change::ShowMailboxes(on) => settings.show_mailboxes = on,
             Change::WindowSize(size) => settings.window_size = Some(size),
             Change::Threading(on) => settings.threading = on,
             Change::PullToRefresh(on) => settings.pull_to_refresh = on,
@@ -856,6 +859,7 @@ settable! {
         // Where the window was and what the calendar showed are the
         // window's memory of the person's own clicks.
         mailbox_width,
+        show_mailboxes,
         message_list_width,
         list_sort,
         window_size,
@@ -1216,6 +1220,7 @@ impl Effects {
             announced_update,
             space,
             mailbox_width,
+            show_mailboxes,
             message_list_width,
             list_sort,
             window_size,
@@ -1304,6 +1309,7 @@ impl Effects {
             // and the setting only remembers the pick for the next start.
             space,
             mailbox_width,
+            show_mailboxes,
             message_list_width,
             // The list reloads itself when the person picks an order.
             list_sort,
