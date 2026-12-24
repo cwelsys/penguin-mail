@@ -53,7 +53,7 @@ pub fn describe(picture: &gtk::Picture, alt: &str) {
 /// The tag on the bullet or number a list line starts with.
 pub const MARKER: &str = "marker";
 /// Link tags carry their target in the name, one tag per address.
-const LINK: &str = "link:";
+pub const LINK: &str = "link:";
 const COLOR: &str = "color:";
 const HIGHLIGHT: &str = "highlight:";
 const FONT: &str = "font:";
@@ -1544,6 +1544,7 @@ mod tests {
         crate::ui::contacts::checks::run();
         crate::ui::autocomplete::checks::run();
         super::super::clipboard::checks::run();
+        super::super::editor::paste_link::checks::run();
         super::super::spell::checks::run();
         super::super::recipients::checks::run();
         crate::ui::assistant::checks::run();

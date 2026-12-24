@@ -1,7 +1,7 @@
 //! Image paste shares the text view's action, including its menu and keyboard paths.
 use super::*;
 
-fn offers_image(texture: bool, mime_types: &[&str]) -> bool {
+pub(super) fn offers_image(texture: bool, mime_types: &[&str]) -> bool {
     texture || mime_types.iter().any(|mime| mime.starts_with("image/"))
 }
 
