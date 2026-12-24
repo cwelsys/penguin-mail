@@ -3,6 +3,7 @@
 //! Every row is held once, behind an `Rc`, and shared with the list model.
 
 mod entry;
+mod filter_button;
 mod filters;
 mod pointed;
 mod pull;
@@ -1630,6 +1631,7 @@ pub(crate) mod checks {
         super::pull::checks::run();
         crate::ui::thread_row::check_appearance();
         filters::check();
+        filter_button::check();
         let list = ThreadList::new(|_| {}, |_| {});
         let calls = Rc::new(Cell::new(0));
         let clicked = Rc::clone(&calls);
