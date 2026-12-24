@@ -1,7 +1,7 @@
 //! The fork's own checks, apart from upstream's so the two merge.
 
 use super::*;
-use crate::ui::window::column_width;
+use crate::ui::window::{column_width, mailboxes_hidden};
 
 pub(super) fn a_folded_sidebar_asks_for_the_width_it_takes_open(win: &MainWindow) {
     let row = win
@@ -35,4 +35,39 @@ pub(super) fn the_message_pane_keeps_its_width_between_messages(win: &MainWindow
     assert_eq!(width(), open, "with several selected");
     pane.clear();
     assert_eq!(width(), empty, "with nothing open and nothing on its way");
+}
+
+pub(super) fn hidden_mailboxes_stay_hidden_when_room_comes_back(win: &MainWindow) {
+    let split = &win.split;
+    let kept = || win.settings_with(|s| s.show_mailboxes);
+    let refold = || {
+        mailboxes_hidden::fold(split, true, kept());
+        assert!(split.is_collapsed() && !split.shows_sidebar());
+        mailboxes_hidden::fold(split, false, kept());
+    };
+    let folded = split.is_collapsed();
+    mailboxes_hidden::fold(split, false, true);
+    split.set_show_sidebar(true);
+    assert!(kept());
+    refold();
+    assert!(split.shows_sidebar(), "folding hid mailboxes left in view");
+    assert!(kept(), "folding counted as the person hiding them");
+    assert!(!win.tasks.sidebar_button.is_visible());
+
+    split.set_show_sidebar(false);
+    assert!(!kept());
+    assert!(win.tasks.sidebar_button.is_visible());
+    assert!(win.contacts.sidebar_button.is_visible());
+    refold();
+    assert!(!split.shows_sidebar(), "hidden mailboxes came back");
+
+    mailboxes_hidden::fold(split, true, kept());
+    split.set_show_sidebar(true);
+    split.set_show_sidebar(false);
+    assert!(!kept(), "a look at folded mailboxes counted as a choice");
+
+    mailboxes_hidden::fold(split, false, kept());
+    split.set_show_sidebar(true);
+    assert!(kept());
+    mailboxes_hidden::fold(split, folded, true);
 }

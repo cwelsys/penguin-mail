@@ -157,3 +157,8 @@ toggle-group.space-switch { margin-left: 8px; }
 toggle-group.space-switch > toggle {
   -gtk-icon-size: 16px; padding: 0; min-width: 40px; min-height: 30px;
 }
+
+/* Add Task shows its icon alone, like the buttons beside it. Its tooltip
+   and its accessible name keep the words. */
+.toolbar-capsule > button buttoncontent > box { border-spacing: 0; }
+.toolbar-capsule > button buttoncontent label { font-size: 0; min-width: 0; padding: 0; }
