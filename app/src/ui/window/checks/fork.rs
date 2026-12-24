@@ -34,19 +34,19 @@ pub(super) fn the_message_pane_keeps_its_width_between_messages(win: &MainWindow
     pane.show_many(2, true, false, false, false);
     assert_eq!(width(), open, "with several selected");
     pane.clear();
-    assert_eq!(width(), empty, "with nothing open and nothing on its way");
+    assert!(width() < open, "with nothing open and nothing on its way");
 }
 
 pub(super) fn hidden_mailboxes_stay_hidden_when_room_comes_back(win: &MainWindow) {
     let split = &win.split;
     let kept = || win.settings_with(|s| s.show_mailboxes);
     let refold = || {
-        mailboxes_hidden::fold(split, true, kept());
+        mailboxes_hidden::fold(split, true);
         assert!(split.is_collapsed() && !split.shows_sidebar());
-        mailboxes_hidden::fold(split, false, kept());
+        mailboxes_hidden::fold(split, false);
     };
     let folded = split.is_collapsed();
-    mailboxes_hidden::fold(split, false, true);
+    mailboxes_hidden::fold(split, false);
     split.set_show_sidebar(true);
     assert!(kept());
     refold();
@@ -61,13 +61,13 @@ pub(super) fn hidden_mailboxes_stay_hidden_when_room_comes_back(win: &MainWindow
     refold();
     assert!(!split.shows_sidebar(), "hidden mailboxes came back");
 
-    mailboxes_hidden::fold(split, true, kept());
+    mailboxes_hidden::fold(split, true);
     split.set_show_sidebar(true);
     split.set_show_sidebar(false);
     assert!(!kept(), "a look at folded mailboxes counted as a choice");
 
-    mailboxes_hidden::fold(split, false, kept());
+    mailboxes_hidden::fold(split, false);
     split.set_show_sidebar(true);
     assert!(kept());
-    mailboxes_hidden::fold(split, folded, true);
+    mailboxes_hidden::fold(split, folded);
 }

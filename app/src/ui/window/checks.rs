@@ -10,7 +10,7 @@ use adw::prelude::*;
 use gtk::gdk;
 use mailrs_client::open_thread::OpenThread;
 use mailrs_client::settings::Space;
-use mailrs_domain::Target;
+use mailrs_domain::{Target, ThreadSummary};
 
 use super::{MainWindow, Reveal};
 use crate::ui::conversation::ConversationView;
@@ -47,6 +47,8 @@ pub(crate) async fn run() {
     a_click_on_mail_brings_the_mail_space_up(&win).await;
     a_thread_no_row_holds_still_opens(&win).await;
     leaving_the_queue_keeps_what_was_opened_since(&win);
+    going_back_drops_the_conversation_on_its_way(&win);
+    the_first_screen_copies_the_keyring_command(&win).await;
     fork::a_folded_sidebar_asks_for_the_width_it_takes_open(&win);
     fork::the_message_pane_keeps_its_width_between_messages(&win);
     fork::hidden_mailboxes_stay_hidden_when_room_comes_back(&win);
@@ -122,6 +124,32 @@ fn leaving_the_queue_keeps_what_was_opened_since(win: &std::rc::Rc<MainWindow>) 
         win.conversation.read(|_| ()).is_none(),
         "its own message stays"
     );
+}
+
+/// The keyring notice of the first screen has a button that works.
+async fn the_first_screen_copies_the_keyring_command(win: &std::rc::Rc<MainWindow>) {
+    win.keyring_banner.emit_by_name::<()>("button-clicked", &[]);
+    let copied = win.window.clipboard().read_text_future().await;
+    assert_eq!(
+        copied.ok().flatten().as_deref(),
+        Some(mailrs_client::keyring_plug::COMMAND)
+    );
+}
+
+/// Down and Up again before the next conversation loaded: Archive must reach
+/// the one on screen.
+fn going_back_drops_the_conversation_on_its_way(win: &std::rc::Rc<MainWindow>) {
+    win.conversation.show(opened("a"), false);
+    let ticket = win.conversation.start_loading();
+    win.conversation.loading_thread(Target::thread(1, "b"));
+    win.open_thread(ThreadSummary {
+        account_id: 1,
+        id: "a".into(),
+        ..ThreadSummary::default()
+    });
+    assert_eq!(win.conversation.loading_target(), None);
+    assert!(!win.conversation.still_loading(ticket), "b still comes up");
+    win.conversation.leave();
 }
 
 /// A question about a conversation in a window of its own comes up over

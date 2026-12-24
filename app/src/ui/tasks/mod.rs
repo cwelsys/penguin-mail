@@ -181,8 +181,13 @@ impl Tasks {
             .build();
         titles.append(&head_title);
         titles.append(&head_sub);
-        let search_button = parts::icon_button("search", &gettext("Search tasks"), &["tk-headbtn"]);
-        search_button.set_valign(gtk::Align::Start);
+        let search_button = gtk::Button::builder()
+            .icon_name("system-search-symbolic")
+            .tooltip_text(gettext("Search tasks"))
+            .valign(gtk::Align::Start)
+            .css_classes(["cts-iconbtn", "tk-headbtn"])
+            .build();
+        super::name(&search_button, &gettext("Search tasks"));
         let more_button = gtk::MenuButton::builder()
             .icon_name("view-more-symbolic")
             .tooltip_text(gettext("More"))
@@ -198,11 +203,7 @@ impl Tasks {
             .visible(false)
             .build();
         super::name(&sidebar_button, &gettext("Show Lists"));
-        let controls = gtk::WindowControls::builder()
-            .side(gtk::PackType::End)
-            .valign(gtk::Align::Start)
-            .halign(gtk::Align::End)
-            .build();
+        let controls = parts::window_controls();
         let head = gtk::Box::builder().css_classes(["tk-head"]).build();
         head.append(&sidebar_button);
         head.append(&titles);
@@ -304,7 +305,7 @@ impl Tasks {
             .hexpand(true)
             .css_classes(["tk-list"])
             .build();
-        main.append(&head);
+        main.append(&parts::draggable(&head));
         main.append(&entry_frame);
         main.append(&search_frame);
         main.append(&list_stack);
@@ -1101,7 +1102,7 @@ impl Tasks {
         let (id, forward, back) = (
             after.id,
             store::diff(&before, &after),
-            store::diff(&after, &before),
+            store::undo(&before, &after),
         );
         self.run(
             move |c| store::set(c, id, &forward),
@@ -1286,14 +1287,22 @@ impl Tasks {
             return;
         }
         let count = before.len();
-        let forward: Vec<(i64, Option<NaiveDate>)> =
-            before.iter().map(|t| (t.id, Some(today))).collect();
-        let back: Vec<(i64, Option<NaiveDate>)> = before.iter().map(|t| (t.id, t.due)).collect();
-        let write = |changes: Vec<(i64, Option<NaiveDate>)>| {
+        let (forward, back): (Vec<_>, Vec<_>) = before
+            .iter()
+            .map(|t| {
+                let mut after = t.clone();
+                after.due = Some(today);
+                (
+                    (t.id, store::diff(t, &after)),
+                    (t.id, store::undo(t, &after)),
+                )
+            })
+            .unzip();
+        let write = |changes: Vec<(i64, Vec<store::Field>)>| {
             move |c: &rusqlite::Connection| {
                 changes
                     .iter()
-                    .try_for_each(|(id, due)| store::set(c, *id, &[store::Field::Due(*due)]))
+                    .try_for_each(|(id, fields)| store::set(c, *id, fields))
             }
         };
         self.run(write(forward), move |this, ()| {

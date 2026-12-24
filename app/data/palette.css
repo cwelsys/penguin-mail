@@ -160,5 +160,6 @@ toggle-group.space-switch > toggle {
 
 /* Add Task shows its icon alone, like the buttons beside it. Its tooltip
    and its accessible name keep the words. */
+.toolbar-capsule > button.image-text-button { padding: 0; }
 .toolbar-capsule > button buttoncontent > box { border-spacing: 0; }
 .toolbar-capsule > button buttoncontent label { font-size: 0; min-width: 0; padding: 0; }
