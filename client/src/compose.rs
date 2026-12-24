@@ -2430,9 +2430,10 @@ fn file_part(attachment: &OutgoingAttachment) -> MimePart<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    mod fork;
+mod fork;
 
+#[cfg(test)]
+mod tests {
     use mail_parser::MessageParser;
 
     use super::*;
@@ -2460,14 +2461,14 @@ mod tests {
         assert_eq!(parse_mailto("?subject=Hi").to, "");
     }
 
-    fn addr(name: Option<&str>, email: &str) -> Address {
+    pub(super) fn addr(name: Option<&str>, email: &str) -> Address {
         Address {
             name: name.map(str::to_string),
             email: email.into(),
         }
     }
 
-    fn me() -> Address {
+    pub(super) fn me() -> Address {
         addr(Some("Dana Reyes"), "dana@example.com")
     }
 
@@ -2560,7 +2561,12 @@ mod tests {
         assert!(page.contains("<title>R&amp;D &lt;b&gt;</title>"), "{page}");
     }
 
-    fn message(id: &str, from: Address, to: Vec<Address>, cc: Vec<Address>) -> MessageMeta {
+    pub(super) fn message(
+        id: &str,
+        from: Address,
+        to: Vec<Address>,
+        cc: Vec<Address>,
+    ) -> MessageMeta {
         MessageMeta {
             account_id: 1,
             id: id.into(),
@@ -4832,7 +4838,7 @@ mod tests {
 
     /// A reply from Dana to Ann's "Noon works.", with "Thanks." typed and
     /// Dana's signature under it, the quote still folded.
-    fn folded_reply() -> Draft {
+    pub(super) fn folded_reply() -> Draft {
         let original = message(
             "m2",
             addr(Some("Ann"), "ann@example.com"),
@@ -4855,7 +4861,7 @@ mod tests {
     }
 
     /// The text and HTML parts of `raw`, line ends as the composer writes them.
-    fn parts(raw: &[u8]) -> (String, String) {
+    pub(super) fn parts(raw: &[u8]) -> (String, String) {
         let parsed = MessageParser::default().parse(raw).unwrap();
         (
             parsed.body_text(0).unwrap().replace("\r\n", "\n"),
@@ -4865,7 +4871,7 @@ mod tests {
 
     /// Saves `draft` the way the composer does and reads it back the way
     /// Drafts reopens it.
-    fn saved_and_reopened(draft: &Draft) -> (Draft, (String, String)) {
+    pub(super) fn saved_and_reopened(draft: &Draft) -> (Draft, (String, String)) {
         let raw = build_saved_draft(draft, 0, "id@example.com").unwrap();
         let (text, html) = parts(&raw);
         let mut reopened = Draft::new(1, me());

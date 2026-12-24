@@ -1,5 +1,8 @@
 //! The fork's own tests, apart from upstream's so the two merge.
 
+use mail_parser::MessageParser;
+
+use super::tests::{addr, folded_reply, me, message, parts, saved_and_reopened};
 use super::*;
 
 #[test]
