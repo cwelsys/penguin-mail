@@ -57,6 +57,12 @@ pub fn sanitize_html(html: &str, pictures: Option<&str>) -> String {
 /// page: its colors go through [`adapt`], and the rules it wrote for dark
 /// mode stay.
 pub fn sanitize(html: &str, pictures: Option<&str>, dark: bool) -> String {
+    if mailrs_mime::effort::too_much(html) {
+        return format!(
+            "<div style=\"white-space:pre-wrap\">{}</div>",
+            crate::render::render_text(&mailrs_mime::html::html_to_text(html))
+        );
+    }
     let mut root = Root::read(html, pictures);
     if dark {
         root.html = adapt(&root.html);
@@ -418,8 +424,13 @@ fn restyle(html: &str, adapted: bool) -> (String, bool) {
             Cow::Borrowed(css)
         };
         let (css, hit) = point_at_stand_ins(&css, adapted);
-        rewrote |= hit;
-        out.push_str(&css);
+        // The cleaner let no `</style` through, but taking a piece out may
+        // have joined two others into one, and what follows it would be
+        // markup nothing cleaned. No stylesheet needs that word.
+        if !css.to_ascii_lowercase().contains("</style") {
+            rewrote |= hit;
+            out.push_str(&css);
+        }
         rest = &rest[end..];
     }
     out.push_str(rest);
@@ -666,6 +677,35 @@ mod dark_tests {
 
     fn clean(html: &str) -> String {
         sanitize_html(html, None)
+    }
+
+    #[test]
+    fn a_message_nested_without_end_shows_its_words() {
+        let out = clean(&format!("{}hello <form>", "<div></b>".repeat(100_000)));
+        assert!(out.contains("hello") && !out.contains("<form"));
+        assert!(
+            !out.contains("<div><div>"),
+            "it was not cleaned as it stood"
+        );
+    }
+
+    /// Taking the dark rule out once joined the halves of a `</style>`, and
+    /// the rest of the block came out as markup no one had cleaned.
+    #[test]
+    fn a_style_end_cut_in_two_by_a_dark_rule_does_not_come_out_whole() {
+        for cut in [
+            "</sty@media (prefers-color-scheme:dark){x}le>",
+            "</stcolor-scheme:x;yle>",
+            "</STcolor-scheme:x;YLE >",
+            "</sty@media (prefers-color-scheme:dark){x}lecolor-scheme:x;>",
+        ] {
+            let out = clean(&format!(
+                "<style>a{{}}{cut}<meta name=x><form>f</form></style><p>Hello</p>"
+            ));
+            assert!(!out.contains("<meta"), "{cut}: {out}");
+            assert!(!out.contains("<form"), "{cut}: {out}");
+            assert!(out.contains("<p>Hello</p>"), "{cut}: {out}");
+        }
     }
 
     #[test]
@@ -1080,6 +1120,31 @@ mod adapted_tests {
 
     fn clean(html: &str) -> String {
         sanitize(html, None, true)
+    }
+
+    #[test]
+    fn a_message_nested_without_end_shows_its_words() {
+        let out = clean(&format!("{}hello <form>", "<div></b>".repeat(100_000)));
+        assert!(out.contains("hello") && !out.contains("<form"));
+        assert!(!out.contains("<div><div>"));
+    }
+
+    #[test]
+    fn a_style_end_cut_in_two_does_not_come_out_whole() {
+        for cut in [
+            "</sty@media (prefers-color-scheme:dark){x}le>",
+            "</stcolor-scheme:x;yle>",
+            "</stcolor:#000;yle>",
+            "{</stbackground:#fff;yle>}",
+        ] {
+            let out = clean(&format!(
+                "<style>a{{}}{cut}<meta name=x><form>f</form></style><p>Hello</p>"
+            ));
+            let page = out.split_once("</style").map_or("", |(_, page)| page);
+            assert!(!page.contains("<meta"), "{cut}: {out}");
+            assert!(!page.contains("<form"), "{cut}: {out}");
+            assert!(page.contains("<p>Hello</p>"), "{cut}: {out}");
+        }
     }
 
     #[test]

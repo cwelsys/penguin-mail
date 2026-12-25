@@ -52,6 +52,8 @@ pub fn describe(picture: &gtk::Picture, alt: &str) {
 
 /// The tag on the bullet or number a list line starts with.
 pub const MARKER: &str = "marker";
+/// The tag that lets a deletion take the markers inside the selection.
+const LOOSE_MARKER: &str = "loose-marker";
 /// Link tags carry their target in the name, one tag per address.
 pub const LINK: &str = "link:";
 const COLOR: &str = "color:";
@@ -204,6 +206,11 @@ pub fn install(buffer: &gtk::TextBuffer) {
         quote_tag(buffer, depth);
     }
     add(gtk::TextTag::builder().name(MARKER).editable(false).build());
+    // After the marker's own tag, so it wins over it.
+    add(gtk::TextTag::builder()
+        .name(LOOSE_MARKER)
+        .editable(true)
+        .build());
 }
 
 /// The tag for `url`, made the first time that address is used.
@@ -460,10 +467,7 @@ pub fn tag_runs(from: &gtk::TextIter, to: &gtk::TextIter) -> Vec<(i32, Vec<gtk::
     runs
 }
 
-/// Puts `runs`, as [`tag_runs`] read them, on the text from offset `at`,
-/// in place of the body tags there. Text goes in with the tags of the
-/// text around it, so words put back between two list markers would
-/// otherwise come back as markers.
+/// Puts `runs`, as [`tag_runs`] read them, on the text from offset `at`.
 pub fn apply_runs(buffer: &gtk::TextBuffer, at: i32, runs: &[(i32, Vec<gtk::TextTag>)]) {
     let mut start = at;
     for (length, tags) in runs {
@@ -471,8 +475,10 @@ pub fn apply_runs(buffer: &gtk::TextBuffer, at: i32, runs: &[(i32, Vec<gtk::Text
             buffer.iter_at_offset(start),
             buffer.iter_at_offset(start + length),
         );
-        for (_, there) in tag_runs(&from, &to) {
-            for tag in there.iter().filter(|tag| !tags.contains(tag)) {
+        // Text that comes back between two markers takes their tag, which
+        // would make it part of them.
+        for tag in from.tags().iter().filter(|tag| is_body_tag(tag)) {
+            if !tags.contains(tag) {
                 buffer.remove_tag(tag, &from, &to);
             }
         }
@@ -690,15 +696,17 @@ pub fn text_start(buffer: &gtk::TextBuffer, line: i32) -> gtk::TextIter {
         return buffer.end_iter();
     };
     let mut iter = start;
-    while iter < end
-        && iter
-            .tags()
-            .iter()
-            .any(|t| t.name().as_deref() == Some(MARKER))
-    {
+    while iter < end && is_marker(&iter) {
         iter.forward_char();
     }
     iter
+}
+
+/// Whether the character at `iter` is part of a list marker.
+fn is_marker(iter: &gtk::TextIter) -> bool {
+    iter.tags()
+        .iter()
+        .any(|t| t.name().as_deref() == Some(MARKER))
 }
 
 /// Whether the line holds nothing but its marker.
@@ -723,7 +731,9 @@ pub fn set_kind(buffer: &gtk::TextBuffer, line: i32, kind: BlockKind) {
         let (mut from, mut to) = (start, text_at);
         buffer.delete(&mut from, &mut to);
     }
-    if let Some((start, end)) = line_bounds(buffer, line) {
+    if let Some((start, mut end)) = line_bounds(buffer, line) {
+        // Its line break too, which says what the line is once it is empty.
+        end.forward_char();
         for tag in BLOCKS {
             buffer.remove_tag_by_name(tag, &start, &end);
         }
@@ -740,6 +750,81 @@ pub fn set_kind(buffer: &gtk::TextBuffer, line: i32, kind: BlockKind) {
     if quote > 0 {
         set_quote(buffer, line, quote);
     }
+}
+
+/// Lets the edit under way delete the markers inside the selection along
+/// with its text. GTK would otherwise delete around each one. The first
+/// line keeps its marker, since what is left of the line stays in the list.
+/// False when nothing is selected.
+pub fn loosen_markers(buffer: &gtk::TextBuffer) -> bool {
+    let Some((start, end)) = buffer.selection_bounds() else {
+        return false;
+    };
+    for line in start.line() + 1..=end.line() {
+        if let Some((from, _)) = line_bounds(buffer, line) {
+            buffer.apply_tag_by_name(LOOSE_MARKER, &from, &text_start(buffer, line));
+        }
+    }
+    true
+}
+
+/// Ends [`loosen_markers`] for the markers still there.
+pub fn fasten_markers(buffer: &gtk::TextBuffer) {
+    let (start, end) = buffer.bounds();
+    buffer.remove_tag_by_name(LOOSE_MARKER, &start, &end);
+}
+
+/// Tidies the markers on lines `first` to `last` after an edit. One left
+/// mid-line goes: the marker of an item joined to the line above it, or the
+/// rest of one the selection ended in. A bullet typed over or pushed along
+/// its line comes back at the start, as [`renumber`] does for a number.
+pub fn tidy_markers(buffer: &gtk::TextBuffer, first: i32, last: i32) {
+    let Some(marker) = buffer.tag_table().lookup(MARKER) else {
+        return;
+    };
+    for line in first.max(0)..=last.min(buffer.line_count() - 1) {
+        let Some((mut at, end)) = line_bounds(buffer, line) else {
+            continue;
+        };
+        // GTK copies this tag with a selection it cuts, and pastes it.
+        buffer.remove_tag_by_name(LOOSE_MARKER, &at, &end);
+        // The line's own marker ends with its space, and one left behind
+        // can sit right after it.
+        let own = text_start(buffer, line);
+        while at < own {
+            let space = at.char() == ' ';
+            at.forward_char();
+            if space {
+                break;
+            }
+        }
+        let offset = at.offset();
+        // From tag to tag, since a line can be a whole pasted page.
+        loop {
+            let mut from = buffer.iter_at_offset(offset);
+            if !from.has_tag(&marker) {
+                from.forward_to_tag_toggle(Some(&marker));
+            }
+            if from.line() != line || !from.has_tag(&marker) {
+                break;
+            }
+            let mut to = from;
+            to.forward_to_tag_toggle(Some(&marker));
+            buffer.delete(&mut from, &mut to);
+        }
+        let unmarked = buffer
+            .iter_at_line(line)
+            .is_some_and(|start| text_start(buffer, line) == start);
+        if unmarked && kind_at(buffer, line) == BlockKind::Bullet {
+            set_kind(buffer, line, BlockKind::Bullet);
+        }
+    }
+}
+
+/// Takes the marker's tag off text just put in from `from` to `to`, which
+/// GTK gives it between two markers.
+pub fn unmark(buffer: &gtk::TextBuffer, from: &gtk::TextIter, to: &gtk::TextIter) {
+    buffer.remove_tag_by_name(MARKER, from, to);
 }
 
 /// Counts the numbered list again after an edit to lines `first` to
@@ -796,55 +881,18 @@ pub fn renumber(buffer: &gtk::TextBuffer, first: i32, last: i32) -> usize {
     looked
 }
 
-/// Makes lines `first` to `last` agree with their kind, then counts the
-/// numbered lists again. A list line starts with its marker and holds no
-/// other, any other line holds none, and the line's kind covers all of
-/// it. Returns how many lines it looked at.
-///
-/// GTK deletes around the markers the writer cannot edit, so a deletion
-/// that joins two lines leaves the second line's marker inside the first.
-/// GTK's Undo puts text back but not tags, so a line can keep a list's
-/// kind after its marker is gone, or a marker that came back can sit on
-/// a line whose words keep another kind. With `text` false only tags
-/// change, which is all an Undo or a Redo leaves room for: text changed
-/// then would put GTK's history out of step with the buffer.
-pub fn tidy(buffer: &gtk::TextBuffer, first: i32, last: i32, text: bool) -> usize {
-    let count = buffer.line_count();
-    let (first, last) = (first.clamp(0, count - 1), last.clamp(0, count - 1));
-    for line in first..=last {
-        if text {
-            drop_stray_markers(buffer, line);
+/// Gives all of `line` the kind it starts with. Lines that were joined, and
+/// words an Undo or a Redo left in place, can carry another kind's tag.
+pub fn one_kind(buffer: &gtk::TextBuffer, line: i32) {
+    let Some((start, end)) = line_bounds(buffer, line) else {
+        return;
+    };
+    let wanted = block_tag(kind_at(buffer, line));
+    if holds_other_kind(&start, &end, wanted) {
+        for tag in BLOCKS.iter().filter(|tag| **tag != wanted) {
+            buffer.remove_tag_by_name(tag, &start, &end);
         }
-        let Some((start, _)) = line_bounds(buffer, line) else {
-            continue;
-        };
-        let marked = text_start(buffer, line).offset() > start.offset();
-        let tagged = kind_at(buffer, line);
-        let kind = match tagged {
-            BlockKind::Bullet | BlockKind::Numbered if !marked => BlockKind::Paragraph,
-            kind => kind,
-        };
-        if text && marked && marker_text(kind, 1).is_none() {
-            let (mut from, mut to) = (start, text_start(buffer, line));
-            buffer.delete(&mut from, &mut to);
-        }
-        // Text goes in with the tags around it, so a line is tagged only
-        // when it holds another kind, and a Redo's text takes no stray one.
-        let wanted = block_tag(kind);
-        if let Some((start, end)) = line_bounds(buffer, line)
-            && (kind != tagged || holds_other_kind(&start, &end, wanted))
-        {
-            for tag in BLOCKS.iter().filter(|tag| **tag != wanted) {
-                buffer.remove_tag_by_name(tag, &start, &end);
-            }
-            buffer.apply_tag_by_name(wanted, &start, &end);
-        }
-    }
-    // The list after the last line may have lost its first item to it.
-    let looked = (last - first + 1) as usize;
-    match text {
-        true => looked + renumber(buffer, first, last + 1),
-        false => looked,
+        buffer.apply_tag_by_name(wanted, &start, &end);
     }
 }
 
@@ -865,39 +913,6 @@ fn holds_other_kind(start: &gtk::TextIter, end: &gtk::TextIter, wanted: &str) ->
         }
     }
     false
-}
-
-/// Deletes the markers on `line` past the one it starts with. Markers
-/// that end up side by side share one run of the tag, and each ends in
-/// its one space, so the first space ends the one to keep.
-fn drop_stray_markers(buffer: &gtk::TextBuffer, line: i32) {
-    let Some(tag) = buffer.tag_table().lookup(MARKER) else {
-        return;
-    };
-    if let Some((start, _)) = line_bounds(buffer, line) {
-        let mut lead = text_start(buffer, line);
-        let marker = buffer.text(&start, &lead, false);
-        if let Some(space) = marker.chars().position(|c| c == ' ')
-            && space + 1 < marker.chars().count()
-        {
-            let mut from = buffer.iter_at_offset(start.offset() + space as i32 + 1);
-            buffer.delete(&mut from, &mut lead);
-        }
-    }
-    loop {
-        let Some((_, end)) = line_bounds(buffer, line) else {
-            return;
-        };
-        let mut from = text_start(buffer, line);
-        if !from.forward_to_tag_toggle(Some(&tag)) || from >= end {
-            return;
-        }
-        let mut to = from;
-        if !to.forward_to_tag_toggle(Some(&tag)) || to > end {
-            to = end;
-        }
-        buffer.delete(&mut from, &mut to);
-    }
 }
 
 /// The whole buffer as a rich body.
@@ -1509,6 +1524,7 @@ mod tests {
         #[cfg(any(target_os = "linux", target_os = "windows"))]
         crate::web::check_scheme_after_last_view_closes();
         crate::ui::conversation::check_custom_theme_accent();
+        crate::ui::check_mac_command_delete();
         crate::ui::conversation::check_compact_bar_asks_for_all_its_buttons();
         crate::ui::translation::check_height_follows_width();
         let context = gtk::glib::MainContext::default();
@@ -1522,6 +1538,7 @@ mod tests {
             crate::ui::calendar::checks::run().await;
             crate::ui::conversation::checks::metadata_preserves_disclosures().await;
             crate::ui::conversation::checks::menu_button_asks_for_the_menu().await;
+            crate::ui::conversation::checks::a_page_goes_nowhere_without_a_click().await;
             crate::ui::signature_paste::checks::a_paste_through_the_clipboard().await;
             other
                 .await
