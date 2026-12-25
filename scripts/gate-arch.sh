@@ -18,8 +18,8 @@
 # sample reminders. They run on a session bus of their own that can start no
 # services, so none of it reaches the desktop.
 #
-# Clippy here is newer than upstream's toolchain and reads needless_bool into
-# `if` blocks followed by a `#[cfg(windows)]` branch, so that lint is allowed.
+# Clippy runs from the Rust version Cargo.toml names, since a newer one adds
+# lints that upstream's code does not pass yet. Tests build with the default.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -82,7 +82,11 @@ XML
 
 GDK_BACKEND=x11 "${run[@]}" dbus-run-session --config-file="$bus" -- \
     xvfb-run -a cargo test "${scope[@]}"
-"${run[@]}" cargo clippy "${scope[@]}" --all-targets -- -D warnings -A clippy::needless_bool
+rust=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
+if ! cargo "+$rust" clippy --version >/dev/null 2>&1; then
+    rustup toolchain install "$rust" --profile minimal --component clippy
+fi
+"${run[@]}" cargo "+$rust" clippy "${scope[@]}" --all-targets -- -D warnings
 if $ui; then
     copy=scripts/a11y-names.arch.sh
     sed 's#/usr/libexec/#/usr/lib/#' scripts/a11y-names.sh >"$copy"
