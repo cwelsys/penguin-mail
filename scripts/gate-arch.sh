@@ -14,6 +14,10 @@
 # The OAuth clients .envrc exports would make the sign-in tests find a client
 # in the environment where they expect none, so the gate runs without them.
 #
+# Tests that need a home folder of their own move HOME. An exported
+# XDG_CONFIG_HOME or its like would win over that and send them to the real
+# folders, so the gate runs without those too.
+#
 # The app's tests build the whole app over the demo store, which posts its
 # sample reminders. They run on a session bus of their own that can start no
 # services, so none of it reaches the desktop.
@@ -39,6 +43,7 @@ done
 
 unset DOCKER_HOST
 unset PENGUIN_MAIL_GOOGLE_CLIENT_ID PENGUIN_MAIL_GOOGLE_CLIENT_SECRET PENGUIN_MAIL_MICROSOFT_CLIENT_ID
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
 export DOCKER_CONTEXT=default
 run=(nice -n 19 ionice -c2 -n7)
 
