@@ -6,12 +6,13 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use gtk::{gdk, glib};
+use mailrs_client::compose::pictures;
 use mailrs_client::richtext::BlockKind;
 use mailrs_client::settings::ComposeFormat;
 
 use super::{Editor, Held, richbuffer, wrap_selection};
+use crate::ui::composer::Composer;
 use crate::ui::composer::clipboard::offers_image;
-use crate::ui::composer::{Composer, pictures};
 
 /// The address `text` is, when it is one web or mail address and nothing
 /// else.

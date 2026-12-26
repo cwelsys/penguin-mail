@@ -31,7 +31,7 @@ pub(super) fn the_message_pane_keeps_its_width_between_messages(win: &MainWindow
     pane.loading_thread(Target::thread(1, "d"));
     assert_eq!(width(), open, "while the next message loads");
     pane.show(opened("d"), false);
-    pane.show_many(2, true, false, false, false);
+    pane.show_many(&mailrs_client::listing::selected::many(&[], true));
     assert_eq!(width(), open, "with several selected");
     pane.clear();
     assert!(width() < open, "with nothing open and nothing on its way");
