@@ -2258,7 +2258,7 @@ msgid "Request Read Receipt"
 msgstr "Poproś o potwierdzenie przeczytania"
 
 #: app/src/ui/composer/mod.rs:455 app/src/ui/composer/mod.rs:816
-#: app/src/ui/composer/mod.rs:1877 app/src/ui/contact_card.rs:170
+#: app/src/ui/composer/mod.rs:1877 app/src/ui/contact_card.rs:167
 #: app/src/ui/contacts/person.rs:300 app/src/ui/contacts/person.rs:305
 #: app/src/ui/contacts/person.rs:308 app/src/ui/thread_list.rs:667
 msgid "New Message"
@@ -2632,27 +2632,27 @@ msgstr "Ignoruj"
 msgid "Contact"
 msgstr "Kontakt"
 
-#: app/src/ui/contact_card.rs:115
+#: app/src/ui/contact_card.rs:112
 msgid "Email"
 msgstr "E-mail"
 
-#: app/src/ui/contact_card.rs:117
+#: app/src/ui/contact_card.rs:114
 msgid "Other email"
 msgstr "Inny e-mail"
 
-#: app/src/ui/contact_card.rs:140
+#: app/src/ui/contact_card.rs:137
 msgid "Phone"
 msgstr "Telefon"
 
-#: app/src/ui/contact_card.rs:182 app/src/ui/sidebar.rs:1762
+#: app/src/ui/contact_card.rs:179 app/src/ui/sidebar.rs:1762
 msgid "Remove from VIPs"
 msgstr "Usuń z VIP-ów"
 
-#: app/src/ui/contact_card.rs:184
+#: app/src/ui/contact_card.rs:181
 msgid "Add to VIPs"
 msgstr "Dodaj do VIP-ów"
 
-#: app/src/ui/contact_card.rs:197 app/src/ui/contacts/person.rs:273
+#: app/src/ui/contact_card.rs:194 app/src/ui/contacts/person.rs:273
 #: app/src/ui/contacts/person.rs:851
 msgid "All Their Mail"
 msgstr "Cała poczta tej osoby"
@@ -2807,35 +2807,35 @@ msgstr "Wszystkie rozmowy z tą osobą"
 msgid "New Message (C)"
 msgstr "Nowa wiadomość (C)"
 
-#: app/src/ui/contacts/photo.rs:38
+#: app/src/ui/contacts/photo.rs:37
 msgid "Choose Contact Photo"
 msgstr "Wybierz zdjęcie kontaktu"
 
-#: app/src/ui/contacts/photo.rs:88
+#: app/src/ui/contacts/photo.rs:87
 msgid "Crop Photo"
 msgstr "Przytnij zdjęcie"
 
-#: app/src/ui/contacts/photo.rs:113
+#: app/src/ui/contacts/photo.rs:112
 msgid "Zoom"
 msgstr "Zoom"
 
-#: app/src/ui/contacts/photo.rs:114
+#: app/src/ui/contacts/photo.rs:113
 msgid "Horizontal Position"
 msgstr "Położenie w poziomie"
 
-#: app/src/ui/contacts/photo.rs:115
+#: app/src/ui/contacts/photo.rs:114
 msgid "Vertical Position"
 msgstr "Położenie w pionie"
 
-#: app/src/ui/contacts/photo.rs:162
+#: app/src/ui/contacts/photo.rs:161
 msgid "Use Photo"
 msgstr "Użyj zdjęcia"
 
-#: app/src/ui/contacts/photo.rs:191
+#: app/src/ui/contacts/photo.rs:190
 msgid "Contact Photo"
 msgstr "Zdjęcie kontaktu"
 
-#: app/src/ui/contacts/photo.rs:203
+#: app/src/ui/contacts/photo.rs:202
 msgid "Could Not Open Photo"
 msgstr "Nie udało się otworzyć zdjęcia"
 
@@ -6191,10 +6191,6 @@ msgstr ""
 msgid "Remove Anyway"
 msgstr "Usuń mimo to"
 
-#: app/src/ui/window.rs:3607
-msgid "Removed {account}"
-msgstr "Usunięto konto {account}"
-
 #: app/src/ui/window.rs:3609
 msgid "Could not remove {account}: {reason}"
 msgstr "Nie udało się usunąć konta {account}: {reason}"
@@ -6260,7 +6256,7 @@ msgstr "Najpierw otwórz wiadomość od tej osoby"
 msgid "Penguin Mail shows the new language after a restart"
 msgstr "Penguin Mail pokaże nowy język po ponownym uruchomieniu"
 
-#: app/src/ui/window.rs:4942 app/src/update/mod.rs:76
+#: app/src/ui/window.rs:4942 app/src/update/mod.rs:78
 msgid "Restart"
 msgstr "Uruchom ponownie"
 
@@ -6471,7 +6467,7 @@ msgstr ""
 msgid "Always"
 msgstr "Zawsze"
 
-#: app/src/ui/window/images.rs:176
+#: app/src/ui/window/images.rs:178
 msgid "Could not remember that sender: {reason}"
 msgstr "Nie udało się zapamiętać nadawcy: {reason}"
 
@@ -6624,23 +6620,23 @@ msgstr "Skopiowano link bez śledzenia"
 msgid "Show Event"
 msgstr "Pokaż wydarzenie"
 
-#: app/src/update/mod.rs:65 app/src/update/mod.rs:144 app/src/update/mod.rs:156
+#: app/src/update/mod.rs:67 app/src/update/mod.rs:146 app/src/update/mod.rs:158
 msgid "Install"
 msgstr "Zainstaluj"
 
-#: app/src/update/mod.rs:69
+#: app/src/update/mod.rs:71
 msgid "Installing Penguin Mail {version}"
 msgstr "Instalowanie Penguin Mail {version}"
 
-#: app/src/update/mod.rs:75
+#: app/src/update/mod.rs:77
 msgid "Restart to finish updating"
 msgstr "Uruchom ponownie, aby dokończyć aktualizację"
 
-#: app/src/update/mod.rs:80
+#: app/src/update/mod.rs:82
 msgid "Show Log"
 msgstr "Pokaż dziennik"
 
-#: app/src/update/mod.rs:143 app/src/update/mod.rs:154
+#: app/src/update/mod.rs:145 app/src/update/mod.rs:156
 msgid "Install it now, or later from the tray."
 msgstr "Zainstaluj teraz lub później z zasobnika."
 
@@ -7730,75 +7726,75 @@ msgstr "Dokończ logowanie w Microsoft i wróć tutaj."
 msgid "Canceled."
 msgstr "Anulowano."
 
-#: client/src/assistant.rs:230
+#: client/src/assistant.rs:225
 msgid "The assistant is off. Choose a model in Preferences."
 msgstr "Asystent jest wyłączony. Wybierz model w preferencjach."
 
-#: client/src/assistant.rs:232
+#: client/src/assistant.rs:227
 msgid "Translation has no model. Choose one in Preferences, on the AI page."
 msgstr ""
 "Nie wybrano modelu do tłumaczenia. Wybierz go na stronie SI w Preferencjach."
 
-#: client/src/assistant.rs:235
+#: client/src/assistant.rs:230
 msgid "Unsubscribing has no model. Choose one in Preferences, on the AI page."
 msgstr ""
 "Nie wybrano modelu do rezygnowania z subskrypcji. Wybierz go na stronie SI w "
 "Preferencjach."
 
-#: client/src/assistant.rs:238
+#: client/src/assistant.rs:233
 msgid ""
 "Reading bookings has no model. Choose one in Preferences, on the AI page."
 msgstr ""
 "Nie wybrano modelu do czytania rezerwacji. Wybierz go na stronie SI w "
 "Preferencjach."
 
-#: client/src/assistant.rs:244
+#: client/src/assistant.rs:239
 msgid "Choose a model for the local server in Preferences."
 msgstr "Wybierz model dla lokalnego serwera w preferencjach."
 
-#: client/src/assistant.rs:256
+#: client/src/assistant.rs:251
 msgid "Add an Anthropic API key in Preferences."
 msgstr "Dodaj klucz API Anthropic w preferencjach."
 
-#: client/src/assistant.rs:263 client/src/assistant.rs:286
+#: client/src/assistant.rs:258 client/src/assistant.rs:281
 msgid "Choose a model for {provider} in Preferences."
 msgstr "Wybierz model dla {provider} w Preferencjach."
 
-#: client/src/assistant.rs:271
+#: client/src/assistant.rs:266
 msgid "Add a {provider} API key in Preferences."
 msgstr "Dodaj klucz API {provider} w Preferencjach."
 
-#: client/src/assistant.rs:292
+#: client/src/assistant.rs:287
 msgid "{tool} is not installed. Install it and sign in, then try again."
 msgstr ""
 "Nie zainstalowano {tool}. Zainstaluj go, zaloguj się i spróbuj ponownie."
 
-#: client/src/assistant.rs:370
+#: client/src/assistant.rs:365
 msgid ""
 "Copy Claude Code into the snap's common folder and sign in inside the snap."
 msgstr ""
 "Skopiuj Claude Code do wspólnego katalogu pakietu snap i zaloguj się "
 "wewnątrz pakietu."
 
-#: client/src/assistant.rs:372
+#: client/src/assistant.rs:367
 msgid "Claude Code is not installed. Install it and sign in, then try again."
 msgstr ""
 "Claude Code nie jest zainstalowany. Zainstaluj go i zaloguj się, a następnie "
 "spróbuj ponownie."
 
-#: client/src/assistant.rs:386 client/src/assistant/words.rs:59
+#: client/src/assistant.rs:381 client/src/assistant/words.rs:59
 msgid "Summarize this conversation"
 msgstr "Podsumuj tę rozmowę"
 
-#: client/src/assistant.rs:387 client/src/assistant/words.rs:64
+#: client/src/assistant.rs:382 client/src/assistant/words.rs:64
 msgid "Explain this conversation"
 msgstr "Wyjaśnij tę rozmowę"
 
-#: client/src/assistant.rs:420
+#: client/src/assistant.rs:415
 msgid "Wait for the conversation to finish loading, then try again."
 msgstr "Poczekaj na zakończenie wczytywania rozmowy i spróbuj ponownie."
 
-#: client/src/assistant.rs:445
+#: client/src/assistant.rs:440
 msgid "This message's headers are too large to analyze."
 msgstr "Nagłówki tej wiadomości są zbyt duże do analizy."
 
@@ -8989,21 +8985,21 @@ msgstr ""
 msgid "Changes apply to your next question."
 msgstr "Zmiany obowiązują od następnego pytania."
 
-#: client/src/attachments.rs:244
+#: client/src/attachments.rs:250
 msgid "Saving {count} attachment…"
 msgid_plural "Saving {count} attachments…"
 msgstr[0] "Zapisywanie {count} załącznika…"
 msgstr[1] "Zapisywanie {count} załączników…"
 msgstr[2] "Zapisywanie {count} załączników…"
 
-#: client/src/attachments.rs:260
+#: client/src/attachments.rs:266
 msgid "Saved {count} attachment to {folder}"
 msgid_plural "Saved {count} attachments to {folder}"
 msgstr[0] "Zapisano {count} załącznik w {folder}"
 msgstr[1] "Zapisano {count} załączniki w {folder}"
 msgstr[2] "Zapisano {count} załączników w {folder}"
 
-#: client/src/attachments.rs:267
+#: client/src/attachments.rs:273
 msgid "Saved {count} to {folder}. Could not save {files}"
 msgstr "Zapisano {count} w {folder}. Nie udało się zapisać {files}"
 
@@ -10333,74 +10329,74 @@ msgstr[0] "{count} załącznik"
 msgstr[1] "{count} załączniki"
 msgstr[2] "{count} załączników"
 
-#: client/src/compose.rs:428
+#: client/src/compose.rs:430
 msgid "{files}  ·  {size}"
 msgstr "{files}  ·  {size}"
 
-#: client/src/compose.rs:435
+#: client/src/compose.rs:437
 msgid "Quoted text removed"
 msgstr "Usunięto cytowany tekst"
 
-#: client/src/compose.rs:496
+#: client/src/compose.rs:498
 msgid "Forwarded message removed"
 msgstr "Usunięto przekazaną wiadomość"
 
-#: client/src/compose.rs:786
+#: client/src/compose.rs:788
 msgid "Replies to this message go to {address}, not to {sender}."
 msgstr ""
 "Odpowiedzi na tę wiadomość trafią na adres {address}, a nie do {sender}."
 
-#: client/src/compose.rs:844 client/src/compose.rs:4897
+#: client/src/compose.rs:846 client/src/compose.rs:5969
 msgid "Add at least one recipient."
 msgstr "Dodaj co najmniej jednego odbiorcę."
 
-#: client/src/compose.rs:853
+#: client/src/compose.rs:855
 msgid "“{address}” is not an email address."
 msgstr "„{address}” nie jest adresem e-mail."
 
-#: client/src/compose.rs:1132
+#: client/src/compose.rs:1143
 msgid "Attachment Missing?"
 msgstr "Brakuje załącznika?"
 
-#: client/src/compose.rs:1134
+#: client/src/compose.rs:1145
 msgid "The message says “{sentence}” and carries no file."
 msgstr "Wiadomość zawiera zdanie „{sentence}”, ale nie ma załączonego pliku."
 
-#: client/src/compose.rs:1137
+#: client/src/compose.rs:1148
 msgid "Add Attachment"
 msgstr "Dodaj załącznik"
 
-#: client/src/compose.rs:1138
+#: client/src/compose.rs:1149
 msgid "Send Anyway"
 msgstr "Wyślij mimo to"
 
-#: client/src/compose.rs:1146
+#: client/src/compose.rs:1157
 msgid "Send Without Encryption?"
 msgstr "Wysłać bez szyfrowania?"
 
-#: client/src/compose.rs:1148
+#: client/src/compose.rs:1159
 msgid "This message was to go out encrypted, and it cannot be. {reason}"
 msgstr ""
 "Ta wiadomość miała zostać wysłana w postaci zaszyfrowanej, ale nie jest to "
 "możliwe. {reason}"
 
-#: client/src/compose.rs:1152
+#: client/src/compose.rs:1163
 msgid "Send Readable"
 msgstr "Wyślij bez szyfrowania"
 
-#: client/src/compose.rs:1661
+#: client/src/compose.rs:2048
 msgid "On {date}, {sender} wrote:"
 msgstr "Dnia {date}, {sender} pisze:"
 
-#: client/src/compose.rs:1667
+#: client/src/compose.rs:2054
 msgid "{sender} wrote:"
 msgstr "{sender} pisze:"
 
-#: client/src/compose.rs:2081
+#: client/src/compose.rs:2591
 msgid "Penguin Mail could not put the message together."
 msgstr "Penguin Mail nie mógł złożyć wiadomości."
 
-#: client/src/compose.rs:2105
+#: client/src/compose.rs:2615
 msgid "The list did not give one address to write to."
 msgstr "Lista nie podała jednego adresu do napisania wiadomości."
 
@@ -11193,7 +11189,7 @@ msgstr "Organizacja {value}"
 msgid "Phone {value}"
 msgstr "Telefon {value}"
 
-#: client/src/core.rs:271
+#: client/src/core.rs:275
 msgid ""
 "Another copy of Penguin Mail, or penguin-mail-cli sync, is syncing your "
 "mail. Stop it, then open Penguin Mail again."
@@ -11201,39 +11197,49 @@ msgstr ""
 "Inna kopia Penguin Mail lub penguin-mail-cli sync synchronizuje pocztę. "
 "Zatrzymaj ją, a następnie otwórz ponownie Penguin Mail."
 
-#: client/src/core.rs:283
+#: client/src/core.rs:287
 msgid "Penguin Mail could not update its mail store, and kept the old one."
 msgstr ""
 "Penguin Mail nie mógł zaktualizować magazynu poczty i zachował poprzedni."
 
-#: client/src/core.rs:1179 client/src/core.rs:1249 client/src/core.rs:1322
-#: client/src/core.rs:1478 client/src/core.rs:1501 client/src/core.rs:1551
-#: client/src/core.rs:1603 client/src/core.rs:1699 client/src/core.rs:2009
+#: client/src/core.rs:1183 client/src/core.rs:1253 client/src/core.rs:1326
+#: client/src/core.rs:1482 client/src/core.rs:1505 client/src/core.rs:1555
+#: client/src/core.rs:1607 client/src/core.rs:1703 client/src/core.rs:2013
 msgid "Demo mode cannot add real accounts."
 msgstr "W trybie demonstracyjnym nie można dodawać prawdziwych kont."
 
-#: client/src/core.rs:1905 client/src/core.rs:1954
+#: client/src/core.rs:1909 client/src/core.rs:1958
 msgid "This account keeps no password a calendar or contacts server takes."
 msgstr ""
 "To konto nie przechowuje hasła akceptowanego przez serwer kalendarza lub "
 "kontaktów."
 
-#: client/src/core.rs:2075
+#: client/src/core.rs:2079
 msgid ""
 "Remove this account's shared mailboxes before removing its sign-in account."
 msgstr ""
 "Usuń udostępnione skrzynki tego konta przed usunięciem konta używanego do "
 "logowania."
 
-#: client/src/core.rs:2269 client/src/core.rs:2366
+#: client/src/core.rs:2137
+msgid "Removed {account}"
+msgstr "Usunięto konto {account}"
+
+#: client/src/core.rs:2139
+msgid "Removed {account}, but could not delete its saved sign-in: {reason}"
+msgstr ""
+"Usunięto konto {account}, ale nie udało się usunąć zapisanych danych "
+"logowania: {reason}"
+
+#: client/src/core.rs:2302 client/src/core.rs:2399
 msgid "The demo cannot switch accounts."
 msgstr "W trybie demonstracyjnym nie można przełączać kont."
 
-#: client/src/core.rs:2323
+#: client/src/core.rs:2356
 msgid "The demo cannot connect a calendar."
 msgstr "W trybie demonstracyjnym nie można połączyć kalendarza."
 
-#: client/src/core.rs:2386
+#: client/src/core.rs:2419
 msgid "Gave up waiting for the browser after five minutes."
 msgstr "Przerwano oczekiwanie na przeglądarkę po pięciu minutach."
 
@@ -16869,11 +16875,11 @@ msgstr "Przeniesiono „{title}” na {date}"
 msgid "%-d %B %Y"
 msgstr "%-d %B %Y"
 
-#: client/src/templates.rs:228
+#: client/src/templates.rs:244
 msgid "Template saved without its pictures"
 msgstr "Szablon zapisany bez obrazów"
 
-#: client/src/templates.rs:229
+#: client/src/templates.rs:245
 msgid "Template saved"
 msgstr "Zapisano szablon"
 
@@ -17110,11 +17116,11 @@ msgstr "widok został zamknięty"
 msgid "the plan would type something other than the address"
 msgstr "plan wpisałby coś innego niż adres"
 
-#: client/src/update/mac_install.rs:100
+#: client/src/update/mac_install.rs:101
 msgid "This release has no app for this Mac."
 msgstr "To wydanie nie zawiera aplikacji dla tego Maca."
 
-#: client/src/update/mac_install.rs:105
+#: client/src/update/mac_install.rs:106
 msgid ""
 "Penguin Mail cannot change the folder it is in. Download the release from "
 "its page instead."
@@ -17122,69 +17128,75 @@ msgstr ""
 "Penguin Mail nie może zmienić folderu, w którym się znajduje. Zamiast tego "
 "pobierz wydanie z jego strony."
 
-#: client/src/update/mac_install.rs:335
-msgid "The download does not hold a Penguin Mail that runs on this Mac."
-msgstr ""
-"Pobrany plik nie zawiera programu Penguin Mail, który działa na tym Macu."
-
-#: client/src/update/mod.rs:137
-msgid "Penguin Mail {version} is up to date"
-msgstr "Penguin Mail {version} jest aktualny"
-
-#: client/src/update/mod.rs:149
-msgid "Could not reach GitHub to check for updates"
-msgstr "Nie udało się połączyć z GitHubem, aby sprawdzić aktualizacje"
-
-#: client/src/update/mod.rs:173
-msgid "Installing Update…"
-msgstr "Instalowanie aktualizacji…"
-
-#: client/src/update/mod.rs:174 client/src/update/mod.rs:222
-msgid "Restart to Update"
-msgstr "Uruchom ponownie, aby zaktualizować"
-
-#: client/src/update/mod.rs:175
-msgid "Show Update Log"
-msgstr "Pokaż dziennik aktualizacji"
-
-#: client/src/update/mod.rs:176
-msgid "Checking for Updates…"
-msgstr "Sprawdzanie aktualizacji…"
-
-#: client/src/update/mod.rs:201
-msgid "Penguin Mail is up to date"
-msgstr "Penguin Mail jest aktualny"
-
-#: client/src/update/mod.rs:203
+#: client/src/update/mac_install.rs:299 client/src/update/mac_install.rs:829
 msgid "Could not reach GitHub. Check your connection and try again."
 msgstr ""
 "Nie udało się połączyć z GitHubem. Sprawdź połączenie i spróbuj ponownie."
 
-#: client/src/update/mod.rs:206
+#: client/src/update/mac_install.rs:305
+msgid "Could not save the update. Check that your disk has room and try again."
+msgstr ""
+"Nie udało się zapisać aktualizacji. Sprawdź, czy na dysku jest miejsce, i "
+"spróbuj ponownie."
+
+#: client/src/update/mac_install.rs:364
+msgid "The download does not hold a Penguin Mail that runs on this Mac."
+msgstr ""
+"Pobrany plik nie zawiera programu Penguin Mail, który działa na tym Macu."
+
+#: client/src/update/mod.rs:153
+msgid "Penguin Mail {version} is up to date"
+msgstr "Penguin Mail {version} jest aktualny"
+
+#: client/src/update/mod.rs:165
+msgid "Could not reach GitHub to check for updates"
+msgstr "Nie udało się połączyć z GitHubem, aby sprawdzić aktualizacje"
+
+#: client/src/update/mod.rs:189
+msgid "Installing Update…"
+msgstr "Instalowanie aktualizacji…"
+
+#: client/src/update/mod.rs:190 client/src/update/mod.rs:239
+msgid "Restart to Update"
+msgstr "Uruchom ponownie, aby zaktualizować"
+
+#: client/src/update/mod.rs:191
+msgid "Show Update Log"
+msgstr "Pokaż dziennik aktualizacji"
+
+#: client/src/update/mod.rs:192
+msgid "Checking for Updates…"
+msgstr "Sprawdzanie aktualizacji…"
+
+#: client/src/update/mod.rs:217
+msgid "Penguin Mail is up to date"
+msgstr "Penguin Mail jest aktualny"
+
+#: client/src/update/mod.rs:222
 msgid "Install {version}"
 msgstr "Zainstaluj {version}"
 
-#: client/src/update/mod.rs:209
+#: client/src/update/mod.rs:225
 msgid "Version {version} is available"
 msgstr "Dostępna jest wersja {version}"
 
-#: client/src/update/mod.rs:214
+#: client/src/update/mod.rs:231
 msgid "Installing…"
 msgstr "Instalowanie…"
 
-#: client/src/update/mod.rs:217
+#: client/src/update/mod.rs:234
 msgid "Installing version {version}"
 msgstr "Instalowanie wersji {version}"
 
-#: client/src/update/mod.rs:225
+#: client/src/update/mod.rs:242
 msgid "Version {version} is installed"
 msgstr "Wersja {version} została zainstalowana"
 
-#: client/src/update/mod.rs:250
+#: client/src/update/mod.rs:267
 msgid "The update to {version} failed"
 msgstr "Aktualizacja do wersji {version} nie powiodła się"
 
-#: client/src/update/mod.rs:259
+#: client/src/update/mod.rs:276
 msgid ""
 "The update to {version} failed after it had changed how your mail is stored. "
 "Some of what it saved may not show until {version} is installed again."
@@ -17193,13 +17205,25 @@ msgstr ""
 "sposób przechowywania poczty. Część zapisanych przez nią danych może się nie "
 "wyświetlać, dopóki wersja {version} nie zostanie zainstalowana ponownie."
 
-#: client/src/update/mod.rs:269
+#: client/src/update/mod.rs:286
 msgid "Go Back to {version}"
 msgstr "Wróć do wersji {version}"
 
-#: client/src/update/mod.rs:274
+#: client/src/update/mod.rs:291
 msgid "Penguin Mail {version} is available"
 msgstr "Dostępny jest Penguin Mail {version}"
+
+#: client/src/update/mod.rs:296
+msgid "The preview has ended"
+msgstr "Wersja próbna się zakończyła"
+
+#: client/src/update/mod.rs:303
+msgid ""
+"The preview has ended: this app is now Penguin Mail. Download version "
+"{version} from the release page. Your mail and settings stay."
+msgstr ""
+"Wersja próbna się zakończyła: ta aplikacja to teraz Penguin Mail. Pobierz "
+"wersję {version} ze strony wydania. Twoja poczta i ustawienia pozostaną."
 
 #: client/src/update/signature.rs:19
 msgid "This release has no signature, so Penguin Mail will not install it."
@@ -17212,6 +17236,18 @@ msgid ""
 msgstr ""
 "To wydanie nie jest podpisane kluczem Penguin Mail, więc Penguin Mail go nie "
 "zainstaluje."
+
+#: client/src/update/signature.rs:43
+msgid "This release has no checksum for {file}."
+msgstr "To wydanie nie ma sumy kontrolnej dla pliku {file}."
+
+#: client/src/update/signature.rs:49
+msgid "Could not read the download: {reason}"
+msgstr "Nie udało się odczytać pobranego pliku: {reason}"
+
+#: client/src/update/signature.rs:61
+msgid "{file} does not match its checksum."
+msgstr "Plik {file} nie zgadza się ze swoją sumą kontrolną."
 
 #: domain/src/booking/calendar.rs:52
 msgid "Reference {code}"
@@ -17544,18 +17580,196 @@ msgstr "Tę kopię aktualizuje Homebrew"
 msgid "The new version could not take over, so this one stays."
 msgstr "Nowa wersja nie mogła przejąć działania, więc zostaje ta."
 
-#: ffi/src/update.rs:293
+#: ffi/src/update.rs:305
 msgid "Penguin Mail restarts once your mail is sent"
 msgstr "Penguin Mail uruchomi się ponownie po wysłaniu poczty"
 
-#: ffi/src/update.rs:296
+#: ffi/src/update.rs:308
 msgid "Finish or close the open form first, then restart"
 msgstr ""
 "Najpierw dokończ lub zamknij otwarty formularz, a potem uruchom ponownie"
 
-#: ffi/src/update.rs:355
+#: ffi/src/update.rs:369
+msgid "Click to see how to get Penguin Mail."
+msgstr "Kliknij, aby zobaczyć, jak pobrać Penguin Mail."
+
+#: ffi/src/update.rs:373
 msgid "Click to see it and install it."
 msgstr "Kliknij, aby ją zobaczyć i zainstalować."
+
+#: macos/Sources/PenguinMailApp/MenuBar.swift:53
+msgid "Redo"
+msgstr "Ponów"
+
+#: macos/Sources/PenguinMailApp/MenuBar.swift:114
+msgid "Card"
+msgstr "Wizytówka"
+
+#: macos/Sources/PenguinMailApp/MenuBar.swift:121
+msgid "Mailbox"
+msgstr "Skrzynka"
+
+#: macos/Sources/PenguinMailUI/About/AboutView.swift:114
+msgid "Open Release Page"
+msgstr "Otwórz stronę wydania"
+
+#: macos/Sources/PenguinMailUI/Assistant/AssistantPane.swift:54
+msgid "Open this link?"
+msgstr "Otworzyć ten odnośnik?"
+
+#: macos/Sources/PenguinMailUI/Assistant/ModelMenu.swift:52
+msgid "Manage in Settings"
+msgstr "Zarządzaj w Preferencjach"
+
+#: macos/Sources/PenguinMailUI/Calendar/GoToDateSheet.swift:21
+msgid "Go"
+msgstr "Przejdź"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:190
+msgid "Bcc Address Field"
+msgstr "Pole adresu UDW"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:193
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:195
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:196
+msgid "Header Fields"
+msgstr "Pola nagłówka"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:201
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:21
+#: macos/Sources/PenguinMailUI/Settings/SignatureEditor.swift:25
+msgid "Bold"
+msgstr "Pogrubienie"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:202
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:22
+#: macos/Sources/PenguinMailUI/Settings/SignatureEditor.swift:26
+msgid "Italic"
+msgstr "Kursywa"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:234
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:237
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:238
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:37
+msgid "Bulleted List"
+msgstr "Lista punktowana"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:242
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:245
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:246
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:38
+msgid "Numbered List"
+msgstr "Lista numerowana"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:254
+msgid "To:"
+msgstr "Do:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:267
+msgid "Cc:"
+msgstr "DW:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:271
+msgid "Bcc:"
+msgstr "UDW:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:275
+msgid "Subject:"
+msgstr "Temat:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:280
+msgid "From:"
+msgstr "Od:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:363
+msgid "Remove Link"
+msgstr "Usuń odnośnik"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:28
+msgid "Strikethrough"
+msgstr "Przekreślenie"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:29
+msgid "Code"
+msgstr "Kod"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:39
+msgid "Increase Quote Level"
+msgstr "Zwiększ poziom cytatu"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:40
+msgid "Decrease Quote Level"
+msgstr "Zmniejsz poziom cytatu"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:221
+msgid "Paragraph Style"
+msgstr "Styl akapitu"
+
+#: macos/Sources/PenguinMailUI/Compose/RecipientField.swift:235
+msgid "Press Delete to remove"
+msgstr "Naciśnij Delete, aby usunąć"
+
+#: macos/Sources/PenguinMailUI/Compose/SendLaterSheet.swift:13
+msgid "Penguin Mail sends it at this time while it is running."
+msgstr "Penguin Mail wyśle ją o tej porze, jeśli będzie uruchomiony."
+
+#: macos/Sources/PenguinMailUI/Contacts/ContactsSidebar.swift:63
+msgid "Turn On Contacts"
+msgstr "Włącz kontakty"
+
+#: macos/Sources/PenguinMailUI/Contacts/ContactsSidebar.swift:67
+msgid "Turn Off Contacts…"
+msgstr "Wyłącz kontakty…"
+
+#: macos/Sources/PenguinMailUI/Contacts/PersonPage.swift:91
+msgid "Reading the key"
+msgstr "Odczytywanie klucza"
+
+#: macos/Sources/PenguinMailUI/Main/CategoryBar.swift:26
+msgid "Categories"
+msgstr "Kategorie"
+
+#: macos/Sources/PenguinMailUI/Main/LabelPicker.swift:166
+msgid "Create “{name}”"
+msgstr "Utwórz „{name}”"
+
+#: macos/Sources/PenguinMailUI/Main/SenderPopover.swift:50
+msgid "Show in Contacts"
+msgstr "Pokaż w Kontaktach"
+
+#: macos/Sources/PenguinMailUI/Main/Sidebar.swift:81
+msgid "Add Shared Mailbox…"
+msgstr "Dodaj udostępnioną skrzynkę…"
+
+#: macos/Sources/PenguinMailUI/Main/StorageBandView.swift:34
+#: macos/Sources/PenguinMailUI/Main/StorageBandView.swift:35
+msgid "Hide Storage Warning Until Next Launch"
+msgstr "Ukryj ostrzeżenie o miejscu do następnego uruchomienia"
+
+#: macos/Sources/PenguinMailUI/Settings/AccountsSettings.swift:336
+msgid "Edit Servers for {account}"
+msgstr "Edytuj serwery konta {account}"
+
+#: macos/Sources/PenguinMailUI/Settings/SpellingGroup.swift:55
+msgid "Words You Added"
+msgstr "Dodane przez Ciebie słowa"
+
+#: macos/Sources/PenguinMailUI/Settings/SpellingGroup.swift:67
+#: macos/Sources/PenguinMailUI/Settings/SpellingGroup.swift:68
+msgid "Forget {word}"
+msgstr "Zapomnij słowo {word}"
+
+#: macos/Sources/PenguinMailUI/Settings/StartupSection.swift:32
+msgid "Open System Settings"
+msgstr "Otwórz Ustawienia systemowe"
+
+#: macos/Sources/PenguinMailUI/Settings/StartupSection.swift:55
+msgid ""
+"macOS waits for you to allow Penguin Mail under Login Items in System "
+"Settings"
+msgstr ""
+"macOS czeka, aż zezwolisz na Penguin Mail w sekcji Rzeczy otwierane podczas "
+"logowania w Ustawieniach systemowych"
 
 #: sync/src/account/outbox.rs:111
 msgid "The message was sent, but Penguin Mail could not keep a copy in Sent."
@@ -18704,9 +18918,6 @@ msgstr "Przenieś do {folder}"
 #~ msgid "Could not read the file: {reason}"
 #~ msgstr "Nie udało się odczytać pliku: {reason}"
 
-#~ msgid "Hide Storage Warning Until Next Launch"
-#~ msgstr "Ukryj ostrzeżenie o miejscu do następnego uruchomienia"
-
 #~ msgid "Contrast"
 #~ msgstr "Kontrast"
 
@@ -18927,9 +19138,6 @@ msgstr "Przenieś do {folder}"
 #~ msgstr[0] "{count} konto Gmail potrzebuje nowego sposobu logowania"
 #~ msgstr[1] "{count} konta Gmail potrzebują nowego sposobu logowania"
 #~ msgstr[2] "{count} kont Gmail potrzebuje nowego sposobu logowania"
-
-#~ msgid "Press Delete to remove"
-#~ msgstr "Naciśnij Delete, aby usunąć"
 
 #~ msgid "Add {field}"
 #~ msgstr "Dodaj: {field}"

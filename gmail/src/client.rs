@@ -19,9 +19,11 @@ use crate::model::{
     AttachmentBody, Draft, DraftList, GmailFilter, HistoryList, LabelColor, LabelList, Message,
     MessagePage, Profile, RemoteLabel, SendAs, SendAsList, Thread, VacationSettings,
 };
-use crate::oauth::{AccessToken, Granted, LoopbackListener, OAuthClient, Pkce, random_token};
+use crate::oauth::{
+    AccessToken, Granted, LoopbackListener, OAuthClient, Pkce, client_to_send, random_token,
+};
 use crate::people::{self, ConnectionsPage, ContactFields, Person};
-use crate::{GmailError, OneClickError};
+use crate::GmailError;
 
 /// The largest JSON answer most calls take: label and message lists,
 /// metadata, history, contacts.
@@ -98,7 +100,7 @@ type GrantedHook = std::sync::Arc<dyn Fn(&Granted) + Send + Sync>;
 /// 40 seconds for.
 // shortcut: a stalled transfer waits this long, since reqwest reports no
 // progress on a request body; upgrade to a body stream that counts bytes.
-const BULK: Duration = Duration::from_secs(30 * 60);
+pub(crate) const BULK: Duration = Duration::from_secs(30 * 60);
 
 /// The HTTP client a [`GmailClient`] built with [`GmailClient::with_source`]
 /// sends through, with the OAuth client's limits ([`crate::oauth::http_client`]).
@@ -456,9 +458,9 @@ impl GmailClient {
     /// Sends a complete RFC 822 message. `thread_id` files a reply in its thread.
     pub async fn send(&self, raw: &[u8], thread_id: Option<&str>) -> Result<Message, GmailError> {
         let body = raw_message(raw, thread_id);
+        let http = client_to_send(self.http(), raw.len());
         self.call(cost::SEND, || {
-            self.http()
-                .post(self.url("messages/send"))
+            http.post(self.url("messages/send"))
                 .timeout(BULK)
                 .json(&body)
         })
@@ -482,11 +484,9 @@ impl GmailClient {
         if let Some(at) = at {
             body["internalDate"] = json!(at.to_string());
         }
+        let http = client_to_send(self.http(), raw.len());
         self.call(cost::INSERT, || {
-            self.http()
-                .post(self.url("messages"))
-                .timeout(BULK)
-                .json(&body)
+            http.post(self.url("messages")).timeout(BULK).json(&body)
         })
         .await
     }
@@ -497,11 +497,9 @@ impl GmailClient {
         thread_id: Option<&str>,
     ) -> Result<Draft, GmailError> {
         let body = json!({"message": raw_message(raw, thread_id)});
+        let http = client_to_send(self.http(), raw.len());
         self.call(cost::DRAFT_CREATE, || {
-            self.http()
-                .post(self.url("drafts"))
-                .timeout(BULK)
-                .json(&body)
+            http.post(self.url("drafts")).timeout(BULK).json(&body)
         })
         .await
     }
@@ -513,9 +511,9 @@ impl GmailClient {
         thread_id: Option<&str>,
     ) -> Result<Draft, GmailError> {
         let body = json!({"id": id, "message": raw_message(raw, thread_id)});
+        let http = client_to_send(self.http(), raw.len());
         self.call(cost::DRAFT_UPDATE, || {
-            self.http()
-                .put(self.url(&format!("drafts/{id}")))
+            http.put(self.url(&format!("drafts/{id}")))
                 .timeout(BULK)
                 .json(&body)
         })
@@ -973,10 +971,9 @@ impl GmailClient {
             .await?
         } else {
             let body = json!({"photoBytes":base64::engine::general_purpose::STANDARD.encode(photo),"personFields":people::PERSON_FIELDS});
+            let http = client_to_send(self.http(), photo.len());
             self.send_request(cost::CONTACT_WRITE, || {
-                self.http()
-                    .patch(format!("{base}:updateContactPhoto"))
-                    .json(&body)
+                http.patch(format!("{base}:updateContactPhoto")).json(&body)
             })
             .await?
         };
@@ -1423,34 +1420,6 @@ fn api_disabled(body: &str) -> Option<GmailError> {
         service: field("serviceTitle").or_else(|| field("service"))?,
         enable_url: field("activationUrl")?,
     })
-}
-
-/// Leaves a mailing list the RFC 8058 way: one POST to the list's https
-/// unsubscribe link. It is not a Gmail call, so it carries no token, and
-/// a failure names the list's server rather than Gmail.
-pub async fn one_click_unsubscribe(url: &str) -> Result<(), OneClickError> {
-    // A redirect would let the sender point the app at an address on the
-    // person's own network, so none is followed.
-    let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(20))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-        .map_err(|e| OneClickError::unreachable(url, e))?;
-    let response = client
-        .post(url)
-        .header("Content-Type", "application/x-www-form-urlencoded")
-        .body("List-Unsubscribe=One-Click")
-        .send()
-        .await
-        .map_err(|e| OneClickError::unreachable(url, e))?;
-    let status = response.status();
-    // 301 to 303 answer a post that was taken by naming a page to show, as
-    // many lists do. 307 and 308 ask for the post again somewhere else.
-    if status.is_success() || matches!(status.as_u16(), 301..=303) {
-        Ok(())
-    } else {
-        Err(OneClickError::refused(url, status.as_u16()))
-    }
 }
 
 /// The result of a completed consent flow.

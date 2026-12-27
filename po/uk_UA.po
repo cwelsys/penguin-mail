@@ -2261,7 +2261,7 @@ msgid "Request Read Receipt"
 msgstr "Запитати підтвердження прочитання"
 
 #: app/src/ui/composer/mod.rs:455 app/src/ui/composer/mod.rs:816
-#: app/src/ui/composer/mod.rs:1877 app/src/ui/contact_card.rs:170
+#: app/src/ui/composer/mod.rs:1877 app/src/ui/contact_card.rs:167
 #: app/src/ui/contacts/person.rs:300 app/src/ui/contacts/person.rs:305
 #: app/src/ui/contacts/person.rs:308 app/src/ui/thread_list.rs:667
 msgid "New Message"
@@ -2637,27 +2637,27 @@ msgstr "Пропустити"
 msgid "Contact"
 msgstr "Контакт"
 
-#: app/src/ui/contact_card.rs:115
+#: app/src/ui/contact_card.rs:112
 msgid "Email"
 msgstr "Ел. пошта"
 
-#: app/src/ui/contact_card.rs:117
+#: app/src/ui/contact_card.rs:114
 msgid "Other email"
 msgstr "Інша ел. пошта"
 
-#: app/src/ui/contact_card.rs:140
+#: app/src/ui/contact_card.rs:137
 msgid "Phone"
 msgstr "Телефон"
 
-#: app/src/ui/contact_card.rs:182 app/src/ui/sidebar.rs:1762
+#: app/src/ui/contact_card.rs:179 app/src/ui/sidebar.rs:1762
 msgid "Remove from VIPs"
 msgstr "Прибрати з VIP-контактів"
 
-#: app/src/ui/contact_card.rs:184
+#: app/src/ui/contact_card.rs:181
 msgid "Add to VIPs"
 msgstr "Додати до VIP-контактів"
 
-#: app/src/ui/contact_card.rs:197 app/src/ui/contacts/person.rs:273
+#: app/src/ui/contact_card.rs:194 app/src/ui/contacts/person.rs:273
 #: app/src/ui/contacts/person.rs:851
 msgid "All Their Mail"
 msgstr "Уся пошта від контакту"
@@ -2812,35 +2812,35 @@ msgstr "Усе листування з цією людиною"
 msgid "New Message (C)"
 msgstr "Нове повідомлення (C)"
 
-#: app/src/ui/contacts/photo.rs:38
+#: app/src/ui/contacts/photo.rs:37
 msgid "Choose Contact Photo"
 msgstr "Вибрати фото контакту"
 
-#: app/src/ui/contacts/photo.rs:88
+#: app/src/ui/contacts/photo.rs:87
 msgid "Crop Photo"
 msgstr "Обрізати фото"
 
-#: app/src/ui/contacts/photo.rs:113
+#: app/src/ui/contacts/photo.rs:112
 msgid "Zoom"
 msgstr "Zoom"
 
-#: app/src/ui/contacts/photo.rs:114
+#: app/src/ui/contacts/photo.rs:113
 msgid "Horizontal Position"
 msgstr "Положення по горизонталі"
 
-#: app/src/ui/contacts/photo.rs:115
+#: app/src/ui/contacts/photo.rs:114
 msgid "Vertical Position"
 msgstr "Положення по вертикалі"
 
-#: app/src/ui/contacts/photo.rs:162
+#: app/src/ui/contacts/photo.rs:161
 msgid "Use Photo"
 msgstr "Використати фото"
 
-#: app/src/ui/contacts/photo.rs:191
+#: app/src/ui/contacts/photo.rs:190
 msgid "Contact Photo"
 msgstr "Фото контакту"
 
-#: app/src/ui/contacts/photo.rs:203
+#: app/src/ui/contacts/photo.rs:202
 msgid "Could Not Open Photo"
 msgstr "Не вдалося відкрити фото"
 
@@ -6204,10 +6204,6 @@ msgstr ""
 msgid "Remove Anyway"
 msgstr "Усе одно прибрати"
 
-#: app/src/ui/window.rs:3607
-msgid "Removed {account}"
-msgstr "{account} прибрано"
-
 #: app/src/ui/window.rs:3609
 msgid "Could not remove {account}: {reason}"
 msgstr "Не вдалося прибрати {account}: {reason}"
@@ -6273,7 +6269,7 @@ msgstr "Спочатку відкрийте повідомлення від ці
 msgid "Penguin Mail shows the new language after a restart"
 msgstr "Penguin Mail покаже нову мову після перезапуску"
 
-#: app/src/ui/window.rs:4942 app/src/update/mod.rs:76
+#: app/src/ui/window.rs:4942 app/src/update/mod.rs:78
 msgid "Restart"
 msgstr "Перезапустити"
 
@@ -6484,7 +6480,7 @@ msgstr ""
 msgid "Always"
 msgstr "Завжди"
 
-#: app/src/ui/window/images.rs:176
+#: app/src/ui/window/images.rs:178
 msgid "Could not remember that sender: {reason}"
 msgstr "Не вдалося запам'ятати цього відправника: {reason}"
 
@@ -6634,23 +6630,23 @@ msgstr "Посилання скопійовано без трекерів"
 msgid "Show Event"
 msgstr "Показати подію"
 
-#: app/src/update/mod.rs:65 app/src/update/mod.rs:144 app/src/update/mod.rs:156
+#: app/src/update/mod.rs:67 app/src/update/mod.rs:146 app/src/update/mod.rs:158
 msgid "Install"
 msgstr "Встановити"
 
-#: app/src/update/mod.rs:69
+#: app/src/update/mod.rs:71
 msgid "Installing Penguin Mail {version}"
 msgstr "Встановлення Penguin Mail {version}"
 
-#: app/src/update/mod.rs:75
+#: app/src/update/mod.rs:77
 msgid "Restart to finish updating"
 msgstr "Перезапустіть, щоб завершити оновлення"
 
-#: app/src/update/mod.rs:80
+#: app/src/update/mod.rs:82
 msgid "Show Log"
 msgstr "Показати журнал"
 
-#: app/src/update/mod.rs:143 app/src/update/mod.rs:154
+#: app/src/update/mod.rs:145 app/src/update/mod.rs:156
 msgid "Install it now, or later from the tray."
 msgstr "Встановіть зараз або пізніше із системного лотка."
 
@@ -7734,74 +7730,74 @@ msgstr "Завершіть вхід до Microsoft і поверніться с�
 msgid "Canceled."
 msgstr "Скасовано."
 
-#: client/src/assistant.rs:230
+#: client/src/assistant.rs:225
 msgid "The assistant is off. Choose a model in Preferences."
 msgstr "Асистента вимкнено. Виберіть модель у «Параметрах»."
 
-#: client/src/assistant.rs:232
+#: client/src/assistant.rs:227
 msgid "Translation has no model. Choose one in Preferences, on the AI page."
 msgstr ""
 "Для перекладу не вибрано модель. Виберіть її у «Параметрах», на сторінці "
 "«ШІ»."
 
-#: client/src/assistant.rs:235
+#: client/src/assistant.rs:230
 msgid "Unsubscribing has no model. Choose one in Preferences, on the AI page."
 msgstr ""
 "Для відписки не вибрано модель. Виберіть її у «Параметрах», на сторінці «ШІ»."
 
-#: client/src/assistant.rs:238
+#: client/src/assistant.rs:233
 msgid ""
 "Reading bookings has no model. Choose one in Preferences, on the AI page."
 msgstr ""
 "Для читання бронювань не вибрано модель. Виберіть її у «Параметрах», на "
 "сторінці «ШІ»."
 
-#: client/src/assistant.rs:244
+#: client/src/assistant.rs:239
 msgid "Choose a model for the local server in Preferences."
 msgstr "Виберіть модель для локального сервера у «Параметрах»."
 
-#: client/src/assistant.rs:256
+#: client/src/assistant.rs:251
 msgid "Add an Anthropic API key in Preferences."
 msgstr "Додайте ключ API Anthropic у «Параметрах»."
 
-#: client/src/assistant.rs:263 client/src/assistant.rs:286
+#: client/src/assistant.rs:258 client/src/assistant.rs:281
 msgid "Choose a model for {provider} in Preferences."
 msgstr "Виберіть модель для {provider} у налаштуваннях."
 
-#: client/src/assistant.rs:271
+#: client/src/assistant.rs:266
 msgid "Add a {provider} API key in Preferences."
 msgstr "Додайте ключ API {provider} у налаштуваннях."
 
-#: client/src/assistant.rs:292
+#: client/src/assistant.rs:287
 msgid "{tool} is not installed. Install it and sign in, then try again."
 msgstr "{tool} не встановлено. Встановіть його, увійдіть і повторіть спробу."
 
-#: client/src/assistant.rs:370
+#: client/src/assistant.rs:365
 msgid ""
 "Copy Claude Code into the snap's common folder and sign in inside the snap."
 msgstr ""
 "Скопіюйте Claude Code до спільної теки пакунка snap і ввійдіть зсередини "
 "пакунка."
 
-#: client/src/assistant.rs:372
+#: client/src/assistant.rs:367
 msgid "Claude Code is not installed. Install it and sign in, then try again."
 msgstr ""
 "Claude Code не встановлено. Встановіть його й увійдіть, потім спробуйте "
 "знову."
 
-#: client/src/assistant.rs:386 client/src/assistant/words.rs:59
+#: client/src/assistant.rs:381 client/src/assistant/words.rs:59
 msgid "Summarize this conversation"
 msgstr "Підсумувати цю розмову"
 
-#: client/src/assistant.rs:387 client/src/assistant/words.rs:64
+#: client/src/assistant.rs:382 client/src/assistant/words.rs:64
 msgid "Explain this conversation"
 msgstr "Пояснити це листування"
 
-#: client/src/assistant.rs:420
+#: client/src/assistant.rs:415
 msgid "Wait for the conversation to finish loading, then try again."
 msgstr "Дочекайтеся завершення завантаження листування та повторіть спробу."
 
-#: client/src/assistant.rs:445
+#: client/src/assistant.rs:440
 msgid "This message's headers are too large to analyze."
 msgstr "Заголовки цього повідомлення завеликі для аналізу."
 
@@ -8991,21 +8987,21 @@ msgstr "Теки з інструкціями. Кожна вимкнена, до�
 msgid "Changes apply to your next question."
 msgstr "Зміни застосуються до вашого наступного запитання."
 
-#: client/src/attachments.rs:244
+#: client/src/attachments.rs:250
 msgid "Saving {count} attachment…"
 msgid_plural "Saving {count} attachments…"
 msgstr[0] "Збереження {count} вкладення…"
 msgstr[1] "Збереження {count} вкладень…"
 msgstr[2] "Збереження {count} вкладень…"
 
-#: client/src/attachments.rs:260
+#: client/src/attachments.rs:266
 msgid "Saved {count} attachment to {folder}"
 msgid_plural "Saved {count} attachments to {folder}"
 msgstr[0] "{count} вкладення збережено в {folder}"
 msgstr[1] "{count} вкладення збережено в {folder}"
 msgstr[2] "{count} вкладень збережено в {folder}"
 
-#: client/src/attachments.rs:267
+#: client/src/attachments.rs:273
 msgid "Saved {count} to {folder}. Could not save {files}"
 msgstr "Збережено в {folder}: {count}. Не вдалося зберегти {files}"
 
@@ -10330,72 +10326,72 @@ msgstr[0] "{count} вкладення"
 msgstr[1] "{count} вкладення"
 msgstr[2] "{count} вкладень"
 
-#: client/src/compose.rs:428
+#: client/src/compose.rs:430
 msgid "{files}  ·  {size}"
 msgstr "{files}  ·  {size}"
 
-#: client/src/compose.rs:435
+#: client/src/compose.rs:437
 msgid "Quoted text removed"
 msgstr "Цитований текст прибрано"
 
-#: client/src/compose.rs:496
+#: client/src/compose.rs:498
 msgid "Forwarded message removed"
 msgstr "Переслане повідомлення прибрано"
 
-#: client/src/compose.rs:786
+#: client/src/compose.rs:788
 msgid "Replies to this message go to {address}, not to {sender}."
 msgstr "Відповіді на це повідомлення підуть на {address}, а не на {sender}."
 
-#: client/src/compose.rs:844 client/src/compose.rs:4897
+#: client/src/compose.rs:846 client/src/compose.rs:5969
 msgid "Add at least one recipient."
 msgstr "Додайте принаймні одного отримувача."
 
-#: client/src/compose.rs:853
+#: client/src/compose.rs:855
 msgid "“{address}” is not an email address."
 msgstr "«{address}» не є адресою електронної пошти."
 
-#: client/src/compose.rs:1132
+#: client/src/compose.rs:1143
 msgid "Attachment Missing?"
 msgstr "Забули вкладення?"
 
-#: client/src/compose.rs:1134
+#: client/src/compose.rs:1145
 msgid "The message says “{sentence}” and carries no file."
 msgstr "У повідомленні сказано «{sentence}», але файлу немає."
 
-#: client/src/compose.rs:1137
+#: client/src/compose.rs:1148
 msgid "Add Attachment"
 msgstr "Додати вкладення"
 
-#: client/src/compose.rs:1138
+#: client/src/compose.rs:1149
 msgid "Send Anyway"
 msgstr "Усе одно надіслати"
 
-#: client/src/compose.rs:1146
+#: client/src/compose.rs:1157
 msgid "Send Without Encryption?"
 msgstr "Надіслати без шифрування?"
 
-#: client/src/compose.rs:1148
+#: client/src/compose.rs:1159
 msgid "This message was to go out encrypted, and it cannot be. {reason}"
 msgstr ""
 "Це повідомлення мало бути надіслане зашифрованим, але це неможливо. {reason}"
 
-#: client/src/compose.rs:1152
+#: client/src/compose.rs:1163
 msgid "Send Readable"
 msgstr "Надіслати незашифрованим"
 
-#: client/src/compose.rs:1661
+#: client/src/compose.rs:2048
 msgid "On {date}, {sender} wrote:"
 msgstr "{date}, {sender} пише:"
 
-#: client/src/compose.rs:1667
+#: client/src/compose.rs:2054
 msgid "{sender} wrote:"
 msgstr "{sender} пише:"
 
-#: client/src/compose.rs:2081
+#: client/src/compose.rs:2591
 msgid "Penguin Mail could not put the message together."
 msgstr "Penguin Mail не вдалося скласти повідомлення."
 
-#: client/src/compose.rs:2105
+#: client/src/compose.rs:2615
 msgid "The list did not give one address to write to."
 msgstr "Список не надав жодної адреси для листування."
 
@@ -11187,7 +11183,7 @@ msgstr "Організація {value}"
 msgid "Phone {value}"
 msgstr "Телефон {value}"
 
-#: client/src/core.rs:271
+#: client/src/core.rs:275
 msgid ""
 "Another copy of Penguin Mail, or penguin-mail-cli sync, is syncing your "
 "mail. Stop it, then open Penguin Mail again."
@@ -11195,38 +11191,47 @@ msgstr ""
 "Інша копія Penguin Mail або penguin-mail-cli sync синхронізує вашу пошту. "
 "Зупиніть її, потім відкрийте Penguin Mail знову."
 
-#: client/src/core.rs:283
+#: client/src/core.rs:287
 msgid "Penguin Mail could not update its mail store, and kept the old one."
 msgstr "Penguin Mail не вдалося оновити сховище пошти, тому залишено старе."
 
-#: client/src/core.rs:1179 client/src/core.rs:1249 client/src/core.rs:1322
-#: client/src/core.rs:1478 client/src/core.rs:1501 client/src/core.rs:1551
-#: client/src/core.rs:1603 client/src/core.rs:1699 client/src/core.rs:2009
+#: client/src/core.rs:1183 client/src/core.rs:1253 client/src/core.rs:1326
+#: client/src/core.rs:1482 client/src/core.rs:1505 client/src/core.rs:1555
+#: client/src/core.rs:1607 client/src/core.rs:1703 client/src/core.rs:2013
 msgid "Demo mode cannot add real accounts."
 msgstr "Демонстраційний режим не може додавати справжні облікові записи."
 
-#: client/src/core.rs:1905 client/src/core.rs:1954
+#: client/src/core.rs:1909 client/src/core.rs:1958
 msgid "This account keeps no password a calendar or contacts server takes."
 msgstr ""
 "Цей обліковий запис не зберігає пароля, який приймає сервер календаря чи "
 "контактів."
 
-#: client/src/core.rs:2075
+#: client/src/core.rs:2079
 msgid ""
 "Remove this account's shared mailboxes before removing its sign-in account."
 msgstr ""
 "Вилучіть спільні поштові скриньки цього облікового запису, перш ніж вилучати "
 "обліковий запис для входу."
 
-#: client/src/core.rs:2269 client/src/core.rs:2366
+#: client/src/core.rs:2137
+msgid "Removed {account}"
+msgstr "{account} прибрано"
+
+#: client/src/core.rs:2139
+msgid "Removed {account}, but could not delete its saved sign-in: {reason}"
+msgstr ""
+"{account} прибрано, але не вдалося вилучити збережені дані входу: {reason}"
+
+#: client/src/core.rs:2302 client/src/core.rs:2399
 msgid "The demo cannot switch accounts."
 msgstr "Демонстраційний режим не може перемикати облікові записи."
 
-#: client/src/core.rs:2323
+#: client/src/core.rs:2356
 msgid "The demo cannot connect a calendar."
 msgstr "Демонстрація не може підключити календар."
 
-#: client/src/core.rs:2386
+#: client/src/core.rs:2419
 msgid "Gave up waiting for the browser after five minutes."
 msgstr "Очікування браузера припинено через п'ять хвилин."
 
@@ -16877,11 +16882,11 @@ msgstr "Завдання «{title}» перенесено на {date}"
 msgid "%-d %B %Y"
 msgstr "%-d %B %Y"
 
-#: client/src/templates.rs:228
+#: client/src/templates.rs:244
 msgid "Template saved without its pictures"
 msgstr "Шаблон збережено без зображень"
 
-#: client/src/templates.rs:229
+#: client/src/templates.rs:245
 msgid "Template saved"
 msgstr "Шаблон збережено"
 
@@ -17119,11 +17124,11 @@ msgstr "перегляд зник"
 msgid "the plan would type something other than the address"
 msgstr "план ввів би щось інше, ніж адресу"
 
-#: client/src/update/mac_install.rs:100
+#: client/src/update/mac_install.rs:101
 msgid "This release has no app for this Mac."
 msgstr "У цьому випуску немає програми для цього Mac."
 
-#: client/src/update/mac_install.rs:105
+#: client/src/update/mac_install.rs:106
 msgid ""
 "Penguin Mail cannot change the folder it is in. Download the release from "
 "its page instead."
@@ -17131,68 +17136,74 @@ msgstr ""
 "Penguin Mail не може змінити теку, у якій міститься. Натомість завантажте "
 "випуск з його сторінки."
 
-#: client/src/update/mac_install.rs:335
-msgid "The download does not hold a Penguin Mail that runs on this Mac."
-msgstr "У завантаженому файлі немає Penguin Mail, який працює на цьому Mac."
-
-#: client/src/update/mod.rs:137
-msgid "Penguin Mail {version} is up to date"
-msgstr "У вас найновіша версія Penguin Mail {version}"
-
-#: client/src/update/mod.rs:149
-msgid "Could not reach GitHub to check for updates"
-msgstr "Не вдалося під'єднатися до GitHub для перевірки оновлень"
-
-#: client/src/update/mod.rs:173
-msgid "Installing Update…"
-msgstr "Встановлення оновлення…"
-
-#: client/src/update/mod.rs:174 client/src/update/mod.rs:222
-msgid "Restart to Update"
-msgstr "Перезапустити для оновлення"
-
-#: client/src/update/mod.rs:175
-msgid "Show Update Log"
-msgstr "Показати журнал оновлення"
-
-#: client/src/update/mod.rs:176
-msgid "Checking for Updates…"
-msgstr "Пошук оновлень…"
-
-#: client/src/update/mod.rs:201
-msgid "Penguin Mail is up to date"
-msgstr "Penguin Mail має найновішу версію"
-
-#: client/src/update/mod.rs:203
+#: client/src/update/mac_install.rs:299 client/src/update/mac_install.rs:829
 msgid "Could not reach GitHub. Check your connection and try again."
 msgstr ""
 "Не вдалося з'єднатися з GitHub. Перевірте з'єднання й повторіть спробу."
 
-#: client/src/update/mod.rs:206
+#: client/src/update/mac_install.rs:305
+msgid "Could not save the update. Check that your disk has room and try again."
+msgstr ""
+"Не вдалося зберегти оновлення. Перевірте, чи є місце на диску, і спробуйте "
+"ще раз."
+
+#: client/src/update/mac_install.rs:364
+msgid "The download does not hold a Penguin Mail that runs on this Mac."
+msgstr "У завантаженому файлі немає Penguin Mail, який працює на цьому Mac."
+
+#: client/src/update/mod.rs:153
+msgid "Penguin Mail {version} is up to date"
+msgstr "У вас найновіша версія Penguin Mail {version}"
+
+#: client/src/update/mod.rs:165
+msgid "Could not reach GitHub to check for updates"
+msgstr "Не вдалося під'єднатися до GitHub для перевірки оновлень"
+
+#: client/src/update/mod.rs:189
+msgid "Installing Update…"
+msgstr "Встановлення оновлення…"
+
+#: client/src/update/mod.rs:190 client/src/update/mod.rs:239
+msgid "Restart to Update"
+msgstr "Перезапустити для оновлення"
+
+#: client/src/update/mod.rs:191
+msgid "Show Update Log"
+msgstr "Показати журнал оновлення"
+
+#: client/src/update/mod.rs:192
+msgid "Checking for Updates…"
+msgstr "Пошук оновлень…"
+
+#: client/src/update/mod.rs:217
+msgid "Penguin Mail is up to date"
+msgstr "Penguin Mail має найновішу версію"
+
+#: client/src/update/mod.rs:222
 msgid "Install {version}"
 msgstr "Встановити {version}"
 
-#: client/src/update/mod.rs:209
+#: client/src/update/mod.rs:225
 msgid "Version {version} is available"
 msgstr "Доступна версія {version}"
 
-#: client/src/update/mod.rs:214
+#: client/src/update/mod.rs:231
 msgid "Installing…"
 msgstr "Встановлення…"
 
-#: client/src/update/mod.rs:217
+#: client/src/update/mod.rs:234
 msgid "Installing version {version}"
 msgstr "Встановлення версії {version}"
 
-#: client/src/update/mod.rs:225
+#: client/src/update/mod.rs:242
 msgid "Version {version} is installed"
 msgstr "Версію {version} встановлено"
 
-#: client/src/update/mod.rs:250
+#: client/src/update/mod.rs:267
 msgid "The update to {version} failed"
 msgstr "Не вдалося оновити до {version}"
 
-#: client/src/update/mod.rs:259
+#: client/src/update/mod.rs:276
 msgid ""
 "The update to {version} failed after it had changed how your mail is stored. "
 "Some of what it saved may not show until {version} is installed again."
@@ -17201,13 +17212,25 @@ msgstr ""
 "змінило спосіб зберігання вашої пошти. Частина збереженого ним може не "
 "відображатися, доки {version} не буде встановлено знову."
 
-#: client/src/update/mod.rs:269
+#: client/src/update/mod.rs:286
 msgid "Go Back to {version}"
 msgstr "Повернутися до {version}"
 
-#: client/src/update/mod.rs:274
+#: client/src/update/mod.rs:291
 msgid "Penguin Mail {version} is available"
 msgstr "Доступна версія Penguin Mail {version}"
+
+#: client/src/update/mod.rs:296
+msgid "The preview has ended"
+msgstr "Попередня версія завершилася"
+
+#: client/src/update/mod.rs:303
+msgid ""
+"The preview has ended: this app is now Penguin Mail. Download version "
+"{version} from the release page. Your mail and settings stay."
+msgstr ""
+"Попередня версія завершилася: тепер ця програма — Penguin Mail. Завантажте "
+"версію {version} зі сторінки випуску. Ваша пошта й параметри залишаться."
 
 #: client/src/update/signature.rs:19
 msgid "This release has no signature, so Penguin Mail will not install it."
@@ -17220,6 +17243,18 @@ msgid ""
 msgstr ""
 "Цей випуск не підписано ключем Penguin Mail, тому Penguin Mail не "
 "встановлюватиме його."
+
+#: client/src/update/signature.rs:43
+msgid "This release has no checksum for {file}."
+msgstr "У цьому випуску немає контрольної суми для {file}."
+
+#: client/src/update/signature.rs:49
+msgid "Could not read the download: {reason}"
+msgstr "Не вдалося прочитати завантажений файл: {reason}"
+
+#: client/src/update/signature.rs:61
+msgid "{file} does not match its checksum."
+msgstr "{file} не відповідає своїй контрольній сумі."
 
 #: domain/src/booking/calendar.rs:52
 msgid "Reference {code}"
@@ -17552,17 +17587,195 @@ msgstr "Цю копію оновлює Homebrew"
 msgid "The new version could not take over, so this one stays."
 msgstr "Нова версія не змогла замінити цю, тому залишається ця."
 
-#: ffi/src/update.rs:293
+#: ffi/src/update.rs:305
 msgid "Penguin Mail restarts once your mail is sent"
 msgstr "Penguin Mail перезапуститься після надсилання вашої пошти"
 
-#: ffi/src/update.rs:296
+#: ffi/src/update.rs:308
 msgid "Finish or close the open form first, then restart"
 msgstr "Спершу заповніть або закрийте відкриту форму, а потім перезапустіть"
 
-#: ffi/src/update.rs:355
+#: ffi/src/update.rs:369
+msgid "Click to see how to get Penguin Mail."
+msgstr "Натисніть, щоб дізнатися, як отримати Penguin Mail."
+
+#: ffi/src/update.rs:373
 msgid "Click to see it and install it."
 msgstr "Клацніть, щоб переглянути та встановити."
+
+#: macos/Sources/PenguinMailApp/MenuBar.swift:53
+msgid "Redo"
+msgstr "Повторити"
+
+#: macos/Sources/PenguinMailApp/MenuBar.swift:114
+msgid "Card"
+msgstr "Картка"
+
+#: macos/Sources/PenguinMailApp/MenuBar.swift:121
+msgid "Mailbox"
+msgstr "Поштова скринька"
+
+#: macos/Sources/PenguinMailUI/About/AboutView.swift:114
+msgid "Open Release Page"
+msgstr "Відкрити сторінку випуску"
+
+#: macos/Sources/PenguinMailUI/Assistant/AssistantPane.swift:54
+msgid "Open this link?"
+msgstr "Відкрити це посилання?"
+
+#: macos/Sources/PenguinMailUI/Assistant/ModelMenu.swift:52
+msgid "Manage in Settings"
+msgstr "Керувати в параметрах"
+
+#: macos/Sources/PenguinMailUI/Calendar/GoToDateSheet.swift:21
+msgid "Go"
+msgstr "Перейти"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:190
+msgid "Bcc Address Field"
+msgstr "Поле адреси прихованої копії"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:193
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:195
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:196
+msgid "Header Fields"
+msgstr "Поля заголовка"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:201
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:21
+#: macos/Sources/PenguinMailUI/Settings/SignatureEditor.swift:25
+msgid "Bold"
+msgstr "Напівжирний"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:202
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:22
+#: macos/Sources/PenguinMailUI/Settings/SignatureEditor.swift:26
+msgid "Italic"
+msgstr "Курсив"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:234
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:237
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:238
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:37
+msgid "Bulleted List"
+msgstr "Маркований список"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:242
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:245
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:246
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:38
+msgid "Numbered List"
+msgstr "Нумерований список"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:254
+msgid "To:"
+msgstr "Кому:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:267
+msgid "Cc:"
+msgstr "Копія:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:271
+msgid "Bcc:"
+msgstr "Прихована копія:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:275
+msgid "Subject:"
+msgstr "Тема:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:280
+msgid "From:"
+msgstr "Від:"
+
+#: macos/Sources/PenguinMailUI/Compose/ComposeView.swift:363
+msgid "Remove Link"
+msgstr "Вилучити посилання"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:28
+msgid "Strikethrough"
+msgstr "Закреслений"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:29
+msgid "Code"
+msgstr "Код"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:39
+msgid "Increase Quote Level"
+msgstr "Збільшити рівень цитування"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:40
+msgid "Decrease Quote Level"
+msgstr "Зменшити рівень цитування"
+
+#: macos/Sources/PenguinMailUI/Compose/FormatMenu.swift:221
+msgid "Paragraph Style"
+msgstr "Стиль абзацу"
+
+#: macos/Sources/PenguinMailUI/Compose/RecipientField.swift:235
+msgid "Press Delete to remove"
+msgstr "Натисніть Delete, щоб прибрати"
+
+#: macos/Sources/PenguinMailUI/Compose/SendLaterSheet.swift:13
+msgid "Penguin Mail sends it at this time while it is running."
+msgstr "Penguin Mail надішле лист у цей час, якщо буде запущений."
+
+#: macos/Sources/PenguinMailUI/Contacts/ContactsSidebar.swift:63
+msgid "Turn On Contacts"
+msgstr "Увімкнути контакти"
+
+#: macos/Sources/PenguinMailUI/Contacts/ContactsSidebar.swift:67
+msgid "Turn Off Contacts…"
+msgstr "Вимкнути контакти…"
+
+#: macos/Sources/PenguinMailUI/Contacts/PersonPage.swift:91
+msgid "Reading the key"
+msgstr "Читання ключа"
+
+#: macos/Sources/PenguinMailUI/Main/CategoryBar.swift:26
+msgid "Categories"
+msgstr "Категорії"
+
+#: macos/Sources/PenguinMailUI/Main/LabelPicker.swift:166
+msgid "Create “{name}”"
+msgstr "Створити «{name}»"
+
+#: macos/Sources/PenguinMailUI/Main/SenderPopover.swift:50
+msgid "Show in Contacts"
+msgstr "Показати в контактах"
+
+#: macos/Sources/PenguinMailUI/Main/Sidebar.swift:81
+msgid "Add Shared Mailbox…"
+msgstr "Додати спільну поштову скриньку…"
+
+#: macos/Sources/PenguinMailUI/Main/StorageBandView.swift:34
+#: macos/Sources/PenguinMailUI/Main/StorageBandView.swift:35
+msgid "Hide Storage Warning Until Next Launch"
+msgstr "Сховати попередження про сховище до наступного запуску"
+
+#: macos/Sources/PenguinMailUI/Settings/AccountsSettings.swift:336
+msgid "Edit Servers for {account}"
+msgstr "Змінити сервери для {account}"
+
+#: macos/Sources/PenguinMailUI/Settings/SpellingGroup.swift:55
+msgid "Words You Added"
+msgstr "Додані вами слова"
+
+#: macos/Sources/PenguinMailUI/Settings/SpellingGroup.swift:67
+#: macos/Sources/PenguinMailUI/Settings/SpellingGroup.swift:68
+msgid "Forget {word}"
+msgstr "Забути слово {word}"
+
+#: macos/Sources/PenguinMailUI/Settings/StartupSection.swift:32
+msgid "Open System Settings"
+msgstr "Відкрити Системні параметри"
+
+#: macos/Sources/PenguinMailUI/Settings/StartupSection.swift:55
+msgid ""
+"macOS waits for you to allow Penguin Mail under Login Items in System "
+"Settings"
+msgstr ""
+"macOS чекає, доки ви дозволите Penguin Mail у розділі «Елементи входу» в "
+"Системних параметрах"
 
 #: sync/src/account/outbox.rs:111
 msgid "The message was sent, but Penguin Mail could not keep a copy in Sent."
@@ -18723,9 +18936,6 @@ msgstr "Перемістити до {folder}"
 #~ msgid "Could not read the file: {reason}"
 #~ msgstr "Не вдалося прочитати файл: {reason}"
 
-#~ msgid "Hide Storage Warning Until Next Launch"
-#~ msgstr "Сховати попередження про сховище до наступного запуску"
-
 #~ msgid "Contrast"
 #~ msgstr "Контрастність"
 
@@ -18932,9 +19142,6 @@ msgstr "Перемістити до {folder}"
 #~ msgstr[0] "{count} обліковому запису Gmail потрібен новий спосіб входу"
 #~ msgstr[1] "{count} обліковим записам Gmail потрібен новий спосіб входу"
 #~ msgstr[2] "{count} обліковим записам Gmail потрібен новий спосіб входу"
-
-#~ msgid "Press Delete to remove"
-#~ msgstr "Натисніть Delete, щоб прибрати"
 
 #~ msgid "Add {field}"
 #~ msgstr "Додати: {field}"

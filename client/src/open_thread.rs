@@ -62,14 +62,16 @@ pub struct Translation {
 }
 
 /// What a question about loading a thread's remote pictures was asked
-/// about: the thread, its senders and its messages. The answer holds only
-/// while all three are the same, so a new participant, or another thread,
-/// never inherits the answer to an older question.
+/// about: the thread, its senders and its messages, and which of those the
+/// engine had decrypted. The answer holds only while all of it is the same,
+/// so a new participant, another thread, or words that were still encrypted
+/// never inherit the answer to an older question.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImagesAsked {
     pub target: Target,
     pub senders: Vec<String>,
     pub messages: Vec<String>,
+    pub decrypted: Vec<String>,
 }
 
 /// How far the body of a message to answer has come.
@@ -116,7 +118,7 @@ impl Answering {
             reply_to: body.provenance.reply_to.clone().unwrap_or_default(),
             text: match secret {
                 true => String::new(),
-                false => crate::compose::body_text(body),
+                false => crate::compose::quoted_body_text(body),
             },
             html: None,
             thread,
@@ -146,7 +148,7 @@ impl Answering {
                 .and_then(|b| b.provenance.reply_to.clone())
                 .unwrap_or_default(),
             text: match body {
-                Some(body) => crate::compose::body_text(body),
+                Some(body) => crate::compose::quoted_body_text(body),
                 None => target.snippet.clone(),
             },
             // A reply quotes the original's HTML and a forward carries it
@@ -546,7 +548,10 @@ impl OpenThread {
     /// What a question about loading this thread's remote pictures asks
     /// about now.
     pub fn images_asked(&self) -> ImagesAsked {
+        let mut decrypted: Vec<String> = self.sealed.iter().cloned().collect();
+        decrypted.sort();
         ImagesAsked {
+            decrypted,
             target: self.target(),
             senders: self.image_senders(),
             messages: self.messages.iter().map(|m| m.id.clone()).collect(),
@@ -556,6 +561,14 @@ impl OpenThread {
     /// Whether the answer to `asked` still applies to this thread.
     pub fn answers(&self, asked: &ImagesAsked) -> bool {
         self.images_asked() == *asked
+    }
+
+    /// Whether trust in the senders is enough to load this thread's remote
+    /// pictures. Not once a message in it was decrypted: somebody who
+    /// altered it on its way can have put the words it held into a
+    /// picture's address, so the person says yes to that thread itself.
+    pub fn trust_loads_images(&self) -> bool {
+        self.sealed.is_empty()
     }
 
     /// Distinct sender addresses covered by a thread-wide image permission.
@@ -747,8 +760,9 @@ impl OpenThread {
         if let Some(Ok(original)) = self.bodies.get(&message_id) {
             body.provenance.take_outer_headers(&original.provenance);
         }
-        if read.sealed {
-            self.sealed.insert(message_id.clone());
+        // Pictures wait for the person again. See `trust_loads_images`.
+        if read.sealed && self.sealed.insert(message_id.clone()) {
+            self.images_allowed = false;
         }
         // The copy cleaned from what came before goes with it; the new
         // body says it is loading until its own copy is cleaned. So does a
@@ -925,6 +939,23 @@ mod tests {
         assert_eq!((plain.text.as_str(), plain.secret), ("Noon?", false));
         let sealed = answer("-----BEGIN PGP MESSAGE-----\nhQEMA");
         assert_eq!((sealed.text.as_str(), sealed.secret), ("", true));
+    }
+
+    #[test]
+    fn a_reply_quotes_an_html_table_in_its_pipe_shape() {
+        let html = "<table><tr><th>Day</th></tr><tr><td>Mon</td></tr></table>";
+        let body = MessageBody {
+            text: Some("DayMon".into()),
+            html: Some(html.into()),
+            ..MessageBody::default()
+        };
+        let off_screen = Answering::off_screen(message("m1", false), Vec::new(), &body);
+        assert_eq!(off_screen.text, "| Day |\n| --- |\n| Mon |");
+
+        let mut open = thread(vec![message("m1", false)]);
+        open.bodies.insert("m1".into(), Ok(body.into()));
+        let answering = open.answering(None, false).expect("something to answer");
+        assert_eq!(answering.text, "| Day |\n| --- |\n| Mon |");
     }
 
     /// A thread with these messages on screen and nothing else filled in.
@@ -1429,6 +1460,26 @@ mod tests {
         open.images_allowed = true;
         open.take_messages(&[message("m1", false), message("m2", false)]);
         assert!(!open.images_allowed);
+    }
+
+    #[test]
+    fn an_opened_message_waits_to_be_asked_for_its_pictures() {
+        let mut open = thread(vec![sent_by("m1", "ann@example.com")]);
+        open.images_allowed = true;
+        open.images_always_allowed = true;
+        let asked = open.images_asked();
+        // A signature alone hides nothing.
+        open.take_engine_answer("m1".into(), engine_read("Signed.", false));
+        assert!(open.images_allowed && open.trust_loads_images());
+        assert!(open.answers(&asked));
+        open.take_engine_answer("m1".into(), engine_read("The key.", true));
+        assert!(!open.images_allowed && !open.trust_loads_images());
+        // A question put before the message was opened is not answered now.
+        assert!(!open.answers(&asked));
+        // Pressing Load Images holds when the engine answers once more.
+        open.images_allowed = true;
+        open.take_engine_answer("m1".into(), engine_read("The key.", true));
+        assert!(open.images_allowed);
     }
 
     #[test]

@@ -604,90 +604,6 @@ async fn filters_are_listed_created_and_deleted() {
 }
 
 #[tokio::test]
-async fn one_click_unsubscribe_posts_the_form() {
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/u/1"))
-        .and(body_string_contains("List-Unsubscribe=One-Click"))
-        .respond_with(ResponseTemplate::new(200))
-        .expect(1)
-        .mount(&server)
-        .await;
-    mailrs_gmail::one_click_unsubscribe(&format!("{}/u/1", server.uri()))
-        .await
-        .unwrap();
-}
-
-/// Many lists take the post and answer with the address of a page that says
-/// so. The page is not fetched.
-#[tokio::test]
-async fn a_one_click_post_answered_with_a_page_to_see_is_done() {
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/u/1"))
-        .respond_with(ResponseTemplate::new(303).insert_header("Location", "/goodbye"))
-        .mount(&server)
-        .await;
-    Mock::given(path("/goodbye"))
-        .respond_with(ResponseTemplate::new(200))
-        .expect(0)
-        .mount(&server)
-        .await;
-    mailrs_gmail::one_click_unsubscribe(&format!("{}/u/1", server.uri()))
-        .await
-        .expect("the list took the post");
-}
-
-/// A sender's 307 to an address on the person's own network is not followed.
-#[tokio::test]
-async fn a_one_click_post_follows_no_redirect() {
-    let server = MockServer::start().await;
-    let elsewhere = MockServer::start().await;
-    Mock::given(method("POST"))
-        .and(path("/u/1"))
-        .respond_with(
-            ResponseTemplate::new(307)
-                .insert_header("Location", format!("{}/inside", elsewhere.uri())),
-        )
-        .mount(&server)
-        .await;
-    Mock::given(method("POST"))
-        .respond_with(ResponseTemplate::new(200))
-        .expect(0)
-        .mount(&elsewhere)
-        .await;
-    let err = mailrs_gmail::one_click_unsubscribe(&format!("{}/u/1", server.uri()))
-        .await
-        .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            mailrs_gmail::OneClickError::Refused { status: 307, .. }
-        ),
-        "{err:?}"
-    );
-}
-
-#[tokio::test]
-async fn a_one_click_refusal_names_the_lists_server_and_its_answer() {
-    let server = MockServer::start().await;
-    Mock::given(method("POST"))
-        .respond_with(ResponseTemplate::new(404))
-        .mount(&server)
-        .await;
-    let err = mailrs_gmail::one_click_unsubscribe(&format!("{}/u/1", server.uri()))
-        .await
-        .unwrap_err();
-    assert_eq!(
-        err,
-        mailrs_gmail::OneClickError::Refused {
-            host: "127.0.0.1".to_string(),
-            status: 404,
-        }
-    );
-}
-
-#[tokio::test]
 async fn the_raw_message_is_decoded() {
     let server = MockServer::start().await;
     mount_token(&server, 1).await;
@@ -1487,4 +1403,68 @@ async fn a_membership_in_a_group_just_made_is_tried_again_after_a_404() {
         client.update_contact("people/c1", &groups(&["Old"])).await,
         Err(GmailError::NotFound)
     ));
+}
+
+/// Answers every request with `answer` and counts the connections made.
+async fn counting_server(answer: &'static str) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let made = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let count = Arc::clone(&made);
+    tokio::spawn(async move {
+        while let Ok((mut socket, _)) = listener.accept().await {
+            count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            tokio::spawn(async move {
+                let mut held = Vec::new();
+                loop {
+                    let whole = held
+                        .windows(4)
+                        .position(|w| w == b"\r\n\r\n")
+                        .map(|end| {
+                            let head = String::from_utf8_lossy(&held[..end]).to_lowercase();
+                            let body = head
+                                .lines()
+                                .find_map(|l| l.strip_prefix("content-length: ")?.parse().ok())
+                                .unwrap_or(0);
+                            end + 4 + body
+                        })
+                        .filter(|whole| held.len() >= *whole);
+                    if let Some(whole) = whole {
+                        held.drain(..whole);
+                        let reply = format!(
+                            "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\n\r\n{answer}",
+                            answer.len()
+                        );
+                        if socket.write_all(reply.as_bytes()).await.is_err() {
+                            return;
+                        }
+                    } else if !matches!(socket.read_buf(&mut held).await, Ok(1..)) {
+                        return;
+                    }
+                }
+            });
+        }
+    });
+    (base, made)
+}
+
+/// A ping beside a large message on a slow uplink would end the upload, so
+/// the message leaves on a connection that sends none.
+#[tokio::test]
+async fn a_large_message_goes_out_on_a_connection_of_its_own() {
+    let (base, made) = counting_server(
+        r#"{"access_token": "at-1", "expires_in": 3600, "id": "m", "threadId": "t"}"#,
+    )
+    .await;
+    let made = || made.load(std::sync::atomic::Ordering::SeqCst);
+    let oauth = OAuthClient::new("cid", "secret")
+        .with_endpoints(format!("{base}/auth"), format!("{base}/token"));
+    let client = GmailClient::new(oauth, "rt".into()).with_base_url(base);
+
+    client.send(b"small", None).await.unwrap();
+    client.send(b"small", None).await.unwrap();
+    assert_eq!(made(), 1, "small messages share a connection");
+
+    client.send(&vec![b'a'; 300 * 1024], None).await.unwrap();
+    assert_eq!(made(), 2, "the large one got its own");
 }

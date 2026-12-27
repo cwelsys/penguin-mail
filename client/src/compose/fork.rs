@@ -319,6 +319,42 @@ fn a_text_only_original_is_quoted_in_one_cite_block() {
 }
 
 #[test]
+fn the_text_part_quotes_tables_code_and_deeper_lines_as_they_arrived() {
+    for (arrived, sent) in [
+        ("> a_b\n> > c", ">> a_b\n>>> c"),
+        (
+            "| Day | Note |\n| --- | ---: |\n| Mon | a \\| b_c |",
+            "\n> | Day | Note |\n> | --- | ---: |\n> | Mon | a \\| b_c |",
+        ),
+        (
+            "> | H |\n> | --- |\n> | *x* |",
+            "\n>> | H |\n>> | --- |\n>> | *x* |",
+        ),
+        (
+            "Run:\n\n    grep '\\*' a_b",
+            "> Run:\n>\n>     grep '\\*' a_b",
+        ),
+    ] {
+        let quoted = format!("Ann wrote:\n{}", quote(arrived));
+        assert_eq!(plain_quote(&quoted), format!("Ann wrote:\n{sent}"));
+        assert_eq!(requote(&plain_quote(&quoted)), quoted);
+    }
+}
+
+#[test]
+fn a_text_only_original_shows_its_tables_and_deeper_quotes() {
+    let html = quoted_html(
+        "Ann wrote:",
+        None,
+        None,
+        "See *this*:\n\n| Day | Dish |\n| --- | --- |\n| Mon | Soup |\n\n> earlier",
+    );
+    assert!(html.contains("*this*"), "{html}");
+    assert!(html.contains("Soup</td>"), "{html}");
+    assert_eq!(html.matches("<blockquote").count(), 2, "{html}");
+}
+
+#[test]
 fn unfolding_sends_the_markdown_quote_and_undo_brings_the_html_back() {
     let mut draft = folded_html_reply();
     let history = draft.unfold().expect("a quote to unfold");

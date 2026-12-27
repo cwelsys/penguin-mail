@@ -3730,7 +3730,7 @@ impl MainWindow {
             }
             let email = account.email.clone();
             match this.core.remove_account(account).await {
-                Ok(()) => this.toast(&fill(&gettext("Removed {account}"), &[("account", &email)])),
+                Ok(removed) => this.toast(&removed.line(&email)),
                 Err(err) => this.toast(&with_reason(
                     &gettext("Could not remove {account}: {reason}"),
                     &err,
@@ -4914,7 +4914,7 @@ impl MainWindow {
             if let Some(change) = mailrs_client::seasonal::Seasonal::greeted(holiday, today) {
                 app.change_settings(Change::Seasonal(change));
             }
-            let toast = super::seasonal::greeting(holiday, move || {
+            let toast = super::seasonal::greeting(holiday, win.window.width() < 560, move || {
                 app.change_settings(Change::Seasonal(
                     mailrs_client::seasonal::SeasonalChange::Touches(false),
                 ));
