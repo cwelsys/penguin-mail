@@ -12,13 +12,19 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Improved
 
+- A long conversation shows the messages that are open first, without waiting for the older, folded ones. Their pictures, invitation and other cards, and the opening of an encrypted message, no longer wait either.
+- The offer to load pictures from the web counts the messages you have open. A folded one brings it up when you open it.
 - The list of folders or labels in a rule, and in Run Rule Now, has a search. It finds words anywhere in a name, and Enter takes the first match. The calendar's list of time zones searches the same way, so "lisbon" finds Europe/Lisbon.
 - Choosing Other under AI Language starts with an empty name instead of the language you had.
 - On a Mac, the AI skills list says that scripts cannot run there, instead of asking you to install a Linux package.
 
 ### Fixed
 
-- A picture of more than 67 million pixels is no longer decoded for its thumbnail, for Quick Look, for a contact or in the composer. A 400 KB file could take 400 MB of memory, and a larger one several gigabytes, as soon as you opened the message. The same holds for a file whose size cannot be read. Quick Look hands both to your desktop's own viewer, and one in a message you write still goes out.
+- A message whose text is already on this computer shows at once, and its pictures from the web fill in as they arrive. The window stayed black or kept the message before until the last picture was in, which could take 15 seconds. This came with 1.1.2.
+- On Linux, a malformed message from another program on your computer could cut Penguin Mail off from the desktop. The tray icon stopped answering, and saved passwords could not be read until a restart. Penguin Mail now ignores the parts of such a message it does not know (RUSTSEC-2026-0724).
+- A mailbox you switch to no longer shows a few of its messages for a moment, as if they were all of it, before the rest.
+- A picture of more than 67 million pixels is no longer decoded for its thumbnail, for Quick Look, for a contact or in the composer. A 400 KB file could take 400 MB of memory, and a larger one several gigabytes, as soon as you opened the message. The same holds for an SVG with such a picture inside it, and for a file whose size cannot be read. Quick Look hands these to your desktop's own viewer, and one in a message you write still goes out.
+- Quitting with a Send Later message open and unchanged hands it back to the server, as closing its window does. Before, it went at its hour only if Penguin Mail was running.
 - Folders in the sidebar have the same height as the other rows again. Each was 10 pixels taller, with or without subfolders.
 - Typing in the Move to or Labels menu and pressing Enter at once takes the folder or label you typed. The menu took the one at the top of the list if Enter came before it had caught up, so mail could end up in the wrong folder.
 - On Windows, a right-click on selected words in a message opens a menu with Copy. Nothing opened before.
@@ -30,6 +36,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - In a narrow window, the holiday greeting shows its whole Turn Off button. The button was cut to "…".
 - When a newsletter's page needs you to finish leaving the list, Open Page opens the page Penguin Mail loaded. The page could name another address before.
 - A message no longer fails to open with "The server asked Penguin Mail to wait" when the server only asks for a second or two. Penguin Mail waits and asks again.
+- A Gmail account connected through Google's own service stays within the limits Google publishes. Its first sync and large exports can take longer.
 - Add to Calendar for a file with several events adds all of them on an Outlook account, not only the first.
 - On a Mac, denying Penguin Mail a keychain item asks you to sign in again instead of retrying every few minutes.
 - On a Mac, signing and encryption find gpg from Homebrew, MacPorts or GPG Suite when Penguin Mail was opened from the Finder.

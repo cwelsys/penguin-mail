@@ -78,6 +78,14 @@ pub fn files_line(sizes: Vec<u64>) -> Option<String> {
     compose::files_line(&sizes)
 }
 
+/// Whether a picture is small enough to decode, by the size it states and,
+/// for an SVG, the pictures in it. Ask before handing a picture from a message, a contact or
+/// the web to AppKit or ImageIO, which have no limit of their own.
+#[uniffi::export]
+pub fn picture_small_enough(bytes: Vec<u8>) -> bool {
+    mailrs_client::picture_size::small_enough(&bytes)
+}
+
 /// A file's size as people read it: "1.4 MB".
 #[uniffi::export]
 pub fn file_size(bytes: u64) -> String {
