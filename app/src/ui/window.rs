@@ -8,6 +8,7 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::{gio, glib};
+use mailrs_client::listing::places::Folders;
 use mailrs_domain::translate::{fill, fill_plural, gettext, with_reason};
 use mailrs_domain::{
     Account, AccountId, AccountState, Category, ChangeEvent, EpochMillis, Label, Provider,
@@ -46,7 +47,7 @@ use mailrs_client::press::aftermath::{Cause, covers, leaves, some_stayed};
 use mailrs_client::press::reach::Reach;
 use mailrs_client::press::triage;
 use mailrs_client::press::{self, Press, PressEffects, Pressed, Question};
-use mailrs_client::settings::{Change, Effect, Settings};
+use mailrs_client::settings::{Change, Effect, Settings, Space};
 use mailrs_client::tasks::from_mail::FromMail;
 use mailrs_client::unread::Counted;
 
@@ -297,7 +298,9 @@ fn mark(applied: bool) -> Mark {
     }
 }
 
-use mailrs_client::press::words::{deleted_forever as deleted_forever_message, vip_changed as vip_message};
+use mailrs_client::press::words::{
+    deleted_forever as deleted_forever_message, vip_changed as vip_message,
+};
 
 /// What a mailbox that would not load says.
 fn load_failed(err: &impl std::fmt::Display) -> String {
@@ -323,6 +326,11 @@ fn signed_in_toast(browser: Browser, account: &Account) -> String {
 
 /// Where release builds, which carry the Google client, are published.
 const RELEASES: &str = "https://github.com/c9dev/penguin-mail/releases";
+
+/// Says a print did not go through.
+pub(crate) fn print_failed(reason: &str) -> String {
+    with_reason(&gettext("Could not print: {reason}"), &reason, &[])
+}
 
 /// A toast's title as Pango markup. A toast reads its title as markup, so
 /// a label called "R&D" would otherwise show nothing at all.
@@ -981,17 +989,27 @@ impl MainWindow {
             let narrow = adw::Breakpoint::new(
                 adw::BreakpointCondition::parse("max-width: 620sp").expect("valid breakpoint"),
             );
-            let (calendar_on, calendar_off) = (Rc::clone(&calendar), Rc::clone(&calendar));
-            let (list_on, list_off) = (Rc::clone(&list), Rc::clone(&list));
-            narrow.connect_apply(move |_| {
-                calendar_on.set_narrow(true);
-                list_on.set_narrow(true);
-            });
-            narrow.connect_unapply(move |_| {
-                calendar_off.set_narrow(false);
-                list_off.set_narrow(false);
-            });
+            // A window applies one breakpoint at a time, the last that fits.
+            let tight = adw::Breakpoint::new(
+                adw::BreakpointCondition::parse("max-width: 460sp").expect("valid breakpoint"),
+            );
             window.add_breakpoint(narrow);
+            window.add_breakpoint(tight.clone());
+            // From one to the other only what differs changes, so a button
+            // that stays where it is keeps the keyboard focus.
+            let (calendar_fits, list_fits) = (Rc::clone(&calendar), Rc::clone(&list));
+            window.connect_current_breakpoint_notify(move |window| {
+                let now = window.current_breakpoint();
+                let is_tight = now.as_ref() == Some(&tight);
+                calendar_fits.set_narrow(now.is_some());
+                if !is_tight {
+                    list_fits.set_tight(false);
+                }
+                list_fits.set_narrow(now.is_some());
+                if is_tight {
+                    list_fits.set_tight(true);
+                }
+            });
             // `MAILRS_DEMO_SIZE=WxH` sizes the demo's window for a
             // screenshot, where no window manager would.
             if app.core.demo
@@ -1175,6 +1193,10 @@ impl MainWindow {
         let logos = app.logos();
         window.list.set_logos(Rc::clone(&logos));
         let settings = window.settings();
+        window.sidebar.set_tasks_enabled(settings.tasks_enabled);
+        window
+            .conversation
+            .set_tasks_enabled(settings.tasks_enabled);
         window.conversation.set_toolbar(settings.toolbar.as_deref());
         window.list.set_pull_to_refresh(settings.pull_to_refresh);
         mailrs_client::booking_reader::apply(&settings, window.core.demo);
@@ -1537,6 +1559,15 @@ impl MainWindow {
         // account, so the others are kept aside for it.
         let (data, calendar_accounts): (Vec<_>, Vec<_>) =
             data.into_iter().partition(|(a, _)| a.serves_mail());
+        // Every folder, the hidden ones too: mail filed in one is still there.
+        self.list
+            .set_folders(Folders::new(data.iter().map(|(account, labels)| {
+                (
+                    account.id,
+                    labels.as_slice(),
+                    self.offers(account.id).labels,
+                )
+            })));
         self.listing.accounts_live(&live);
         let mailboxes = data
             .iter()
@@ -1607,6 +1638,7 @@ impl MainWindow {
         self.follow_gates();
         self.list
             .set_show_accounts(mailbox.account().is_none() && data.len() > 1);
+        self.list.set_show_folders(mailbox.shows_folders());
         let sign_in = reauth.as_ref().map(|account| {
             let through_browser = self
                 .app
@@ -1636,11 +1668,11 @@ impl MainWindow {
         let mut accounts: Vec<Account> = data.iter().map(|(a, _)| a.clone()).collect();
         self.refresh_goa_banner();
         self.rebuild_grant_banners(&accounts, &app.consent());
-        self.rebuild_certificate_banners(&accounts);
         self.rebuild_storage_banners();
         // The mail accounts in the sidebar's order, then the calendar
         // accounts, which the mail sidebar has no place for.
         accounts.extend(calendar_accounts.into_iter().map(|(account, _)| account));
+        self.rebuild_certificate_banners(&accounts);
         self.accounts_for_calendar(&accounts);
     }
 
@@ -1722,7 +1754,7 @@ impl MainWindow {
     fn rebuild_certificate_banners(self: &Rc<Self>, accounts: &[Account]) {
         let waiting = accounts
             .iter()
-            .filter(|a| a.state == AccountState::NeedsCertificate)
+            .filter(|a| mailrs_client::certificate::waits(a))
             .map(|a| notices::Item::certificate(a.id, &a.email))
             .collect();
         self.notices
@@ -1746,11 +1778,18 @@ impl MainWindow {
                 return;
             }
             match this.core.accept_certificate(account_id, &issue).await {
-                Ok(()) => tracing::info!(
-                    account = account_id,
-                    sha256 = %mailrs_tls::to_hex(&issue.fingerprint()),
-                    "accepted a server certificate"
-                ),
+                Ok(()) => {
+                    tracing::info!(
+                        account = account_id,
+                        sha256 = %mailrs_tls::to_hex(&issue.fingerprint()),
+                        "accepted a server certificate"
+                    );
+                    // The calendar reads again within seconds; the address
+                    // books wait up to an hour unless asked.
+                    if let Some(app) = this.app.upgrade() {
+                        app.refresh_contacts(false);
+                    }
+                }
                 Err(err) => {
                     tracing::warn!(account = account_id, error = %err, "could not keep the certificate");
                     this.toasts
@@ -1919,6 +1958,7 @@ impl MainWindow {
             let mailbox = self.shown();
             self.list
                 .set_show_accounts(mailbox.account().is_none() && self.mail_accounts().len() > 1);
+            self.list.set_show_folders(mailbox.shows_folders());
             let accounts = self.accounts_of(&mailbox);
             self.word_buttons(&self.conversation, &mailbox, accounts);
             self.gate(&self.scene());
@@ -2002,7 +2042,9 @@ impl MainWindow {
                 let summaries: Vec<mailrs_domain::ThreadSummary> =
                     rows.iter().map(|row| (**row).clone()).collect();
                 self.conversation
-                    .show_many(&mailrs_client::listing::selected::many(&summaries, threading));
+                    .show_many(&mailrs_client::listing::selected::many(
+                        &summaries, threading,
+                    ));
             }
             Picked::None => self.conversation.leave(),
         }
@@ -2401,7 +2443,7 @@ impl MainWindow {
         if let Some(account) = self.account(account_id) {
             use mailrs_client::preferences::account::{Grant, grant};
             let route = self.route_of(account_id);
-            if grant(&account, route, self.offers(account_id)) == Grant::ConnectCalendar {
+            if grant(route) == Grant::ConnectCalendar {
                 return self.connect_calendar(account);
             }
             self.grant(account.email);
@@ -3716,12 +3758,8 @@ impl MainWindow {
                 };
                 this.scheduled_changed();
                 if let Some(lines) = mailrs_client::offered::left_behind_lines(&left) {
-                    let question = confirm(
-                        &title,
-                        &lines,
-                        &gettext("Remove Anyway"),
-                        Tone::Destructive,
-                    );
+                    let question =
+                        confirm(&title, &lines, &gettext("Remove Anyway"), Tone::Destructive);
                     if !question.ask(&this.window).await {
                         return;
                     }
@@ -3752,6 +3790,7 @@ impl MainWindow {
         self.install_empty_trash();
         self.install_read_folder();
         self.install_inbox_mute();
+        self.install_favorite();
         let remind_at = gio::SimpleAction::new("remind-at", Some(glib::VariantTy::INT64));
         let weak = Rc::downgrade(self);
         remind_at.connect_activate(move |_, parameter| {
@@ -3912,6 +3951,10 @@ impl MainWindow {
             Box::new(|win, account| win.show_preferences_for(Some(account.email))),
         );
         with_account(
+            "account-certificate",
+            Box::new(|win, account| win.review_certificate(account.id)),
+        );
+        with_account(
             "account-contacts-server",
             Box::new(|win, account| win.show_contacts_server(account)),
         );
@@ -3981,6 +4024,13 @@ impl MainWindow {
         );
         declined.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
         calendar.append_item(&declined);
+        let print = gio::MenuItem::new(Some(&gettext("Print…")), Some("win.print-week"));
+        print.set_attribute_value("hidden-when", Some(&"action-disabled".to_variant()));
+        print.set_attribute_value(
+            "accel",
+            Some(&crate::ui::primary_accelerator("<Primary>p").to_variant()),
+        );
+        calendar.append_item(&print);
         menu.append_section(None, &calendar);
         let first = gio::Menu::new();
         // The header in both spaces carries a button for this now (R12);
@@ -4541,6 +4591,10 @@ impl MainWindow {
     pub(super) fn refresh_task_strips(self: &Rc<Self>) {
         let strips = self.conversation.task_strips.clone();
         let band = self.conversation.task_band.clone();
+        if !self.settings_with(|s| s.tasks_enabled) {
+            band.set_visible(false);
+            return;
+        }
         let Some((account_id, thread_id)) = self
             .conversation
             .read(|open| (open.account_id, open.thread_id.clone()))
@@ -4563,7 +4617,7 @@ impl MainWindow {
                 })
                 .await;
             let Ok((tasks, lists)) = found else { return };
-            if !this.conversation.is_showing(&target) {
+            if !this.settings_with(|s| s.tasks_enabled) || !this.conversation.is_showing(&target) {
                 return;
             }
             while let Some(child) = strips.first_child() {
@@ -4581,10 +4635,16 @@ impl MainWindow {
 
     /// Marks the list rows of conversations that have a task still open.
     pub(super) fn refresh_task_marks(self: &Rc<Self>) {
+        if !self.settings_with(|s| s.tasks_enabled) {
+            self.list.set_tasked(Default::default());
+            return;
+        }
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
             let found = this.core.read(mailrs_store::tasks::open_threads).await;
-            if let Ok(found) = found {
+            if let Ok(found) = found
+                && this.settings_with(|s| s.tasks_enabled)
+            {
                 this.list.set_tasked(found.into_iter().collect());
             }
         });
@@ -4593,6 +4653,9 @@ impl MainWindow {
     /// Opens the New Task popover for the newest message of `view`, filled
     /// from what the message says. A bill or a deadline gives its date.
     pub(super) fn add_task_from(self: &Rc<Self>, view: &Rc<ConversationView>) {
+        if !self.settings_with(|s| s.tasks_enabled) {
+            return;
+        }
         let Some((account_id, thread_id, only)) = view.read(|open| {
             (
                 open.account_id,
@@ -4912,6 +4975,11 @@ impl MainWindow {
             if !seasonal.greeting_due(holiday, today) || !win.window.is_visible() {
                 return;
             }
+            // It would cover the choices on the first screen. A later start
+            // says it.
+            if win.stack.visible_child_name().as_deref() != Some("mail") {
+                return;
+            }
             let Some(app) = win.app.upgrade() else { return };
             if let Some(change) = mailrs_client::seasonal::Seasonal::greeted(holiday, today) {
                 app.change_settings(Change::Seasonal(change));
@@ -5000,6 +5068,19 @@ impl MainWindow {
                 self.assistant.refresh();
                 self.offer_summary();
                 self.sync_assistant_toggle();
+            }
+            Effect::Tasks => {
+                if !settings.tasks_enabled && self.space() == Space::Tasks {
+                    self.show_space(mailrs_client::offered::home_space(&self.accounts()));
+                }
+                self.sidebar.set_tasks_enabled(settings.tasks_enabled);
+                for view in self.views() {
+                    view.set_tasks_enabled(settings.tasks_enabled);
+                }
+                self.follow_gates();
+                self.tasks.refresh_badge();
+                self.refresh_task_marks();
+                self.refresh_task_strips();
             }
             Effect::Toolbar => {
                 for view in self.views() {

@@ -19,7 +19,7 @@ use mailrs_domain::translate::{fill, gettext};
 
 pub(crate) mod edit;
 
-use super::MainWindow;
+use super::{MainWindow, print_failed};
 use crate::ui::conversation::{Action, ConversationView};
 use crate::ui::{PRIMARY, SPARE_CONTROL};
 use mailrs_client::compose::ReplyKind;
@@ -274,6 +274,7 @@ pub(super) static MAIN_ACTIONS: &[(&str, WindowRun)] = &[
     // The menu's Refresh under the calendar section; disabled outside
     // it, alongside "show-declined-events" (`install_spaces`).
     ("refresh-calendar", |win| win.calendar.refresh_now()),
+    ("print-week", |win| win.calendar.print_week()),
     ("add-account", |win| win.add_account()),
     ("shortcuts", |win| win.show_shortcuts()),
     ("mute", |win| win.toggle_mute()),
@@ -353,7 +354,14 @@ pub(super) static VIEW_ACTIONS: &[(&str, ViewRun)] = &[
     ("mark-unread", |win, view| win.act(view, Action::MarkUnread)),
     ("add-task", |win, view| win.add_task_from(view)),
     ("find", |win, view| win.find(view)),
-    ("print", |_, view| view.print()),
+    ("print", |win, view| {
+        let weak = Rc::downgrade(win);
+        view.print(move |reason| {
+            if let Some(win) = weak.upgrade() {
+                win.toast(&print_failed(reason));
+            }
+        });
+    }),
     ("view-source", |win, view| win.view_source(view)),
     ("export", |win, view| win.export(view)),
     ("create-rule", |win, view| win.rule_from_selection(view)),
@@ -518,6 +526,11 @@ impl MainWindow {
                     Some(Route::Calendar) => win.calendar.focus_search(),
                     Some(Route::Contacts) => win.contacts_page_key(name),
                     Some(Route::Tasks) => win.tasks.focus_search(),
+                    // The table is the Mac preview's too, which prints no
+                    // week, so it skips the key there.
+                    Some(Route::Skip) if *name == "print" && win.space() == Space::Calendar => {
+                        win.calendar.print_week();
+                    }
                     Some(Route::Skip) => {}
                 }
             });

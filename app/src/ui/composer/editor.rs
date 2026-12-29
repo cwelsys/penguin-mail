@@ -11,7 +11,7 @@
 pub(super) mod paste_link;
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use crate::ui::safe_popover::{PopoverResult, safe_popup_at};
 use adw::prelude::*;
@@ -28,6 +28,47 @@ use mailrs_client::richtext::{Align, Block, BlockKind, Font, RichBody, Style, Ty
 use mailrs_client::settings::ComposeFormat;
 use mailrs_client::stray_markdown;
 use mailrs_client::templates;
+
+/// The id in a picture's `cid:` source.
+fn cid_of(src: &str) -> Option<&str> {
+    src.strip_prefix("cid:")
+}
+
+/// The composer whose selection `drop` holds.
+fn dragged_from(drop: &gdk::Drop) -> Option<Rc<Editor>> {
+    let content = drop.drag()?.content();
+    let value = content.value(gtk::TextBuffer::static_type()).ok()?;
+    let buffer = value.get::<gtk::TextBuffer>().ok()?;
+    OPEN.with_borrow(|open| {
+        open.iter()
+            .filter_map(Weak::upgrade)
+            .find(|editor| editor.buffer == buffer)
+    })
+}
+
+/// The place in the text nearest to a point, in buffer coordinates. GTK
+/// names one only for a point on the text itself.
+fn place_at(view: &gtk::TextView, x: i32, y: i32) -> gtk::TextIter {
+    if let Some(at) = view.iter_at_location(x, y) {
+        return at;
+    }
+    let (mut at, _) = view.line_at_y(y);
+    let above = |at: &gtk::TextIter| {
+        let shown = view.iter_location(at);
+        shown.y() + shown.height() <= y
+    };
+    let mut next = at;
+    while above(&at) && view.forward_display_line(&mut next) && next.line() == at.line() {
+        at = next;
+    }
+    let mut end = at;
+    if !end.ends_line() {
+        view.forward_display_line_end(&mut end);
+    }
+    // The start is on the right of a line in a right-to-left script.
+    let away = |at: &gtk::TextIter| (view.cursor_locations(Some(at)).0.x() - x).abs();
+    if away(&end) < away(&at) { end } else { at }
+}
 
 /// The body read out once, in the two forms a draft keeps.
 pub struct Written {
@@ -67,6 +108,52 @@ struct KeptPicture {
     alt: String,
 }
 
+/// Rich text as copied or dragged, for what GTK's own copy leaves out:
+/// pictures, and in another window every style, since each composer has
+/// tags of its own.
+#[derive(Clone)]
+struct Copied {
+    /// The tags `runs` are from, which tell one composer from another.
+    tags: gtk::TextTagTable,
+    /// The text, with an object replacement character for each picture.
+    text: String,
+    runs: Vec<(i32, Vec<gtk::TextTag>)>,
+    /// The pictures, each with its place in `text` in characters.
+    pictures: Vec<(i32, KeptPicture)>,
+    /// The files behind those pictures that came with the message.
+    files: Vec<OutgoingAttachment>,
+    /// What the clipboard held once GTK had filled it.
+    content: Option<gdk::ContentProvider>,
+}
+
+thread_local! {
+    /// The last rich text copied in any composer.
+    static COPIED: RefCell<Option<Copied>> = const { RefCell::new(None) };
+    /// The open composers, to find the one a drag comes from.
+    static OPEN: RefCell<Vec<Weak<Editor>>> = const { RefCell::new(Vec::new()) };
+    static WATCHED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Lets go of the last copy once the clipboard holds something else, as it
+/// would only take memory. The watch outlives every composer: a copy can
+/// be pasted after the window it came from has closed.
+fn watch(clipboard: &gdk::Clipboard) {
+    if WATCHED.replace(true) {
+        return;
+    }
+    clipboard.connect_changed(|clipboard| {
+        // The content is unset while GTK fills the clipboard.
+        let stale = COPIED.with_borrow(|copied| {
+            copied.as_ref().is_some_and(|copied| {
+                copied.content.is_some() && clipboard.content() != copied.content
+            })
+        });
+        if stale {
+            COPIED.take();
+        }
+    });
+}
+
 pub struct Editor {
     view: gtk::TextView,
     buffer: gtk::TextBuffer,
@@ -86,10 +173,14 @@ pub struct Editor {
     /// and Redo put back with the text, since GTK's undo history keeps
     /// neither.
     removals: RefCell<Removals<gtk::TextTag, KeptPicture>>,
-    /// A picture going into the body, with the offset of the character
-    /// that stands for it while [`Editor::insert_image`] makes its step
-    /// of Undo.
-    placing: RefCell<Option<(i32, KeptPicture)>>,
+    /// Pictures going into the body while [`Editor::place`] makes its step
+    /// of Undo, each with the offset of the character that stands for it.
+    placing: RefCell<Vec<(i32, KeptPicture)>>,
+    /// The message's files, which the composer keeps: a picture pasted from
+    /// another window brings its own.
+    pub files: Rc<RefCell<Vec<OutgoingAttachment>>>,
+    /// Told when a picture from another window has brought a file.
+    on_files: RefCell<Option<Box<dyn Fn()>>>,
     /// Pictures to show again once the insertion under way is over, each
     /// with the offset of the bare character standing in for it.
     swaps: RefCell<Vec<(i32, KeptPicture)>>,
@@ -118,6 +209,9 @@ pub struct Editor {
     /// is still going leaves GTK's own handlers after it holding stale
     /// iterators.
     renumber: Cell<Option<(i32, i32)>>,
+    /// From where to where the edit under way put text in, as offsets, for
+    /// [`richbuffer::join_line`] once a paste has brought its tags.
+    arrived: Cell<Option<(i32, i32)>>,
     /// True inside a user action. GTK may delete a selection there piece
     /// by piece, around text it may not touch, and a change of ours between
     /// two pieces moves the end it works towards: it never got there.
@@ -147,7 +241,9 @@ impl Editor {
             inserted: RefCell::new(Vec::new()),
             busy: Cell::new(false),
             removals: RefCell::new(Removals::default()),
-            placing: RefCell::new(None),
+            placing: RefCell::default(),
+            files: Rc::default(),
+            on_files: RefCell::new(None),
             swaps: RefCell::new(Vec::new()),
             describing: RefCell::new(None),
             on_described: RefCell::new(None),
@@ -156,6 +252,7 @@ impl Editor {
             history_gap: Cell::new(2),
             history_was: Cell::new(None),
             touched: Cell::new(None),
+            arrived: Cell::default(),
             renumber: Cell::new(None),
             acting: Cell::new(false),
             loosened: Cell::new(false),
@@ -165,12 +262,49 @@ impl Editor {
             reads: Cell::new(0),
         });
         editor.wire();
+        OPEN.with_borrow_mut(|open| {
+            open.retain(|editor| editor.strong_count() > 0);
+            open.push(Rc::downgrade(&editor));
+        });
         editor
     }
 
     /// Typed text takes the style it follows and the kind of its line, and
     /// a cursor that moves away drops a style chosen for the old place.
     fn wire(self: &Rc<Self>) {
+        // Read the selection before a cut takes it, and the clipboard once
+        // GTK has filled it.
+        for signal in ["copy-clipboard", "cut-clipboard"] {
+            let weak = Rc::downgrade(self);
+            self.view.connect_local(signal, false, move |_| {
+                if let Some(editor) = weak.upgrade() {
+                    editor.copy();
+                }
+                None
+            });
+            let weak = Rc::downgrade(self);
+            self.view.connect_local(signal, true, move |_| {
+                if let Some(editor) = weak.upgrade() {
+                    let content = editor.view.clipboard().content();
+                    COPIED.with_borrow_mut(|copied| {
+                        if let Some(copied) = copied {
+                            copied.content = content;
+                        }
+                    });
+                }
+                None
+            });
+        }
+        watch(&self.view.clipboard());
+        self.accept_drags();
+        // Connected before the composer's own, which leaves a paste that
+        // stopped here alone.
+        let weak = Rc::downgrade(self);
+        self.view.connect_paste_clipboard(move |view| {
+            if weak.upgrade().is_some_and(|editor| editor.paste()) {
+                view.stop_signal_emission_by_name("paste-clipboard");
+            }
+        });
         let weak = Rc::downgrade(self);
         self.buffer.connect_insert_text(move |_, at, text| {
             if let Some(editor) = weak.upgrade() {
@@ -254,6 +388,23 @@ impl Editor {
             }
             None
         });
+        let weak = Rc::downgrade(self);
+        self.buffer.connect_mark_set(move |buffer, at, mark| {
+            let Some(editor) = weak.upgrade() else { return };
+            let cursor = *mark == buffer.get_insert() || *mark == buffer.selection_bound();
+            if cursor && !editor.busy.get() && !editor.replaying.get() {
+                editor.keep_out_of_marker(at, mark);
+            }
+        });
+        // An arrow key goes past a marker in one press.
+        let weak = Rc::downgrade(self);
+        self.view
+            .connect_move_cursor(move |view, step, count, extend| {
+                let Some(editor) = weak.upgrade() else { return };
+                if step == gtk::MovementStep::VisualPositions && editor.pass_marker(count, extend) {
+                    view.stop_signal_emission_by_name("move-cursor");
+                }
+            });
         let weak = Rc::downgrade(self);
         self.buffer.connect_cursor_position_notify(move |_| {
             if let Some(editor) = weak.upgrade() {
@@ -463,7 +614,7 @@ impl Editor {
     }
 
     /// The pictures in `text`, which starts at offset `at`, each with its
-    /// place in `text`: those the buffer shows, and the one going in.
+    /// place in `text`: those the buffer shows, and those going in.
     fn pictures_in(&self, at: i32, text: &str) -> Vec<(i32, KeptPicture)> {
         // The list is out on loan while a whole body is written in, which
         // empties GTK's history, so no Undo will ask for these pictures.
@@ -490,10 +641,8 @@ impl Editor {
                     })
                 });
             let going_in = || {
-                placing
-                    .as_ref()
-                    .filter(|(place, _)| *place == offset)
-                    .map(|(_, picture)| picture.clone())
+                let (_, picture) = placing.iter().find(|(place, _)| *place == offset)?;
+                Some(picture.clone())
             };
             if let Some(picture) = shown.or_else(going_in) {
                 found.push((index as i32, picture));
@@ -555,6 +704,209 @@ impl Editor {
             }
         }
         self.busy.set(false);
+    }
+
+    /// The selected rich text, or `None` with nothing selected or in
+    /// Markdown.
+    fn selected(&self) -> Option<Copied> {
+        let (start, end) = self.buffer.selection_bounds()?;
+        if self.format.get() != ComposeFormat::Rich {
+            return None;
+        }
+        let text = self.buffer.slice(&start, &end, true).to_string();
+        let pictures = self.pictures_in(start.offset(), &text);
+        let shown = |file: &&OutgoingAttachment| {
+            let cid = file.content_id.as_deref();
+            cid.is_some_and(|cid| pictures.iter().any(|(_, p)| cid_of(&p.src) == Some(cid)))
+        };
+        Some(Copied {
+            tags: self.buffer.tag_table(),
+            files: self.files.borrow().iter().filter(shown).cloned().collect(),
+            runs: richbuffer::tag_runs(&start, &end),
+            text,
+            pictures,
+            content: None,
+        })
+    }
+
+    fn copy(&self) {
+        if self.buffer.has_selection() {
+            COPIED.set(self.selected());
+        }
+    }
+
+    /// Pastes the last copy with its pictures and styles, while the
+    /// clipboard still holds it. False when the view's own paste should run.
+    fn paste(&self) -> bool {
+        let Some(copied) = COPIED.with_borrow(Option::clone) else {
+            return false;
+        };
+        // GTK's own paste keeps styles between buffers that share their
+        // tags, but no pictures.
+        let whole = copied.pictures.is_empty() && copied.tags == self.buffer.tag_table();
+        if whole
+            || !self.takes_rich()
+            || copied.content.is_none()
+            || self.view.clipboard().content() != copied.content
+            || self.would_link(&copied.text)
+        {
+            return false;
+        }
+        self.bring_in(copied, true, None);
+        true
+    }
+
+    fn takes_rich(&self) -> bool {
+        self.format.get() == ComposeFormat::Rich && self.view.is_editable()
+    }
+
+    /// Puts `copied` in as [`Editor::place`] does, with this composer's own
+    /// tags, and the files of its pictures when it is from another one.
+    fn bring_in(&self, copied: Copied, replaces_selection: bool, to: Option<&gtk::TextMark>) {
+        let Copied {
+            tags,
+            text,
+            mut runs,
+            mut pictures,
+            files,
+            ..
+        } = copied;
+        let from_elsewhere = tags != self.buffer.tag_table();
+        if from_elsewhere {
+            for tag in runs.iter_mut().flat_map(|(_, tags)| tags) {
+                *tag = richbuffer::same_tag(&self.buffer, tag);
+            }
+            self.take_files(files, &mut pictures);
+        }
+        self.place(&text, &runs, pictures, replaces_selection, to);
+        self.view.scroll_mark_onscreen(&self.buffer.get_insert());
+        if from_elsewhere && let Some(told) = &*self.on_files.borrow() {
+            told();
+        }
+    }
+
+    /// Adds `files` to the message, but for the pictures it has already.
+    /// One whose id names another file here, as "image001.png" can in two
+    /// replies, gets an id of its own.
+    fn take_files(&self, files: Vec<OutgoingAttachment>, pictures: &mut [(i32, KeptPicture)]) {
+        let mut own = self.files.borrow_mut();
+        let mut ids = Vec::new();
+        for mut file in files {
+            let Some(old) = file.content_id.take() else {
+                continue;
+            };
+            let same = own.iter().filter(|f| f.data == file.data);
+            let new = match same.filter_map(|f| f.content_id.clone()).next() {
+                Some(here) => here,
+                None => {
+                    let taken = own.iter().any(|f| f.content_id.as_ref() == Some(&old));
+                    let new = match taken {
+                        true => pictures::new_cid(),
+                        false => old.clone(),
+                    };
+                    file.content_id = Some(new.clone());
+                    own.push(file);
+                    new
+                }
+            };
+            ids.push((old, new));
+        }
+        for (_, picture) in pictures {
+            let cid = cid_of(&picture.src);
+            let new = ids.iter().find(|(old, _)| cid == Some(old));
+            if let Some((_, new)) = new {
+                picture.src = format!("cid:{new}");
+            }
+        }
+    }
+
+    /// Runs `told` when a picture from another window has brought a file.
+    pub fn connect_files(&self, told: impl Fn() + 'static) {
+        self.on_files.replace(Some(Box::new(told)));
+    }
+
+    /// Takes a drag of rich text from a composer, which GTK would drop as
+    /// plain text, and leaves every other one to the view.
+    fn accept_drags(self: &Rc<Self>) {
+        let target = gtk::DropTarget::new(
+            gtk::TextBuffer::static_type(),
+            gdk::DragAction::COPY | gdk::DragAction::MOVE,
+        );
+        target.set_propagation_phase(gtk::PropagationPhase::Capture);
+        let weak = Rc::downgrade(self);
+        target.connect_accept(move |_, drop| {
+            let Some(editor) = weak.upgrade() else {
+                return false;
+            };
+            let rich = |from: Rc<Editor>| from.format.get() == ComposeFormat::Rich;
+            editor.takes_rich() && dragged_from(drop).is_some_and(rich)
+        });
+        let weak = Rc::downgrade(self);
+        target.connect_motion(move |target, _, _| {
+            let moves = target
+                .current_drop()
+                .zip(weak.upgrade())
+                .is_some_and(|(drop, editor)| {
+                    editor.moves(&drop) || !drop.actions().contains(gdk::DragAction::COPY)
+                });
+            match moves {
+                true => gdk::DragAction::MOVE,
+                false => gdk::DragAction::COPY,
+            }
+        });
+        let weak = Rc::downgrade(self);
+        target.connect_drop(move |target, _, x, y| {
+            let (Some(editor), Some(drop)) = (weak.upgrade(), target.current_drop()) else {
+                return false;
+            };
+            let Some(from) = dragged_from(&drop) else {
+                return false;
+            };
+            let (x, y) = editor.view.window_to_buffer_coords(
+                gtk::TextWindowType::Widget,
+                x as i32,
+                y as i32,
+            );
+            let at = place_at(&editor.view, x, y);
+            // The view shows where the drop would go by this mark, and hides
+            // it only after a drop of its own.
+            if let Some(mark) = editor.buffer.mark("gtk_drag_target") {
+                mark.set_visible(false);
+            }
+            editor.drop_in(&from, &at, editor.moves(&drop))
+        });
+        self.view.add_controller(target);
+    }
+
+    /// Text dragged inside one composer moves, unless Ctrl is held. From
+    /// one message to another it is copied, and with Shift held GTK then
+    /// takes it out of the first.
+    fn moves(&self, drop: &gdk::Drop) -> bool {
+        drop.actions().contains(gdk::DragAction::MOVE)
+            && dragged_from(drop).is_some_and(|from| from.buffer == self.buffer)
+    }
+
+    /// Puts what is selected in `from` at `at`, and takes it away from
+    /// where it was when it `moves`. GTK deletes the selection after a
+    /// move, and finds none left.
+    fn drop_in(&self, from: &Editor, at: &gtk::TextIter, moves: bool) -> bool {
+        let Some(dragged) = from.selected() else {
+            return false;
+        };
+        let onto_itself = from.buffer == self.buffer
+            && self
+                .buffer
+                .selection_bounds()
+                .is_some_and(|(start, end)| start <= *at && *at <= end);
+        if onto_itself {
+            return false;
+        }
+        let at = (*at).max(richbuffer::text_start(&self.buffer, at.line()));
+        let mark = self.buffer.create_mark(None, &at, true);
+        self.bring_in(dragged, moves, Some(&mark));
+        self.buffer.delete_mark(&mark);
+        self.view.grab_focus();
+        true
     }
 
     fn touch(&self, first: i32, last: i32) {
@@ -1040,6 +1392,11 @@ impl Editor {
         let from = start.offset();
         buffer.insert(&mut start, &format!("{}{suffix}", text.trim_end()));
         buffer.remove_all_tags(&buffer.iter_at_offset(from), &start);
+        if self.format.get() == ComposeFormat::Rich {
+            // The lines go out of step with their list: count them again.
+            let first = buffer.iter_at_offset(from).line();
+            self.renumber.set(Some((first, start.line())));
+        }
         buffer.end_user_action();
         self.busy.set(false);
         true
@@ -1157,10 +1514,19 @@ impl Editor {
         // Enter replaces the selection, as it does anywhere else in the text.
         buffer.delete_selection(true, true);
         let line = buffer.iter_at_mark(&buffer.get_insert()).line();
+        // It cannot delete a marker, so the next item's can join this line.
+        richbuffer::tidy_markers(buffer, line, line);
         if richbuffer::is_empty_line(buffer, line) {
             richbuffer::set_kind(buffer, line, BlockKind::Paragraph);
         } else {
+            // Deleting a selection can leave the cursor ahead of the line's
+            // marker, and a break there makes a line with no marker.
             let mut at = buffer.iter_at_mark(&buffer.get_insert());
+            let text = richbuffer::text_start(buffer, line);
+            if at < text {
+                buffer.place_cursor(&text);
+                at = text;
+            }
             buffer.insert(&mut at, "\n");
             let line = buffer.iter_at_mark(&buffer.get_insert()).line();
             richbuffer::set_kind(buffer, line, kind);
@@ -1173,38 +1539,32 @@ impl Editor {
         true
     }
 
-    /// Backspace before a list item's words, or on a selection of nothing
-    /// but its marker: the line leaves the list, as its marker cannot be
-    /// deleted. False when Backspace should do what it always does.
+    /// Backspace right after a list item's marker, which cannot be deleted
+    /// as text: the item becomes a plain line. False when Backspace should
+    /// do what it always does.
     pub fn backspace(&self) -> bool {
         if self.format.get() != ComposeFormat::Rich {
             return false;
         }
-        let buffer = &self.buffer;
-        let cursor = match buffer.selection_bounds() {
-            None => buffer.iter_at_mark(&buffer.get_insert()),
-            Some((start, end))
-                if start.line() == end.line()
-                    && end <= richbuffer::text_start(buffer, start.line()) =>
-            {
-                start
-            }
-            Some(_) => return false,
-        };
-        let line = cursor.line();
-        let kind = richbuffer::kind_at(buffer, line);
-        if !matches!(kind, BlockKind::Bullet | BlockKind::Numbered)
-            || cursor > richbuffer::text_start(buffer, line)
+        // A selection of the marker alone is what deleting a whole item
+        // leaves, and there is nothing in it to delete as text.
+        if let Some((from, to)) = self.buffer.selection_bounds()
+            && !(from.starts_line()
+                && from.line() == to.line()
+                && to <= richbuffer::text_start(&self.buffer, from.line()))
         {
             return false;
         }
-        self.busy.set(true);
-        buffer.begin_user_action();
-        richbuffer::set_kind(buffer, line, BlockKind::Paragraph);
-        richbuffer::renumber(buffer, line, line + 1);
-        buffer.place_cursor(&richbuffer::text_start(buffer, line));
-        buffer.end_user_action();
-        self.busy.set(false);
+        let cursor = self.buffer.iter_at_mark(&self.buffer.get_insert());
+        let line = cursor.line();
+        let listed = matches!(
+            richbuffer::kind_at(&self.buffer, line),
+            BlockKind::Bullet | BlockKind::Numbered
+        );
+        if !listed || cursor.offset() > richbuffer::text_start(&self.buffer, line).offset() {
+            return false;
+        }
+        self.set_block(BlockKind::Paragraph);
         true
     }
 
@@ -1591,6 +1951,11 @@ impl Editor {
         if self.history_was.get() != Some(false) || self.history_present() != Some(true) {
             return;
         }
+        // The Redo inside [`Editor::place`] puts back what was just pasted,
+        // which already has its own tags.
+        if !self.placing.borrow().is_empty() {
+            return;
+        }
         let Some((start, rich)) = self.history_start.borrow().clone() else {
             return;
         };
@@ -1646,41 +2011,67 @@ impl Editor {
     }
 
     /// Puts a picture in at the cursor as a step of Undo of its own.
+    fn place_picture(&self, cid: &str, alt: &str, data: &[u8]) {
+        let picture = KeptPicture {
+            widget: richbuffer::new_picture(alt, data).upcast(),
+            src: format!("cid:{cid}"),
+            alt: alt.to_string(),
+        };
+        let held = pictures::HELD.to_string();
+        self.place(&held, &[], vec![(0, picture)], false, None);
+    }
+
+    /// Puts `text` in at the cursor, tagged as `runs`, as one step of Undo,
+    /// with each of `pictures` at its place in it. The selection goes first
+    /// when the text `replaces_selection`, and then the cursor goes `to` a
+    /// mark when there is one.
     ///
     /// GTK's undo history records no anchor going into the buffer, so an
-    /// anchor put in plainly would outlast every Undo. The picture goes in
+    /// anchor put in plainly would outlast every Undo. Each picture goes in
     /// first as the bare character that stands for one, which the history
     /// does record. One Undo and one Redo then replay that step, and the
-    /// Redo, like any Redo, swaps the character for the picture's anchor
+    /// Redo, like any Redo, swaps the characters for the pictures' anchors
     /// in [`Editor::swap_pictures`]. The history is back where it was, ending
-    /// with the picture's own step, and nothing is left to redo.
-    fn place_picture(&self, cid: &str, alt: &str, data: &[u8]) {
+    /// with this step, and nothing is left to redo.
+    fn place(
+        &self,
+        text: &str,
+        runs: &[(i32, Vec<gtk::TextTag>)],
+        pictures: Vec<(i32, KeptPicture)>,
+        replaces_selection: bool,
+        to: Option<&gtk::TextMark>,
+    ) {
         let buffer = &self.buffer;
-        let at = buffer.iter_at_mark(&buffer.get_insert());
-        let offset = at.offset();
-        let picture = richbuffer::new_picture(alt, data);
-        self.placing.replace(Some((
-            offset,
-            KeptPicture {
-                widget: picture.upcast(),
-                src: format!("cid:{cid}"),
-                alt: alt.to_string(),
-            },
-        )));
         self.busy.set(true);
         // GTK joins a step of one change onto the step before it, as it
         // joins typed letters into a word, and Undo would then take the
-        // last word typed out with the picture. Two changes that cannot
-        // join stay a step of their own: the picture's character with a
-        // zero-width space after it, and the space going again.
+        // last word typed out with this. Two changes that cannot join stay
+        // a step of their own: the text with a zero-width space after it,
+        // and the space going again.
         buffer.begin_user_action();
-        let mut at = at;
-        buffer.insert(&mut at, &format!("{}{SPACER}", pictures::HELD));
-        let (mut from, mut to) = (
-            buffer.iter_at_offset(offset + 1),
-            buffer.iter_at_offset(offset + 2),
+        if replaces_selection {
+            buffer.delete_selection(true, true);
+        }
+        if let Some(to) = to {
+            buffer.place_cursor(&buffer.iter_at_mark(to));
+        }
+        let mut at = buffer.iter_at_mark(&buffer.get_insert());
+        let offset = at.offset();
+        let pictures = pictures.into_iter();
+        self.placing.replace(
+            pictures
+                .map(|(index, picture)| (offset + index, picture))
+                .collect(),
         );
+        buffer.insert(&mut at, &format!("{text}{SPACER}"));
+        let end = offset + text.chars().count() as i32;
+        let (mut from, mut to) = (buffer.iter_at_offset(end), buffer.iter_at_offset(end + 1));
         buffer.delete(&mut from, &mut to);
+        richbuffer::apply_runs(buffer, offset, runs);
+        self.arrive(offset, end);
+        let after = buffer.create_mark(None, &from, false);
+        let first = buffer.iter_at_offset(offset).line();
+        self.renumber.set(Some((first, from.line())));
         buffer.end_user_action();
         self.busy.set(false);
         buffer.undo();
@@ -1690,8 +2081,9 @@ impl Editor {
         // action ends the step again, which puts a new barrier after it.
         buffer.begin_user_action();
         buffer.end_user_action();
-        self.placing.replace(None);
-        buffer.place_cursor(&buffer.iter_at_offset(offset + 1));
+        self.placing.take();
+        buffer.place_cursor(&buffer.iter_at_mark(&after));
+        buffer.delete_mark(&after);
     }
 
     /// Gives the picture in `anchor` `alt` as the words that describe it.
@@ -1979,6 +2371,9 @@ impl Editor {
         // editor puts in gets this one back.
         if !self.replaying.get() {
             for (offset, length) in &ranges {
+                if !self.busy.get() && self.format.get() == ComposeFormat::Rich {
+                    self.arrive(*offset, offset + length);
+                }
                 let buffer = &self.buffer;
                 let (from, to) = (
                     buffer.iter_at_offset(*offset),
@@ -2109,6 +2504,11 @@ impl Editor {
         }
     }
 
+    fn arrive(&self, from: i32, to: i32) {
+        let (first, last) = self.arrived.get().unwrap_or((from, to));
+        self.arrived.set(Some((first.min(from), last.max(to))));
+    }
+
     /// Keeps list markers and numbers in order once the edit is over.
     fn renumber_lists(&self) {
         if self.acting.get() {
@@ -2118,14 +2518,57 @@ impl Editor {
             return;
         };
         self.busy.set(true);
-        richbuffer::tidy_markers(&self.buffer, first, last);
-        for line in first..=last {
-            richbuffer::one_kind(&self.buffer, line);
+        if let Some((from, to)) = self.arrived.take() {
+            richbuffer::join_line(
+                &self.buffer,
+                &self.buffer.iter_at_offset(from),
+                &self.buffer.iter_at_offset(to),
+            );
         }
+        richbuffer::tidy_markers(&self.buffer, first, last);
         let _looked = richbuffer::renumber(&self.buffer, first, last);
         #[cfg(test)]
         self.looked_at.set(self.looked_at.get() + _looked);
         self.busy.set(false);
+    }
+
+    /// Nothing can be typed or deleted inside a list marker, so the cursor
+    /// and the ends of a selection go to the item's text instead.
+    fn keep_out_of_marker(&self, at: &gtk::TextIter, mark: &gtk::TextMark) {
+        if self.format.get() != ComposeFormat::Rich || at.starts_line() {
+            return;
+        }
+        let text = richbuffer::text_start(&self.buffer, at.line());
+        if *at < text {
+            self.buffer.move_mark(mark, &text);
+        }
+    }
+
+    /// Moves the cursor past a marker the arrow key would take it into: to
+    /// the start of the line going back, to the item's text going forward.
+    /// The view says where the step goes, since in right-to-left text Left
+    /// goes forward. False when the step lands elsewhere.
+    fn pass_marker(&self, count: i32, extend: bool) -> bool {
+        let buffer = &self.buffer;
+        if self.format.get() != ComposeFormat::Rich || (!extend && buffer.has_selection()) {
+            return false;
+        }
+        let at = buffer.iter_at_mark(&buffer.get_insert());
+        let mut to = at;
+        self.view.move_visually(&mut to, count);
+        let text = richbuffer::text_start(buffer, to.line());
+        if to.starts_line() || to >= text {
+            return false;
+        }
+        let mut target = text;
+        if to < at {
+            target.set_line_offset(0);
+        }
+        match extend {
+            true => buffer.move_mark(&buffer.get_insert(), &target),
+            false => buffer.place_cursor(&target),
+        }
+        true
     }
 
     /// Forgets a style chosen for a place the cursor has left.
@@ -2142,9 +2585,9 @@ impl Editor {
     }
 }
 
-/// The character that keeps a picture's step of Undo apart from the one
-/// before it, in [`Editor::place_picture`]. Nobody sees it: it is gone
-/// again in the same step.
+/// The character that keeps a step of Undo made by [`Editor::place`] apart
+/// from the one before it. Nobody sees it: it is gone again in the same
+/// step.
 const SPACER: char = '\u{200b}';
 
 /// Where `line` ends, before its line break.
@@ -2356,6 +2799,519 @@ pub(super) mod checks {
         }
     }
 
+    /// Copies the text from `from` to `to` and pastes it at `at`, as
+    /// Ctrl+C and Ctrl+V do.
+    fn copy_and_paste(view: &gtk::TextView, editor: &Editor, from: i32, to: i32, at: i32) {
+        select(editor, from, to);
+        view.emit_copy_clipboard();
+        cursor_at(editor, at);
+        view.emit_paste_clipboard();
+        crate::ui::composer::fixes::spin(std::time::Duration::from_millis(100));
+    }
+
+    fn lines(editor: &Editor) -> Vec<(BlockKind, String)> {
+        let blocks = editor.rich().blocks;
+        blocks.iter().map(|b| (b.kind, b.text())).collect()
+    }
+
+    fn line_end_offset(editor: &Editor, line: i32) -> i32 {
+        line_end(&editor.buffer, line).offset()
+    }
+
+    /// GTK puts the copied tags on top of the ones typing gave the text, so
+    /// a pasted item showed its bullet and went out as a paragraph.
+    fn copied_lines_keep_their_kind_when_pasted() {
+        use BlockKind::{Bullet, Heading, Numbered, Paragraph};
+        for (source, at_line, joined) in [
+            ("hello\n\n- a\n- b", 0, (Paragraph, "helloa")),
+            ("1. x\n\ntext\n\n- a\n- b", 0, (Numbered, "xa")),
+            ("- x\n\ntext\n\n1. a\n2. b", 0, (Bullet, "xa")),
+        ] {
+            let (view, editor) = opened(source);
+            let before = editor.rich();
+            let count = editor.buffer.line_count();
+            let kind = richbuffer::kind_at(&editor.buffer, count - 1);
+            let from = editor.buffer.iter_at_line(count - 2).unwrap().offset();
+            let at = line_end_offset(&editor, at_line);
+            copy_and_paste(&view, &editor, from, editor.buffer.end_iter().offset(), at);
+            let after = lines(&editor);
+            assert_eq!(after[0], (joined.0, joined.1.to_string()), "{source}");
+            assert_eq!(after[1], (kind, "b".to_string()), "{source}");
+            let pasted = editor.rich();
+            editor.buffer.undo();
+            assert_eq!(editor.rich(), before, "{source}");
+            editor.buffer.redo();
+            assert_eq!(editor.rich(), pasted, "{source}");
+        }
+        // A heading copied onto an empty line after a paragraph.
+        let (view, editor) = opened("# Big\n\nbody");
+        let end = editor.buffer.end_iter().offset();
+        cursor_at(&editor, end);
+        editor.buffer.insert_at_cursor("\n");
+        copy_and_paste(&view, &editor, 0, 3, end + 1);
+        let last = lines(&editor).pop().unwrap();
+        assert_eq!(last, (Heading(1), "Big".to_string()));
+    }
+
+    fn backspace_still_answers_after_a_whole_item_is_deleted() {
+        for all in [false, true] {
+            let (view, editor) = opened("- soup\n- salad");
+            editor.answer_backspace(|| true, || {});
+            editor.buffer.place_cursor(&editor.buffer.end_iter());
+            match all {
+                true => view.emit_select_all(true),
+                false => view.emit_move_cursor(gtk::MovementStep::DisplayLineEnds, -1, true),
+            }
+            view.emit_backspace();
+            view.emit_backspace();
+            let last = lines(&editor).pop().unwrap();
+            assert_eq!(last, (BlockKind::Paragraph, String::new()), "all: {all}");
+        }
+    }
+
+    fn assistant_text_over_a_numbered_list_counts_it_again() {
+        for (from, to, text, left) in [
+            (10, 13, "a\nb\nc", "1. one\n2. a\nb\nc\n1. three"),
+            (3, 15, "new", "1. newthree"),
+        ] {
+            let (_view, editor) = opened("1. one\n2. two\n3. three");
+            select(&editor, from, to);
+            let held = editor.hold_writing("", false).unwrap();
+            assert!(editor.apply_writing(&held, text));
+            assert_eq!(editor.source(), left);
+        }
+    }
+
+    fn redo_gives_an_unfolded_numbered_list_its_numbers_back() {
+        let (_view, editor) = opened("hi");
+        editor.append_history(&Unfolding {
+            markdown: "> 1. a\n> 2. b\n> 3. c".into(),
+            rich: RichBody::from_markdown("1. a\n2. b\n3. c"),
+        });
+        let unfolded = editor.source();
+        cursor_at(&editor, 2);
+        editor.buffer.begin_user_action();
+        editor.buffer.insert_at_cursor(" there");
+        editor.buffer.end_user_action();
+        let typed = editor.source();
+        editor.buffer.undo();
+        editor.buffer.undo();
+        assert_eq!(editor.source(), "hi");
+        editor.buffer.redo();
+        assert_eq!(editor.source(), unfolded);
+        editor.buffer.redo();
+        assert_eq!(editor.source(), typed);
+    }
+
+    fn a_picture_in_copied_text_is_pasted_with_it() {
+        let (view, editor) = opened("see here");
+        cursor_at(&editor, 3);
+        editor.insert_image("p@x", "a cat", &png());
+        let before = editor.source();
+        let end = editor.buffer.end_iter().offset();
+        copy_and_paste(&view, &editor, 0, 8, end);
+        let twice = format!("{before}see\u{fffc} her");
+        let text = |e: &Editor| {
+            let (a, z) = e.buffer.bounds();
+            e.buffer.slice(&a, &z, true).to_string()
+        };
+        assert_eq!(text(&editor), "see\u{fffc} heresee\u{fffc} her", "{twice}");
+        let pictures = |e: &Editor| {
+            let blocks = e.rich().blocks;
+            let spans = blocks.iter().flat_map(|b| &b.spans);
+            spans.filter(|s| s.image.is_some()).count()
+        };
+        assert_eq!(pictures(&editor), 2);
+        editor.buffer.undo();
+        assert_eq!(text(&editor), "see\u{fffc} here");
+        assert_eq!(pictures(&editor), 1);
+        editor.buffer.redo();
+        assert_eq!(pictures(&editor), 2);
+        // Pasted where an unfolded history once stood, the lines keep the
+        // kinds they were copied with, not the history's.
+        let (view, editor) = opened("hi");
+        editor.append_history(&Unfolding {
+            markdown: "> 1. a".into(),
+            rich: RichBody::from_markdown("1. a"),
+        });
+        // Markers and all, so that nothing is left where the history was.
+        let wipe = |editor: &Editor| {
+            let (mut from, mut to) = editor.buffer.bounds();
+            editor.buffer.delete(&mut from, &mut to);
+        };
+        wipe(&editor);
+        editor.insert_body(&RichBody::from_markdown("- x\n- y\n- z"));
+        cursor_at(&editor, line_end_offset(&editor, 0));
+        editor.insert_image("p@x", "a cat", &png());
+        let before = editor.rich();
+        select(&editor, 0, editor.buffer.end_iter().offset());
+        view.emit_copy_clipboard();
+        wipe(&editor);
+        view.emit_paste_clipboard();
+        crate::ui::composer::fixes::spin(std::time::Duration::from_millis(100));
+        assert_eq!(editor.rich(), before);
+    }
+
+    /// Nothing can be typed inside a marker, so a cursor there swallowed
+    /// every key.
+    fn the_cursor_stays_out_of_list_markers() {
+        for (source, typed) in [("1. soup", "1. xsoup"), ("- soup", "- xsoup")] {
+            let (_view, editor) = opened(source);
+            cursor_at(&editor, 1);
+            editor.buffer.insert_interactive_at_cursor("x", true);
+            assert_eq!(editor.markdown(), typed);
+        }
+        // Left still leaves the item.
+        let (view, editor) = opened("1. one\n2. two");
+        let start = editor.buffer.iter_at_line(1).unwrap().offset();
+        cursor_at(&editor, start + 3);
+        let left = || view.emit_move_cursor(gtk::MovementStep::VisualPositions, -1, false);
+        left();
+        assert_eq!(editor.buffer.cursor_position(), start);
+        left();
+        assert_eq!(editor.buffer.cursor_position(), start - 1);
+        // A selection that ends inside a bullet takes the whole of it.
+        let (_view, editor) = opened("intro\n\n- soup");
+        let start = editor.buffer.iter_at_line(2).unwrap().offset();
+        select(&editor, start - 1, start + 1);
+        editor.buffer.delete_selection(true, true);
+        assert_eq!(editor.source(), "intro\n\u{2022} soup");
+    }
+
+    fn copied_pictures_keep_their_places() {
+        let pictured = |editor: &Editor| {
+            let (a, z) = editor.buffer.bounds();
+            let text = editor.buffer.slice(&a, &z, true).to_string();
+            let anchored = |(at, _): (usize, char)| {
+                editor
+                    .buffer
+                    .iter_at_offset(at as i32)
+                    .child_anchor()
+                    .is_some()
+            };
+            text.chars()
+                .enumerate()
+                .filter(|(_, c)| *c == pictures::HELD)
+                .map(anchored)
+                .collect::<Vec<_>>()
+        };
+        // A bare object character does not take the picture after it.
+        let (view, editor) = opened("a");
+        cursor_at(&editor, 1);
+        editor.buffer.insert_at_cursor("\u{fffc}b ");
+        cursor_at(&editor, editor.buffer.end_iter().offset());
+        editor.insert_image("p@x", "a cat", &png());
+        let end = editor.buffer.end_iter().offset();
+        copy_and_paste(&view, &editor, 0, end, end);
+        assert_eq!(pictured(&editor), [false, true, false, true]);
+        // Copy with nothing selected leaves the last copy alone.
+        cursor_at(&editor, 0);
+        view.emit_copy_clipboard();
+        cursor_at(&editor, editor.buffer.end_iter().offset());
+        view.emit_paste_clipboard();
+        crate::ui::composer::fixes::spin(std::time::Duration::from_millis(100));
+        assert_eq!(pictured(&editor), [false, true, false, true, false, true]);
+        // The pictures go once the clipboard holds something else.
+        select(&editor, 0, editor.buffer.end_iter().offset());
+        view.emit_copy_clipboard();
+        assert!(COPIED.with_borrow(Option::is_some));
+        view.clipboard().set_text("other");
+        crate::ui::composer::fixes::spin(std::time::Duration::from_millis(100));
+        assert!(COPIED.with_borrow(Option::is_none));
+    }
+
+    fn styles_and_pictures_reach_another_composer() {
+        let file = |cid: &str, data: Vec<u8>| OutgoingAttachment {
+            filename: "cat.png".into(),
+            mime_type: "image/png".into(),
+            data: data.into(),
+            content_id: Some(cid.into()),
+        };
+        let settle = || crate::ui::composer::fixes::spin(std::time::Duration::from_millis(100));
+        let (view, from) =
+            opened("# Big\n\n- **a** [b](https://example.com)\n- c\n\n1. one\n2. two");
+        cursor_at(&from, line_end_offset(&from, 1));
+        from.insert_image("p@x", "a cat", &png());
+        from.files.borrow_mut().push(file("p@x", png()));
+        from.files.borrow_mut().push(file("other@x", vec![1]));
+        let written = from.rich();
+        select(&from, 0, from.buffer.end_iter().offset());
+        view.emit_copy_clipboard();
+        // Into an empty message, after the first one's window has closed.
+        drop((view, from));
+        let (view, to) = opened("");
+        let told = Rc::new(Cell::new(0));
+        let count = Rc::clone(&told);
+        to.connect_files(move || count.set(count.get() + 1));
+        view.emit_paste_clipboard();
+        settle();
+        assert_eq!(to.rich(), written);
+        assert_eq!(*to.files.borrow(), [file("p@x", png())]);
+        assert_eq!(told.get(), 1);
+        to.buffer.undo();
+        assert_eq!(to.source(), "");
+        to.buffer.redo();
+        assert_eq!(to.rich(), written);
+        // The same file is not added twice.
+        view.emit_paste_clipboard();
+        settle();
+        assert_eq!(to.files.borrow().len(), 1);
+        // Another file under the same id keeps it, and the picture that
+        // comes in goes by a new one.
+        let (view, to) = opened("");
+        to.files.borrow_mut().push(file("p@x", vec![2]));
+        view.emit_paste_clipboard();
+        settle();
+        let files = to.files.borrow().clone();
+        assert_eq!(files.len(), 2);
+        assert_eq!(files[0], file("p@x", vec![2]));
+        assert_ne!(files[1].content_id, files[0].content_id);
+        let shown = to.rich().blocks.into_iter().flat_map(|b| b.spans);
+        let sources: Vec<_> = shown.filter_map(|s| s.image).collect();
+        assert_eq!(
+            sources,
+            [format!("cid:{}", files[1].content_id.clone().unwrap())]
+        );
+        view.emit_paste_clipboard();
+        settle();
+        assert_eq!(to.files.borrow().len(), 2);
+    }
+
+    fn every_style_reaches_another_composer() {
+        let mut body = RichBody::from_markdown("one\n\ntwo\n\n| a |\n|---|\n| 1 |");
+        body.blocks[0].spans[0].style = Style {
+            color: Some([0x1a, 0x5f, 0xb4]),
+            highlight: Some([0xf9, 0xf0, 0x6b]),
+            font: Some(Font::ALL[1]),
+            size: Some(18),
+            ..Style::default()
+        };
+        body.blocks[2].quote = 7;
+        body.blocks[2].spans[0].link = Some("https://example.com".into());
+        let (_from_view, from) = opened("");
+        from.fill("", Some(&body), &[]);
+        let written = from.rich();
+        let (_to_view, to) = opened("");
+        select(&from, 0, from.buffer.end_iter().offset());
+        assert!(to.drop_in(&from, &to.buffer.start_iter(), false));
+        assert_eq!(to.rich(), written);
+        // They look the same too: a link in a deep quote stays blue.
+        let looks = |editor: &Editor| {
+            let mut looks = Vec::new();
+            editor.buffer.tag_table().foreach(|tag| {
+                let name = tag.name().unwrap_or_default().to_string();
+                let color = tag.foreground_rgba().map(|c| c.to_string());
+                let back = tag.background_rgba().map(|c| c.to_string());
+                looks.push((name, color, back, tag.left_margin(), tag.style()));
+            });
+            looks.sort_by(|a, b| a.0.cmp(&b.0));
+            looks
+        };
+        assert_eq!(looks(&to), looks(&from));
+        let rank = |name: &str| to.buffer.tag_table().lookup(name).unwrap().priority();
+        let link = richbuffer::link_tag(&to.buffer, "https://example.com");
+        assert!(link.priority() > rank("quote7"));
+        // Inside one message too, GTK's own drop would leave plain text.
+        let (_view, editor) = opened("**bold** x");
+        select(&editor, 0, 4);
+        assert!(editor.drop_in(&editor, &editor.buffer.end_iter(), true));
+        assert_eq!(editor.markdown().trim(), "x**bold**");
+    }
+
+    fn dropped_words_leave_the_line_its_quote_and_alignment() {
+        let mut body = RichBody::from_markdown("mine\n\n> theirs");
+        let theirs = body.blocks.len() - 1;
+        body.blocks[theirs].align = Align::Center;
+        let opened_with = || {
+            let (view, editor) = opened("");
+            editor.fill("", Some(&body), &[]);
+            (view, editor)
+        };
+        let line = |editor: &Editor, words: &str| {
+            let rich = editor.rich();
+            let block = rich.blocks.iter().find(|b| b.text() == words);
+            block.map(|b| (b.quote, b.align))
+        };
+        // A quoted word ahead of the writer's own line.
+        let (_view, editor) = opened_with();
+        let end = editor.buffer.end_iter().offset();
+        select(&editor, end - 3, end);
+        assert!(editor.drop_in(&editor, &editor.buffer.start_iter(), true));
+        assert_eq!(line(&editor, "irsmine"), Some((0, Align::Left)));
+        // The writer's word ahead of a quoted line.
+        let (_view, editor) = opened_with();
+        select(&editor, 0, 2);
+        let last = editor.buffer.line_count() - 1;
+        let to = editor.buffer.iter_at_line(last).unwrap();
+        assert!(editor.drop_in(&editor, &to, true));
+        assert_eq!(line(&editor, "mitheirs"), Some((1, Align::Center)));
+    }
+
+    fn a_drop_beside_the_text_goes_to_the_nearest_place() {
+        let (view, editor) = opened("");
+        let long = "word ".repeat(40);
+        let hebrew = "\u{5d0}\u{5d1}\u{5d2}";
+        editor.buffer.set_text(&format!("ab\n\n{long}\n{hebrew}"));
+        view.set_wrap_mode(gtk::WrapMode::WordChar);
+        let window = gtk::Window::builder()
+            .default_width(400)
+            .default_height(400)
+            .child(&view)
+            .build();
+        window.present();
+        crate::ui::composer::fixes::spin(std::time::Duration::from_millis(300));
+        let line = |at: i32| editor.buffer.iter_at_line(at).unwrap();
+        let middle = |at: &gtk::TextIter| {
+            let shown = view.iter_location(at);
+            shown.y() + shown.height() / 2
+        };
+        let place = |x: i32, y: i32| place_at(&view, x, y).offset();
+        assert_eq!(place(390, middle(&line(0))), 2);
+        assert_eq!(place(390, middle(&line(1))), 3);
+        // The end of the first row of a wrapped line, not of the line.
+        let mut row = line(2);
+        assert!(view.forward_display_line(&mut row));
+        let end = place(399, middle(&line(2)));
+        assert!((row.offset() - 1..=row.offset()).contains(&end), "{end}");
+        // A line of Hebrew starts on the right.
+        let (start, end) = (line(3).offset(), editor.buffer.end_iter().offset());
+        assert_eq!(place(399, middle(&line(3))), start);
+        assert_eq!(place(1, middle(&line(3))), end);
+        window.destroy();
+    }
+
+    fn a_dragged_picture_is_not_lost() {
+        let (_from_view, from) = opened("- see\n- end");
+        cursor_at(&from, line_end_offset(&from, 0));
+        from.insert_image("p@x", "a cat", &png());
+        let before = from.rich();
+        let pictured = |e: &Editor, line: usize| {
+            let spans = &e.rich().blocks[line].spans;
+            spans.iter().filter(|s| s.image.is_some()).count()
+        };
+        let end = line_end_offset(&from, 0);
+        select(&from, end - 1, end);
+        // Into another message it is copied.
+        let (_to_view, to) = opened("- x");
+        assert!(to.drop_in(&from, &to.buffer.start_iter(), false));
+        assert_eq!(pictured(&to, 0), 1);
+        assert_eq!(lines(&to)[0].0, BlockKind::Bullet);
+        assert_eq!(from.rich(), before);
+        // In its own message it moves, as one step of Undo.
+        select(&from, end - 1, end);
+        assert!(!from.drop_in(&from, &from.buffer.iter_at_offset(end), true));
+        let last = from.buffer.end_iter();
+        assert!(from.drop_in(&from, &last, true));
+        assert_eq!((pictured(&from, 0), pictured(&from, 1)), (0, 1));
+        assert!(!from.buffer.has_selection());
+        from.buffer.undo();
+        assert_eq!(from.rich(), before);
+    }
+
+    fn undo_after_joining_lines_gives_the_second_its_kind_back() {
+        for source in [
+            "# Big\n\nbody",
+            "```\ncode\n```\n\nbody",
+            "| a |\n|---|\n| 1 |\n\nbody",
+        ] {
+            let (view, editor) = opened(source);
+            let last = editor.buffer.line_count() - 1;
+            let at = editor.buffer.iter_at_line(last).unwrap().offset();
+            cursor_at(&editor, at);
+            // The blank line first, then the join, which GTK keeps as one
+            // step of Undo with it.
+            let before = editor.rich();
+            view.emit_backspace();
+            cursor_at(&editor, editor.buffer.end_iter().offset() - 4);
+            view.emit_backspace();
+            editor.buffer.undo();
+            assert_eq!(editor.rich(), before, "{source}");
+        }
+        // Words pasted at the start of a heading join it, and Undo takes
+        // them back out.
+        let (view, editor) = opened("# Big\n\nbody");
+        let before = editor.rich();
+        let end = editor.buffer.end_iter().offset();
+        copy_and_paste(&view, &editor, end - 4, end, 0);
+        assert_eq!(
+            lines(&editor)[0],
+            (BlockKind::Heading(1), "bodyBig".to_string())
+        );
+        editor.buffer.undo();
+        assert_eq!(editor.rich(), before);
+        // So does the last of several lines pasted there.
+        let (view, editor) = opened("ab\n\ncd\n\n# Big");
+        let before = editor.rich();
+        let big = editor.buffer.end_iter().offset() - 3;
+        let c = line_end_offset(&editor, 0) + 3;
+        copy_and_paste(&view, &editor, 1, c, big);
+        let line = editor.buffer.end_iter().line();
+        let mut at = editor.buffer.iter_at_line(line).unwrap();
+        while !at.ends_line() {
+            assert_eq!(
+                richbuffer::kind_of(&at),
+                BlockKind::Heading(1),
+                "{}",
+                at.offset()
+            );
+            at.forward_char();
+        }
+        editor.buffer.undo();
+        assert_eq!(editor.rich(), before);
+    }
+
+    /// In right-to-left text Left goes forward, and it went round and round
+    /// the marker.
+    fn arrows_pass_a_marker_in_either_direction() {
+        for (source, back, forward) in [
+            ("- one\n- two", -1, 1),
+            (
+                "- \u{5e9}\u{5dc}\u{5d5}\u{5dd}\n- \u{5e2}\u{5d5}\u{5dc}\u{5dd}",
+                1,
+                -1,
+            ),
+        ] {
+            let (view, editor) = opened(source);
+            let start = editor.buffer.iter_at_line(1).unwrap().offset();
+            let step = |count| {
+                view.emit_move_cursor(gtk::MovementStep::VisualPositions, count, false);
+                editor.buffer.cursor_position()
+            };
+            cursor_at(&editor, start + 2);
+            assert_eq!(step(back), start, "{source}");
+            assert_eq!(step(back), start - 1, "{source}");
+            assert_eq!(step(forward), start, "{source}");
+            assert_eq!(step(forward), start + 2, "{source}");
+            assert_eq!(step(forward), start + 3, "{source}");
+        }
+    }
+
+    fn enter_over_a_selection_leaves_no_line_without_its_marker() {
+        for source in ["- soup\n- salad\n- cake", "1. soup\n2. salad\n3. cake"] {
+            let (_view, editor) = opened(source);
+            let from = editor.buffer.iter_at_line(1).unwrap().offset();
+            let to = richbuffer::text_start(&editor.buffer, 2).offset() + 1;
+            select(&editor, from, to);
+            assert!(editor.enter());
+            for line in 0..editor.buffer.line_count() {
+                let start = editor.buffer.iter_at_line(line).unwrap();
+                let marked = richbuffer::text_start(&editor.buffer, line) != start;
+                assert!(marked, "{source}: {:?}", editor.source());
+            }
+        }
+    }
+
+    /// The selection ends ahead of the next marker, which stays behind the
+    /// break.
+    fn enter_over_an_items_end_keeps_one_marker_a_line() {
+        for from in [0, 2] {
+            let (_view, editor) = opened("- qa\n- qb");
+            select(&editor, from, 5);
+            assert!(editor.enter());
+            assert_eq!(editor.source(), "\u{2022} \n\u{2022} qb", "{from}");
+        }
+    }
+
     pub fn run() {
         a_changed_signature_requires_an_explicit_selection();
         a_reviewed_suggestion_preserves_the_signature_and_can_be_undone();
@@ -2411,6 +3367,70 @@ pub(super) mod checks {
         typed_text_takes_the_defaults_but_a_quote_does_not();
         a_plain_signature_takes_the_defaults_and_a_swap_keeps_them();
         super::super::fixes::each(&[
+            (
+                "enter over an items end keeps one marker a line",
+                enter_over_an_items_end_keeps_one_marker_a_line,
+            ),
+            (
+                "copied pictures keep their places",
+                copied_pictures_keep_their_places,
+            ),
+            (
+                "styles and pictures reach another composer",
+                styles_and_pictures_reach_another_composer,
+            ),
+            (
+                "every style reaches another composer",
+                every_style_reaches_another_composer,
+            ),
+            (
+                "dropped words leave the line its quote and alignment",
+                dropped_words_leave_the_line_its_quote_and_alignment,
+            ),
+            (
+                "a drop beside the text goes to the nearest place",
+                a_drop_beside_the_text_goes_to_the_nearest_place,
+            ),
+            (
+                "a dragged picture is not lost",
+                a_dragged_picture_is_not_lost,
+            ),
+            (
+                "undo after joining lines gives the second its kind back",
+                undo_after_joining_lines_gives_the_second_its_kind_back,
+            ),
+            (
+                "arrows pass a marker in either direction",
+                arrows_pass_a_marker_in_either_direction,
+            ),
+            (
+                "enter over a selection leaves no line without its marker",
+                enter_over_a_selection_leaves_no_line_without_its_marker,
+            ),
+            (
+                "copied lines keep their kind when pasted",
+                copied_lines_keep_their_kind_when_pasted,
+            ),
+            (
+                "backspace still answers after a whole item is deleted",
+                backspace_still_answers_after_a_whole_item_is_deleted,
+            ),
+            (
+                "assistant text over a numbered list counts it again",
+                assistant_text_over_a_numbered_list_counts_it_again,
+            ),
+            (
+                "redo gives an unfolded numbered list its numbers back",
+                redo_gives_an_unfolded_numbered_list_its_numbers_back,
+            ),
+            (
+                "a picture in copied text is pasted with it",
+                a_picture_in_copied_text_is_pasted_with_it,
+            ),
+            (
+                "the cursor stays out of list markers",
+                the_cursor_stays_out_of_list_markers,
+            ),
             (
                 "an answer between quoted lines stays unquoted through a picture",
                 an_answer_between_quoted_lines_stays_unquoted_through_a_picture,
@@ -3898,8 +4918,6 @@ three",
         editor.buffer.delete_interactive(&mut from, &mut to, true);
         assert_eq!(screen(&editor), "paraone\n1. two");
         assert_eq!(editor.rich().to_plain(), "paraone\n1. two");
-        let numbered = editor.buffer.tag_table().lookup("numbered").unwrap();
-        assert!(!editor.buffer.iter_at_offset(5).has_tag(&numbered));
     }
 
     fn undo_leaves_no_list_without_its_markers() {

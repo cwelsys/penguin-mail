@@ -417,6 +417,16 @@ pub fn install(buffer: &gtk::TextBuffer) {
             reshade(&buffer, style.is_dark());
         }
     });
+    // Text has one kind. A paste from this buffer puts the copied tag on
+    // top of the one typing gave it, so the tag put on last wins.
+    buffer.connect_apply_tag(|buffer, tag, start, end| {
+        let Some(name) = tag.name().filter(|name| BLOCKS.contains(&name.as_str())) else {
+            return;
+        };
+        for other in BLOCKS.iter().filter(|other| **other != name) {
+            buffer.remove_tag_by_name(other, start, end);
+        }
+    });
     let table = buffer.tag_table();
     let add = |tag: gtk::TextTag| table.add(&tag);
     add(gtk::TextTag::builder().name("bold").weight(700).build());
@@ -729,6 +739,35 @@ fn is_body_tag(tag: &gtk::TextTag) -> bool {
     })
 }
 
+/// The tag of `buffer` that means what `tag`, a body tag of another
+/// buffer, means there.
+pub fn same_tag(buffer: &gtk::TextBuffer, tag: &gtk::TextTag) -> gtk::TextTag {
+    let name = tag.name().expect("body tags have names");
+    if let Some(tag) = buffer.tag_table().lookup(&name) {
+        return tag;
+    }
+    let made = if let Some(url) = name.strip_prefix(LINK) {
+        Some(link_tag(buffer, url))
+    } else if let Some(hex) = name.strip_prefix(COLOR) {
+        parse_color(hex).map(|color| color_tag(buffer, color))
+    } else if let Some(hex) = name.strip_prefix(HIGHLIGHT) {
+        parse_color(hex).map(|color| highlight_tag(buffer, color))
+    } else if let Some(family) = name.strip_prefix(FONT) {
+        let font = Font::ALL.into_iter().find(|font| font.name() == family);
+        font.map(|font| font_tag(buffer, font))
+    } else if let Some(points) = name.strip_prefix(SIZE) {
+        points.parse().ok().map(|points| size_tag(buffer, points))
+    } else {
+        quote_depth(&name).and_then(|depth| quote_tag(buffer, depth))
+    };
+    // The rest are table tags, which have a name and no look.
+    made.unwrap_or_else(|| {
+        let tag = gtk::TextTag::new(Some(&name));
+        buffer.tag_table().add(&tag);
+        tag
+    })
+}
+
 /// The body's tags on the text from `from` to `to`, as runs: a length in
 /// characters and the tags over it.
 pub fn tag_runs(from: &gtk::TextIter, to: &gtk::TextIter) -> Vec<(i32, Vec<gtk::TextTag>)> {
@@ -1005,9 +1044,18 @@ pub fn set_kind(buffer: &gtk::TextBuffer, line: i32, kind: BlockKind) {
     };
     // The marker is new text and carries no quote of its own.
     let quote = quote_at(buffer, line);
-    // Out with the old marker, so a bullet does not keep a number.
+    // Out with the old marker, so a bullet does not keep a number. One that
+    // fits stays: it has its number, and no new step of Undo is made.
     let text_at = text_start(buffer, line);
-    if text_at.offset() > start.offset() {
+    let old = buffer.text(&start, &text_at, false);
+    let fits = match kind {
+        BlockKind::Bullet => old == "• ",
+        BlockKind::Numbered => old
+            .strip_suffix(". ")
+            .is_some_and(|number| number.parse::<usize>().is_ok()),
+        _ => false,
+    };
+    if !fits && text_at.offset() > start.offset() {
         let (mut from, mut to) = (start, text_at);
         buffer.delete(&mut from, &mut to);
     }
@@ -1019,7 +1067,7 @@ pub fn set_kind(buffer: &gtk::TextBuffer, line: i32, kind: BlockKind) {
         }
     }
     set_table_shape(buffer, line, None, &[]);
-    if let Some(marker) = marker_text(kind, 1) {
+    if let Some(marker) = marker_text(kind, 1).filter(|_| !fits) {
         let mut at = buffer
             .iter_at_line(line)
             .unwrap_or_else(|| buffer.end_iter());
@@ -1100,6 +1148,59 @@ pub fn tidy_markers(buffer: &gtk::TextBuffer, first: i32, last: i32) {
             set_kind(buffer, line, BlockKind::Bullet);
         }
     }
+}
+
+/// Gives text just put in from `from` to `to` the kind, quote and alignment
+/// of the line it joined, which go out by its first character. A paste brings
+/// those it was copied with, and the lines it brought whole keep them. Only new text is
+/// tagged: Undo takes it out again and could not give old tags back.
+pub fn join_line(buffer: &gtk::TextBuffer, from: &gtk::TextIter, to: &gtk::TextIter) {
+    let Some((start, end)) = line_bounds(buffer, from.line()) else {
+        return;
+    };
+    let until = if *to < end { *to } else { end };
+    // Words put ahead of the line's own take the kind of the words after
+    // them. A copied item brings a marker and keeps its kind.
+    let own = if *from > start {
+        Some(start)
+    } else {
+        (until < end && !is_marker(from)).then_some(until)
+    };
+    if let Some(own) = own {
+        take_shape(buffer, &own, from, &until);
+    }
+    // The last of several lines can end ahead of words too.
+    if let Some((start, end)) = line_bounds(buffer, to.line())
+        && to.line() > from.line()
+        && *to > start
+        && *to < end
+        && !is_marker(&start)
+    {
+        take_shape(buffer, to, &start, to);
+    }
+}
+
+/// Gives the text from `from` to `to` the kind, quote and alignment of `own`.
+fn take_shape(
+    buffer: &gtk::TextBuffer,
+    own: &gtk::TextIter,
+    from: &gtk::TextIter,
+    to: &gtk::TextIter,
+) {
+    let of_line = |tag: &gtk::TextTag| {
+        tag.name()
+            .is_some_and(|name| quote_depth(&name).is_some() || align_of(&name).is_some())
+    };
+    let kept = own.tags();
+    for tag in tag_runs(from, to).into_iter().flat_map(|(_, tags)| tags) {
+        if of_line(&tag) && !kept.contains(&tag) {
+            buffer.remove_tag(&tag, from, to);
+        }
+    }
+    for tag in kept.iter().filter(|tag| of_line(tag)) {
+        buffer.apply_tag(tag, from, to);
+    }
+    buffer.apply_tag_by_name(block_tag(kind_of(own)), from, to);
 }
 
 /// Takes the marker's tag off text just put in from `from` to `to`, which

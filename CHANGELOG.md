@@ -7,6 +7,9 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### New
 
+- If you never use Tasks, turn it off with Show Tasks in Preferences, under Appearance. It leaves the sidebar, the messages and the calendar, and your saved tasks are there when you turn it on again.
+- Print a week of your calendar: choose Print in the main menu, or press Ctrl+P in the calendar. Each day has a box with its events, places and the start of their notes, and a quiet week leaves room to write by hand.
+- Lists that mix folders, such as All Mail and search, now say which folder each message is in.
 - Penguin Mail Preview is a new Mac app for macOS 26 and later, made for the Mac with its own windows, menus and toolbar. Install it beside Penguin Mail: it uses the same accounts, mail and settings. To go back, update Penguin Mail to the same version or a newer one first.
 - Markdown tables go out as real HTML tables, and a data table in received mail, one with a header row or a visible border, keeps its rows when you reply to it. Tables that arrange a signature or a page keep their arrangement instead.
 
@@ -15,11 +18,38 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - A long conversation shows the messages that are open first, without waiting for the older, folded ones. Their pictures, invitation and other cards, and the opening of an encrypted message, no longer wait either.
 - The offer to load pictures from the web counts the messages you have open. A folded one brings it up when you open it.
 - The list of folders or labels in a rule, and in Run Rule Now, has a search. It finds words anywhere in a name, and Enter takes the first match. The calendar's list of time zones searches the same way, so "lisbon" finds Europe/Lisbon.
+- A right-click on a mailbox, folder or smart mailbox in the sidebar has Add to Favorites and Remove from Favorites. Before, only Customize Mailboxes in the main menu could do it.
+- With several accounts, a favorite that belongs to one of them shows the account's name after its own, so two Inboxes no longer look the same.
 - Choosing Other under AI Language starts with an empty name instead of the language you had.
 - On a Mac, the AI skills list says that scripts cannot run there, instead of asking you to install a Linux package.
 
 ### Fixed
 
+- When a message or a calendar week does not print, Penguin Mail now says so and why.
+- Subscribing to a Google calendar with the link of its web page now says which link to copy instead. It showed "401 Unauthorized".
+- On Linux, Gmail added through the Google account on your computer shows its Google calendar right away, and you can change it. The Calendar and Contacts switches in Online Accounts now count too.
+- The Help link in the setup of your own Google project opens the written steps. It led to a missing page. The guide also says how to add Gmail with its calendar and contacts without a project.
+- On a first start in the holidays, the greeting no longer covers the choices for adding an account. It shows on a later start.
+- Outlook accounts: a message in Sent shows the text and attachments that went out. One written in another app could keep an earlier draft without its attachment. Sent messages already missing one are read again when you open them.
+- The Flatpak trusts the certificates you added to your computer, such as the root of your own home server. It read only the list that comes with Flatpak.
+- Contacts load for every account when one of them fails. An account whose server did not answer left the accounts after it empty.
+- A calendar or contacts server whose certificate your computer does not trust now shows it and lets you accept it, as a mail server does: when you add the server, and later if its certificate changes. Before, adding one failed, and contacts or a calendar beside working mail stopped updating without a word.
+- In a very narrow window, the mail list and Contacts fit again. The close button was cut off, and "All Inboxes" was cut to three dots. Sort and Filter now sit at the foot of the list there, and Contacts puts Cancel and Delete on a row of their own while you select.
+- When the mail list has the window to itself, as with Full Window Width, the category buttons show their names. They showed icons only, however wide the window.
+- In the composer, the labels From, To, Cc, Bcc and Subject line up with what stands beside them, and every row has the same height. Recipients follow one another instead of standing in columns.
+- In the menu of a recipient in the composer, the Down key reaches Move to Bcc. It stayed on the first item.
+- Pressing Enter with several list items selected no longer leaves a line without its bullet or number.
+- List items, headings and code you copy and paste inside a message go out as what they look like. A pasted bullet could reach the reader as a plain line.
+- Backspace works again after you delete the whole of a list item with Shift+Home or Ctrl+A.
+- A numbered list keeps counting right after the assistant rewrites part of it, and after you redo an unfolded quote.
+- A picture in a code block reaches the reader as a picture, not as its description.
+- A picture in text you copy inside a message is pasted with it.
+- Text you copy from one message you are writing into another keeps its lists, headings, links and pictures. It arrived as plain text, without the pictures.
+- Dragging a picture to another place in the message, or into another message, no longer loses it. Words you drag keep their styles.
+- Typing no longer does nothing when the cursor lands inside a bullet or a number.
+- A table you type keeps the cells that reach past its header row.
+- The Flagged row keeps its orange flag after you change your Favorites. It turned black.
+- In a menu with a single item, such as Remove from VIPs, the Up and Down keys stay in the menu. They moved to the list behind it, so Enter did nothing.
 - A message whose text is already on this computer shows at once, and its pictures from the web fill in as they arrive. The window stayed black or kept the message before until the last picture was in, which could take 15 seconds. This came with 1.1.2.
 - On Linux, a malformed message from another program on your computer could cut Penguin Mail off from the desktop. The tray icon stopped answering, and saved passwords could not be read until a restart. Penguin Mail now ignores the parts of such a message it does not know (RUSTSEC-2026-0724).
 - A mailbox you switch to no longer shows a few of its messages for a moment, as if they were all of it, before the rest.

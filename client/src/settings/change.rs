@@ -138,6 +138,7 @@ pub enum Change {
     CalendarView(super::CalendarView),
     ShowDeclinedEvents(bool),
     ShowContactBirthdays(bool),
+    TasksEnabled(bool),
     ShowTasksInCalendar(bool),
     /// The hours and days meetings usually run in.
     WorkingHours(mailrs_domain::calendar::hours::WorkingHours),
@@ -477,6 +478,7 @@ impl Change {
             Change::CalendarView(view) => settings.calendar_view = view,
             Change::ShowDeclinedEvents(on) => settings.show_declined_events = on,
             Change::ShowContactBirthdays(on) => settings.show_contact_birthdays = on,
+            Change::TasksEnabled(on) => settings.tasks_enabled = on,
             Change::ShowTasksInCalendar(on) => settings.show_tasks_in_calendar = on,
             Change::WorkingHours(hours) => settings.working_hours = hours,
             Change::WeekStart(week_start) => settings.week_start = week_start,
@@ -963,6 +965,7 @@ settable! {
         // and so is which space the window opened on.
         show_declined_events,
         show_contact_birthdays,
+        tasks_enabled,
         show_tasks_in_calendar,
         sign_by_default,
         signature_separator,
@@ -1039,6 +1042,7 @@ pub enum Effect {
     Language,
     /// The week start or time format, which an open calendar redraws for at once.
     Calendar,
+    Tasks,
     /// Which languages get no translation card, which the open
     /// conversation's card reads.
     Translation,
@@ -1057,7 +1061,7 @@ pub enum Effect {
 impl Effect {
     /// In the order the window applies them: accounts first, because the
     /// rows and the smart mailbox on screen read what it sets.
-    pub const ALL: [Effect; 25] = [
+    pub const ALL: [Effect; 26] = [
         Effect::ListShape,
         Effect::PullToRefresh,
         Effect::Bookings,
@@ -1077,6 +1081,7 @@ impl Effect {
         Effect::IconStyle,
         Effect::Language,
         Effect::Calendar,
+        Effect::Tasks,
         Effect::Translation,
         Effect::Toolbar,
         Effect::Seasonal,
@@ -1247,6 +1252,7 @@ impl Effects {
             calendar_view,
             show_declined_events,
             show_contact_birthdays,
+            tasks_enabled,
             show_tasks_in_calendar,
             working_hours,
             week_start,
@@ -1386,7 +1392,9 @@ impl Effects {
                         || *show_protection != before.show_protection
                 }
                 Effect::Shortcuts => {
-                    *shortcut_preset != before.shortcut_preset || *shortcuts != before.shortcuts
+                    *tasks_enabled != before.tasks_enabled
+                        || *shortcut_preset != before.shortcut_preset
+                        || *shortcuts != before.shortcuts
                 }
                 Effect::MailLayout => *list_layout != before.list_layout,
                 Effect::SmartMailboxes => smart_changed,
@@ -1421,10 +1429,12 @@ impl Effects {
                 }
                 Effect::IconStyle => *icon_style != before.icon_style,
                 Effect::Language => *language != before.language,
+                Effect::Tasks => *tasks_enabled != before.tasks_enabled,
                 Effect::Calendar => {
                     *week_start != before.week_start
                         || *calendar_clock != before.calendar_clock
                         || *show_contact_birthdays != before.show_contact_birthdays
+                        || *tasks_enabled != before.tasks_enabled
                         || *show_tasks_in_calendar != before.show_tasks_in_calendar
                         || *show_declined_events != before.show_declined_events
                 }
@@ -2435,6 +2445,7 @@ mod tests {
         after.account_colors.insert("ann@example.com".into(), 2);
         after.vips.insert("bo@example.com".into(), "Bo".into());
         after.suggest_follow_ups = !before.suggest_follow_ups;
+        after.tasks_enabled = false;
         after.inbox_categories = !before.inbox_categories;
         after.ai.provider = AiProvider::Local;
         after.text_size = TextSize::Small;
@@ -2642,6 +2653,7 @@ mod tests {
                 name: "Ann".into(),
             },
             Change::SuggestFollowUps(false),
+            Change::TasksEnabled(false),
             Change::InboxCategories(false),
             Change::Ai(AiChange::Use {
                 feature: Feature::Assistant,

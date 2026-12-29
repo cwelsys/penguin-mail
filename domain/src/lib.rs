@@ -224,8 +224,9 @@ pub enum GmailSignIn {
     /// token the calendar, contacts and Drive refresh through.
     AppPassword { google: SignInClient },
     /// Gmail's IMAP and SMTP with the token the desktop's Online Accounts
-    /// hands out for `goa_id`. The built-in client's own token carries the
-    /// calendar, contacts and Drive.
+    /// hands out for `goa_id`, which carries the calendar and contacts too.
+    /// A token of the built-in client takes those over once the person
+    /// connects one, and adds Drive.
     OnlineAccounts { goa_id: String },
 }
 
@@ -481,6 +482,10 @@ impl MessageMeta {
         self.has_keyword(keyword::FLAGGED)
     }
 
+    pub fn is_draft(&self) -> bool {
+        self.has_keyword(keyword::DRAFT)
+    }
+
     pub fn is_muted(&self) -> bool {
         self.has_keyword(keyword::MUTED)
     }
@@ -551,6 +556,13 @@ pub struct ThreadSummary {
     /// The thread carries Gmail's mute label, so replies skip the inbox.
     #[serde(default)]
     pub muted: bool,
+    /// The server ids of the mailboxes the row's mail sits in, with no
+    /// names, to keep a row small. An empty string among them says some of
+    /// that mail is outside the Inbox, Sent, Drafts, Junk and Trash, which
+    /// is what Gmail's Archive lists. Empty altogether when the store does
+    /// not hold the mail.
+    #[serde(default, skip_serializing_if = "<[String]>::is_empty")]
+    pub mailboxes: Box<[String]>,
     /// The flag colour chosen here for a starred row, if one was.
     #[serde(default)]
     pub flag_color: Option<FlagColor>,

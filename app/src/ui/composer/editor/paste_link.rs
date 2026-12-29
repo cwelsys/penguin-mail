@@ -71,6 +71,10 @@ impl Editor {
         })
     }
 
+    pub(super) fn would_link(&self, text: &str) -> bool {
+        address(text).is_some() && self.hold_words().map(|held| self.drop_link(held)).is_some()
+    }
+
     /// Links the held words to `url` as one step of Undo, keeping their
     /// styles.
     fn link_words(&self, held: Held, url: &str) {
@@ -362,6 +366,15 @@ pub(in crate::ui::composer) mod checks {
         paste(&text("list"));
         spin_until("plain words take their place", || {
             c.editor.markdown() == "see the list"
+        });
+        let (other_view, other) = opened(ComposeFormat::Rich, URL);
+        select(&other, URL);
+        other_view.emit_by_name::<()>("copy-clipboard", &[]);
+        buffer.set_text("see the menu");
+        buffer.select_range(&buffer.iter_at_offset(8), &buffer.iter_at_offset(12));
+        c.body.emit_by_name::<()>("paste-clipboard", &[]);
+        spin_until("an address from another message links them too", || {
+            c.editor.markdown() == wanted
         });
         c.body.set_editable(false);
         paste(&text(URL));

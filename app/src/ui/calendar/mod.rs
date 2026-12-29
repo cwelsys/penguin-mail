@@ -36,6 +36,7 @@ pub mod month;
 pub(crate) mod pager;
 pub mod popover;
 mod ports;
+mod print;
 pub mod quick;
 pub mod scope;
 pub mod sidebar;
@@ -862,8 +863,10 @@ impl CalendarView {
         self.calendar_sidebar.week_start_changed();
         self.calendar_sidebar
             .set_birthdays(self.settings_with(|s| s.show_contact_birthdays));
-        self.calendar_sidebar
-            .set_tasks(self.settings_with(|s| s.show_tasks_in_calendar));
+        self.calendar_sidebar.set_tasks(
+            self.settings_with(|s| s.tasks_enabled),
+            self.settings_with(|s| s.show_tasks_in_calendar),
+        );
         self.rebuild_pages();
         self.show_range();
         self.run.fill_all();
@@ -3113,8 +3116,10 @@ impl CalendarView {
         }
         self.calendar_sidebar
             .set_birthdays(self.settings_with(|s| s.show_contact_birthdays));
-        self.calendar_sidebar
-            .set_tasks(self.settings_with(|s| s.show_tasks_in_calendar));
+        self.calendar_sidebar.set_tasks(
+            self.settings_with(|s| s.tasks_enabled),
+            self.settings_with(|s| s.show_tasks_in_calendar),
+        );
         ensure_tints(by_key.values().map(|c| c.color.as_str()));
         self.calendars.replace(by_key);
         let rows: Vec<(Account, Offers, Withheld, Vec<Calendar>)> = self
