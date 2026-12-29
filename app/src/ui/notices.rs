@@ -429,8 +429,14 @@ fn words(item: &Item, chars: i32) -> gtk::Box {
 }
 
 fn press_button(label: &str, act: &Act, first: bool, on: &Rc<dyn Fn(Event)>) -> gtk::Button {
-    let button = gtk::Button::builder()
+    // A long label takes a second line rather than widen the message list.
+    let words = gtk::Label::builder()
         .label(label)
+        .wrap(true)
+        .justify(gtk::Justification::Center)
+        .build();
+    let button = gtk::Button::builder()
+        .child(&words)
         .css_classes(["notice-button"])
         .build();
     if first {
@@ -479,7 +485,8 @@ fn entry(item: &Item, on: &Rc<dyn Fn(Event)>) -> gtk::Box {
 }
 
 /// An urgent notice's card over the list: a badge, two lines, a small
-/// button and a close.
+/// button and a close. The button goes under the words when the list is
+/// too narrow for both.
 fn card(item: &Item, on: &Rc<dyn Fn(Event)>) -> gtk::Box {
     let card = gtk::Box::builder()
         .spacing(10)
@@ -488,15 +495,21 @@ fn card(item: &Item, on: &Rc<dyn Fn(Event)>) -> gtk::Box {
         .build();
     crate::ui::name(&card, &item.title);
     card.append(&badge(item));
-    card.append(&words(item, -1));
+    let body = adw::WrapBox::builder()
+        .child_spacing(10)
+        .line_spacing(6)
+        .hexpand(true)
+        .build();
+    body.append(&words(item, 28));
     for (i, (label, act)) in item.buttons.iter().enumerate() {
         let button = press_button(label, act, i == 0, on);
         button.set_valign(gtk::Align::Center);
-        card.append(&button);
+        body.append(&button);
     }
+    card.append(&body);
     let close = hide_button(item, &["flat", "circular"]);
     close.set_icon_name("window-close-symbolic");
-    close.set_valign(gtk::Align::Center);
+    close.set_valign(gtk::Align::Start);
     let (kind, handler) = (item.kind, Rc::clone(on));
     close.connect_clicked(move |_| handler(Event::CloseCard(kind)));
     card.append(&close);

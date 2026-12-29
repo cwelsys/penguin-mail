@@ -18,6 +18,7 @@ use mailrs_domain::{AccountId, EpochMillis};
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::Result;
+use crate::feeds::Copies;
 
 /// A day, in milliseconds.
 const DAY: EpochMillis = 24 * 60 * 60 * 1000;
@@ -30,6 +31,11 @@ const MAX_RANGE: EpochMillis = 366 * DAY;
 /// The most occurrences [`occurrences`] returns, the live path's own
 /// `MOST_EVENTS` (`gmail/src/calendar.rs`).
 const MOST_EVENTS: usize = 500;
+
+/// Leaves out the calendars `c` of an account whose calendar the person
+/// switched off ([`crate::accounts::set_calendar_off`]).
+pub(crate) const SWITCHED_ON: &str =
+    "AND c.account_id NOT IN (SELECT id FROM accounts WHERE calendar_off = 1)";
 
 /// Which of an account's calendars an [`occurrences`] query reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -808,6 +814,15 @@ pub fn occurrences_with_cancelled(
     read_occurrences(conn, accounts, from, to, reach, true)
 }
 
+/// The subscriptions whose events a [`CalendarScope::Shown`] read leaves
+/// out, since one of `accounts` shows the same calendar itself.
+fn copies(conn: &Connection, accounts: &[AccountId], reach: CalendarScope) -> Result<Copies> {
+    match reach {
+        CalendarScope::Shown => crate::feeds::copies(conn, accounts),
+        CalendarScope::All | CalendarScope::Owned => Ok(Copies::default()),
+    }
+}
+
 fn read_occurrences(
     conn: &Connection,
     accounts: &[AccountId],
@@ -826,6 +841,7 @@ fn read_occurrences(
         CalendarScope::All => "",
         CalendarScope::Owned => "AND c.access = 'owner'",
     };
+    let copies = copies(conn, accounts, reach)?;
     let mut found = Vec::new();
     for &account_id in accounts {
         // The changed-occurrence branch below has no upper bound of its
@@ -840,7 +856,7 @@ fn read_occurrences(
         let mut stmt = conn.prepare(&format!(
             "SELECT {COLUMNS} FROM events e \
              JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar \
-             WHERE e.account_id = ?1 {calendar_filter} AND ( \
+             WHERE e.account_id = ?1 {SWITCHED_ON} {calendar_filter} AND ( \
                  (e.starts_at < ?3 AND e.rules = '' \
                       AND (e.ends_at > ?2 OR (e.ends_at = e.starts_at AND e.starts_at >= ?2))) \
               OR (e.starts_at < ?3 AND e.rules <> '' AND (e.series_end IS NULL OR e.series_end > ?2)) \
@@ -850,7 +866,9 @@ fn read_occurrences(
         let events: Vec<Event> = stmt
             .query_map(params![account_id, from, to, longest], read_event)?
             .collect::<rusqlite::Result<_>>()?;
-        found.extend(expand_rows(conn, account_id, events, from, to, cancelled)?);
+        let mut read = expand_rows(conn, account_id, events, from, to, cancelled)?;
+        read.retain(|o| !copies.hold(account_id, &o.event.calendar, o.end));
+        found.extend(read);
     }
     found.sort_by(|a, b| (a.start, &a.event.title).cmp(&(b.start, &b.event.title)));
     found.truncate(MOST_EVENTS);
@@ -911,7 +929,7 @@ pub fn with_uid(
 ) -> Result<Vec<Occurrence>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {COLUMNS} FROM events e JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar \
-         WHERE e.account_id = ?1 AND c.shown = 1 AND lower(e.uid) = lower(?2)"
+         WHERE e.account_id = ?1 {SWITCHED_ON} AND c.shown = 1 AND lower(e.uid) = lower(?2)"
     ))?;
     let events: Vec<Event> = stmt
         .query_map(params![account_id, uid], read_event)?
@@ -968,7 +986,7 @@ pub fn waiting(
         let mut stmt = conn.prepare(&format!(
             "SELECT {COLUMNS} FROM events e \
              JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar \
-             WHERE e.account_id = ?1 AND c.shown = 1 AND e.my_answer IS NULL AND e.status <> 'cancelled' \
+             WHERE e.account_id = ?1 {SWITCHED_ON} AND c.shown = 1 AND e.my_answer IS NULL AND e.status <> 'cancelled' \
                AND EXISTS (SELECT 1 FROM event_guests g WHERE g.account_id = e.account_id \
                    AND g.calendar = e.calendar AND g.event = e.id AND g.me = 1) \
                AND ((e.rules = '' AND (e.ends_at > ?2 OR (e.ends_at = e.starts_at AND e.starts_at >= ?2))) \
@@ -1094,13 +1112,14 @@ pub fn search(
         EpochMillis,
         EpochMillis,
     );
+    let copies = copies(conn, accounts, reach)?;
     let mut ranked: HashMap<(AccountId, String, String), Ranked> = HashMap::new();
     for &account_id in accounts {
         let mut stmt = conn.prepare(&format!(
             "SELECT DISTINCT {COLUMNS} FROM events e \
              JOIN calendars c ON c.account_id = e.account_id AND c.id = e.calendar \
              LEFT JOIN event_guests g ON g.account_id = e.account_id AND g.calendar = e.calendar AND g.event = e.id \
-             WHERE e.account_id = ?1 {calendar_filter} AND e.status <> 'cancelled' AND ( \
+             WHERE e.account_id = ?1 {SWITCHED_ON} {calendar_filter} AND e.status <> 'cancelled' AND ( \
                instr({fold}(e.title), ?2) > 0 OR instr({fold}(e.place), ?2) > 0 \
                OR instr({fold}({notes_text}(e.description)), ?2) > 0 OR instr({fold}(g.email), ?2) > 0 \
                OR instr({fold}(coalesce(g.name, '')), ?2) > 0) \
@@ -1114,6 +1133,9 @@ pub fn search(
             .collect::<rusqlite::Result<_>>()?;
         for event in events {
             let (start, end) = next_showing(&event, from);
+            if copies.hold(account_id, &event.calendar, end) {
+                continue;
+            }
             let past = start < from;
             let rank = if past { -start } else { start };
             // An event made here has no uid until the provider answers, so
@@ -1765,7 +1787,7 @@ fn read_change(row: &Row, account_id: AccountId) -> rusqlite::Result<QueuedChang
 
 /// What a calendar's token column starts with while a whole read too long
 /// for one pass is under way: the rest says where the next pass goes on.
-const RESUME: &str = "\u{1}page:";
+pub(crate) const RESUME: &str = "\u{1}page:";
 
 /// Where a whole read of a calendar stopped, kept in its token column, so
 /// the next read goes on from that page with the same mark and range.

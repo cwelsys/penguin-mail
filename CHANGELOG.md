@@ -15,6 +15,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Improved
 
+- After you add Gmail with a password from Google, Penguin Mail offers to set up your own Google project for your calendar and contacts, and walks you through it. You can still continue to Google straight away.
 - A long conversation shows the messages that are open first, without waiting for the older, folded ones. Their pictures, invitation and other cards, and the opening of an encrypted message, no longer wait either.
 - The offer to load pictures from the web counts the messages you have open. A folded one brings it up when you open it.
 - The list of folders or labels in a rule, and in Run Rule Now, has a search. It finds words anywhere in a name, and Enter takes the first match. The calendar's list of time zones searches the same way, so "lisbon" finds Europe/Lisbon.
@@ -25,10 +26,16 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- When signing in again to a Google account fails, Penguin Mail says why. It could close or stop responding.
 - When a message or a calendar week does not print, Penguin Mail now says so and why.
 - Subscribing to a Google calendar with the link of its web page now says which link to copy instead. It showed "401 Unauthorized".
 - On Linux, Gmail added through the Google account on your computer shows its Google calendar right away, and you can change it. The Calendar and Contacts switches in Online Accounts now count too.
 - The Help link in the setup of your own Google project opens the written steps. It led to a missing page. The guide also says how to add Gmail with its calendar and contacts without a project.
+- A Google calendar you added by link no longer shows its events a second time when your account shows the same calendar.
+- A notice above the message list no longer squeezes its text into a thin column beside the button. In a narrow list the button goes under the text.
+- A calendar or contacts server with a certificate your computer does not trust, such as one you run at home, is now offered in Preferences instead of being reported as not found. Penguin Mail asks about the certificate before it sends your password.
+- An invitation you accept is saved to your default calendar when the one you chose for it is on a Microsoft account whose organization blocks the calendar. It was not saved anywhere.
+- For a Google account whose calendar comes from Online Accounts, switching Calendar off there now takes its events out of the calendar, search and reminders. They come back when you switch it on again. Calendar for Invitations in Preferences leaves it out for that time too.
 - On a first start in the holidays, the greeting no longer covers the choices for adding an account. It shows on a later start.
 - Outlook accounts: a message in Sent shows the text and attachments that went out. One written in another app could keep an earlier draft without its attachment. Sent messages already missing one are read again when you open them.
 - The Flatpak trusts the certificates you added to your computer, such as the root of your own home server. It read only the list that comes with Flatpak.
