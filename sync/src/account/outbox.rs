@@ -14,7 +14,7 @@ use mailrs_store::messages::Change;
 use mailrs_store::{bodies, drafts, messages, outbox};
 
 use super::AccountSync;
-use crate::{AnyMail, BackendError, MailOp, SavedDraft, SyncError};
+use crate::{AnyMail, BackendError, MailOp, SavedDraft, SyncError, Want};
 
 /// What sending a draft did.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -307,6 +307,29 @@ impl AccountSync {
         }
         self.tell_local(&saved.message_id).await;
         Ok(saved)
+    }
+
+    /// The message a save just made, stored now instead of at the next look,
+    /// for a caller that names it again straight away. `None` when the
+    /// server no longer has it.
+    pub async fn store_draft(&self, message_id: &str) -> Result<Option<MessageMeta>, SyncError> {
+        let _moving = self.mail.hold_moves().await;
+        let (account_id, id) = (self.account_id, vec![message_id.to_string()]);
+        let held = self
+            .db
+            .read(move |c| messages::by_ids(c, account_id, &id))
+            .await?
+            .pop();
+        if held.is_some() {
+            return Ok(held);
+        }
+        let fetched = self.fetch(vec![Want::message(message_id)]).await?;
+        let (mut stored, touched) = self
+            .db
+            .write(move |c| fetched.store_missing(c, account_id))
+            .await?;
+        self.emit_threads(touched);
+        Ok(stored.pop())
     }
 
     /// The stored message behind `draft_id`: Gmail's pair names it, and any
