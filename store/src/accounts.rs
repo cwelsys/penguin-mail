@@ -1,8 +1,8 @@
 //! Accounts and their sync cursors.
 
 use mailrs_domain::{
-    Account, AccountId, AccountState, EpochMillis, GmailSignIn, MailRoute, Provider, RemoveSetting,
-    SignInClient,
+    Account, AccountId, AccountState, EpochMillis, GmailSignIn, MailRoute, PLACE_ADDRESS, Provider,
+    RemoveSetting, SignInClient,
 };
 use std::collections::HashMap;
 
@@ -214,6 +214,25 @@ pub fn insert_caldav_account(
         params![name, now, Provider::CalDav.as_str()],
     )?;
     Ok(Some(conn.last_insert_rowid()))
+}
+
+/// Finds or adds the one row that holds imported mail.
+pub fn insert_local_account(conn: &Connection, now: EpochMillis) -> Result<AccountId> {
+    conn.execute(
+        "INSERT OR IGNORE INTO accounts (email, added_at, provider, state) \
+         VALUES (?1, ?2, ?3, ?4)",
+        params![
+            PLACE_ADDRESS,
+            now,
+            Provider::Local.as_str(),
+            AccountState::Ok.as_str()
+        ],
+    )?;
+    Ok(conn.query_row(
+        "SELECT id FROM accounts WHERE email = ?1 AND mail_off = 0",
+        params![PLACE_ADDRESS],
+        |row| row.get(0),
+    )?)
 }
 
 /// Adds a POP3 account with its removal setting, or finds the one already
@@ -539,6 +558,16 @@ pub fn set_calendar_off(conn: &Connection, id: AccountId, off: bool) -> Result<(
     Ok(())
 }
 
+/// Whether the person switched the account's calendar off
+/// ([`set_calendar_off`]).
+pub fn calendar_off(conn: &Connection, id: AccountId) -> Result<bool> {
+    Ok(conn.query_row(
+        "SELECT EXISTS (SELECT 1 FROM accounts WHERE id = ?1 AND calendar_off = 1)",
+        [id],
+        |row| row.get(0),
+    )?)
+}
+
 /// The sign-in of every Gmail account, read in one query. A row this
 /// build cannot read, such as one a newer build wrote, is left out and
 /// logged, as [`list_accounts`] leaves it out, so it stops no other
@@ -841,6 +870,13 @@ fn to_account(
             column: "accounts.provider",
             value: provider.clone(),
         })?;
+    let (email, provider_name) = match provider {
+        Provider::Local => {
+            let name = mailrs_domain::translate::gettext("On This Computer");
+            (name.clone(), Some(name))
+        }
+        _ => (email, provider_name),
+    };
     Ok(Account {
         id,
         email,

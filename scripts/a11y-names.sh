@@ -19,6 +19,7 @@
 # route, app password and consent pages, and reads each. Last it goes
 # through the own Google project setup with the keyboard alone, and checks
 # that a failed sign-in through it leads back to the step that fixes it.
+# One start has the list above the message, to read the line between them.
 #
 # The hidden display needs Xvfb and xvfb-run, dbus-run-session,
 # at-spi2-core, python3 with the GObject and AT-SPI bindings, and the XTest
@@ -615,8 +616,9 @@ def walk_conversation(keys):
 
 def walk_calendar(keys):
     """Switches to the Calendar space and walks each of its views, Day,
-    Week, Month and the narrow List, into a list of its own, so `found`'s
-    own count stays what the mail walk left it. In Week it opens the
+    3 Days, Week, Month and the narrow List, into a list of its own, so
+    `found`'s own count stays what the mail walk left it. In 3 Days it
+    presses the toggle again and walks the menu of counts. In Week it opens the
     popover of an invitation on the range on screen, so Join and Yes,
     Maybe and No are walked; in Month it opens a crowded day's "N more"
     list. It also reads the main menu while the calendar shows, since
@@ -730,9 +732,22 @@ def walk_calendar(keys):
             sys.exit(2)
         settle()
 
-    for view in ("Day", "Week", "Month"):
+    days = "3 Days, opens a menu"
+    for view in ("Day", days, "Week", "Month"):
         show_view(view)
         walk_view(view)
+        if view == days:
+            # Pressed again while it is on, the toggle opens its menu.
+            show_view(view)
+            counts = lambda: find_first(
+                lambda role, name: role == "radio menu item" and name == "7 Days"
+            )
+            if not wait_until(lambda: counts() is not None, 5.0):
+                print("The view of days opened no menu of counts.", file=sys.stderr)
+                sys.exit(2)
+            walk_view("Days menu")
+            keys.escape()
+            settle()
         if view == "Week":
             # An invitation on the range on screen: its popover holds the
             # answer buttons. The ranges either side are hidden from the
@@ -970,7 +985,7 @@ def walk_calendar(keys):
     settle()
 
     unnamed = [row for row in calendar_found if not row[1]]
-    print("calendar: %d controls in four views, two popovers, the editor with out of office and its Custom page, %d unnamed"
+    print("calendar: %d controls in five views, three popovers, the editor with out of office and its Custom page, %d unnamed"
           % (len(calendar_found), len(unnamed)))
     for role, _, path in unnamed:
         print("  %s" % path)
@@ -1145,6 +1160,85 @@ def walk_add_account(keys):
     unnamed = [row for row in added_found if not row[1]]
     print("add account: %d controls on the tiles and the Other page, %d unnamed"
           % (len(added_found), len(unnamed)))
+    for role, _, path in unnamed:
+        print("  %s" % path)
+    return len(unnamed) + missing
+
+
+def walk_lock(keys):
+    """Turns the app lock on in Preferences, locks, and walks each page on
+    the way: the group, both turn-on pages, the lock window and its
+    recovery page. Gives back how many controls have no name, counting as
+    one a page that did not open."""
+    lock_found = []
+
+    def wait_for(role, name):
+        if not wait_until(lambda: find_node(role, name) is not None, 15.0):
+            raise LookupError("%s %r did not show" % (role, name))
+        time.sleep(0.5)
+        return find_node(role, name)
+
+    def read(label):
+        for app in penguins()[0]:
+            walk(app, [label], lock_found)
+
+    def click(node):
+        box = node.get_component_iface().get_extents(Atspi.CoordType.WINDOW)
+        keys.click(box.x + box.width // 2, box.y + box.height // 2)
+
+    def press(node):
+        actions = node.get_action_iface()
+        if actions is not None and actions.get_n_actions():
+            actions.do_action(0)
+        else:
+            click(node)
+
+    missing = 0
+    try:
+        keys.focus_largest()
+        keys.key(0x2C, held=(0xFFE3,))
+        # The sidebar's rows answer no action, so the pointer picks the page.
+        row = wait_for("list item", "Privacy")
+        click(row)
+        switch = wait_for("switch", "Lock Penguin Mail")
+        read("Preferences, Privacy")
+        press(switch)
+        wait_for("button", "Continue")
+        read("Lock, password")
+        fields = [n for app in penguins()[0] for n in nodes(app)
+                  if n.get_role_name() == "password text"
+                  and n.get_state_set().contains(Atspi.StateType.SHOWING)]
+        for field in fields[-2:]:
+            field.get_editable_text_iface().set_text_contents("walk the lock")
+        press(find_node("button", "Continue"))
+        kept = wait_for("check box", "I have kept the code")
+        read("Lock, code")
+        # A check box answers no action either; Tab reaches it.
+        for _ in range(12):
+            if focused_name() == "I have kept the code":
+                break
+            keys.key(0xFF09)
+        keys.key(0x20)
+        time.sleep(0.5)
+        press(wait_for("button", "Turn On the Lock"))
+        if not wait_until(lambda: find_node("button", "Turn On the Lock") is None, 15.0):
+            raise LookupError("the lock did not turn on")
+        for _ in range(2):
+            keys.escape()
+            time.sleep(0.4)
+        keys.focus_largest()
+        keys.key(0x6C, held=(0xFFE3,))
+        forgot = wait_for("button", "Forgot your password?")
+        read("Lock window")
+        press(forgot)
+        wait_for("button", "Use the password")
+        read("Lock window, recovery")
+    except LookupError as problem:
+        print("The lock walk stopped: %s." % problem, file=sys.stderr)
+        missing = 1
+    unnamed = [row for row in lock_found if not row[1]]
+    print("app lock: %d controls in Preferences, the turn-on pages and the lock window, %d unnamed"
+          % (len(lock_found), len(unnamed)))
     for role, _, path in unnamed:
         print("  %s" % path)
     return len(unnamed) + missing
@@ -1430,6 +1524,13 @@ if sys.argv[1:2] == ["--shown"]:
 
     if not wait_until(stage_read, 30):
         sys.exit("The demo did not show %s %r." % (want_role, want_name))
+lock_problems = 0
+if sys.argv[1:] == ["--lock"]:
+    lock_problems = walk_lock(Input())
+if sys.argv[1:] == ["--above"]:
+    conversation_unnamed = walk_conversation(Input())
+    if find_node("separator", "Message list height") is None:
+        sys.exit("The line between the list and the message is not on screen.")
 if sys.argv[1:] == ["--menus"]:
     conversation_unnamed = walk_conversation(Input())
     composer_unnamed = walk_composer()
@@ -1449,7 +1550,7 @@ print("%d controls, %d named, %d unnamed" % (len(found), len(found) - len(unname
 for role, _, path in unnamed:
     print("  %s" % path)
 sys.exit(1 if (unnamed or calendar_unnamed or conversation_unnamed or composer_unnamed or added_unnamed
-             or switch_unnamed or own_problems) else 0)
+             or switch_unnamed or own_problems or lock_problems) else 0)
 PYTHON
 
 if [ "$here" = --here ]; then
@@ -1539,7 +1640,11 @@ walk_demo() {
     # Each start gets fresh settings: the calendar walk leaves the app in
     # the calendar space, where the mail window and its banner do not show.
     # \$WALK_SPACE, when set, names the space the app starts in.
+    rm -f $sandbox/lock.json
     printf 'last_calendar_account = \"dana@fernwood.example\"\n' >$sandbox/settings.toml
+    if [ -n \"\${WALK_LAYOUT:-}\" ]; then
+        printf 'list_layout = \"%s\"\n' \"\$WALK_LAYOUT\" >>$sandbox/settings.toml
+    fi
     if [ -n \"\${WALK_SPACE:-}\" ]; then
         printf 'space = \"%s\"\n' \"\$WALK_SPACE\" >>$sandbox/settings.toml
     fi
@@ -1556,7 +1661,8 @@ walk_demo() {
 # rest. The page that adds a calendar without mail sits behind a row, and
 # a row answers no AT-SPI action; the demo opens Add Account on that page
 # when asked, as it does for the screenshots, so a second start reads it.
-walk_demo MAILRS_DEMO_CALENDAR_ACCOUNT=1 --menus && WALK_SPACE=calendar walk_demo MAILRS_DEMO_ADD_ACCOUNT=calendar --calendar-page \
+walk_demo MAILRS_DEMO_CALENDAR_ACCOUNT=1 --menus && WALK_LAYOUT=above walk_demo '' --above \
+    && WALK_SPACE=calendar walk_demo MAILRS_DEMO_ADD_ACCOUNT=calendar --calendar-page \
     && walk_demo MAILRS_DEMO_ADD_ACCOUNT=exchange --shown 'button' 'Sign In' \
     && walk_demo MAILRS_DEMO_ADD_ACCOUNT=routes --shown 'list item' 'Use the Google account on this computer' \
     && walk_demo MAILRS_DEMO_ADD_ACCOUNT=consent --shown 'list item' 'Set up your own Google project' \
@@ -1569,7 +1675,8 @@ walk_demo MAILRS_DEMO_CALENDAR_ACCOUNT=1 --menus && WALK_SPACE=calendar walk_dem
     && walk_demo MAILRS_DEMO_ADD_ACCOUNT=goa-other --shown 'button' 'Use It' \
     && walk_demo MAILRS_DEMO_ADD_ACCOUNT=goa-snap --shown 'button' 'Copy' \
     && walk_demo 'MAILRS_DEMO_ADD_ACCOUNT=own-intro GDK_DEBUG=no-portals' --own-project \
-    && walk_demo MAILRS_DEMO_ADD_ACCOUNT=own-denied --own-denied
+    && walk_demo MAILRS_DEMO_ADD_ACCOUNT=own-denied --own-denied \
+    && walk_demo DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent --lock
 status=\$?
 # A failed run says why the app did what it did: a crash or a warning in
 # its log is often the whole answer, and CI keeps nothing else.

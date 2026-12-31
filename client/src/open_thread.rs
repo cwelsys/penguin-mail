@@ -34,7 +34,7 @@ use crate::inline::InlineImage;
 pub use loose::{Loose, Origin, Parsed};
 #[cfg(test)]
 pub use page::Document;
-pub use page::{Article, Cleaned, Page, ToClean};
+pub use page::{Article, Cleaned, Drawing, Page, ToClean};
 pub use queued::Unsent;
 
 /// One message in the reader's language, kept for as long as the thread
@@ -295,6 +295,8 @@ pub struct OpenThread {
     reports: HashMap<String, bool>,
     /// The cleaned HTML of each body the page draws, by message id.
     cleaned: HashMap<String, page::Cleaned>,
+    /// How much of the sender's design the page draws.
+    drawing: page::Drawing,
     /// The articles last built, and what the page on screen holds.
     drawn: page::Drawn,
     /// Whether the newest body offers a way off the list, kept with the
@@ -368,6 +370,7 @@ impl OpenThread {
             receipts_answered: HashSet::new(),
             reports: HashMap::new(),
             cleaned: HashMap::new(),
+            drawing: Default::default(),
             drawn: page::Drawn::default(),
             unsubscribe_offered: Default::default(),
         }
@@ -458,6 +461,10 @@ impl OpenThread {
     /// `text/calendar` part it arrived in.
     pub fn invitation(&self) -> Option<(&MessageMeta, &str)> {
         self.messages.iter().rev().find_map(|meta| {
+            // An imported invitation is not one to answer.
+            if mailrs_domain::is_imported(&meta.id) {
+                return None;
+            }
             let body = self.bodies.get(&meta.id)?.as_ref().ok()?;
             Some((meta, body.calendar.as_deref()?))
         })
@@ -629,7 +636,10 @@ impl OpenThread {
     /// that reads as leaving. The second is why the whole body comes
     /// back rather than the header alone.
     pub fn list_unsubscribe(&self) -> Option<(&MessageMeta, &MessageBody)> {
-        let target = self.reply_target()?;
+        // Nothing an imported message says about leaving a list is acted on.
+        let target = self
+            .reply_target()
+            .filter(|m| !mailrs_domain::is_imported(&m.id))?;
         let body = self.bodies.get(&target.id)?.as_ref().ok()?;
         let mut seen = self.unsubscribe_offered.borrow_mut();
         let offered = match &*seen {
@@ -1012,6 +1022,22 @@ mod tests {
     }
 
     #[test]
+    fn an_imported_message_is_not_trusted_to_invite_or_unsubscribe() {
+        let body = MessageBody {
+            calendar: Some("BEGIN:VCALENDAR".into()),
+            list_unsubscribe: Some("<https://example.com/leave>".into()),
+            ..MessageBody::default()
+        };
+        for (id, trusted) in [("m1", true), ("import/1", false)] {
+            let mut open = thread(vec![message(id, false)]);
+            open.bodies
+                .insert(id.into(), Ok(std::sync::Arc::new(body.clone())));
+            assert_eq!(open.invitation().is_some(), trusted, "{id}");
+            assert_eq!(open.list_unsubscribe().is_some(), trusted, "{id}");
+        }
+    }
+
+    #[test]
     fn a_reply_off_screen_quotes_the_words_but_never_ciphertext() {
         let answer = |text: &str| {
             let body = MessageBody {
@@ -1081,6 +1107,7 @@ mod tests {
             cards: None,
             receipts_answered: HashSet::new(),
             reports: HashMap::new(),
+            drawing: Default::default(),
             cleaned: HashMap::new(),
             drawn: super::page::Drawn::default(),
             unsubscribe_offered: Default::default(),

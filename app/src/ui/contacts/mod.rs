@@ -23,6 +23,8 @@ mod ops;
 pub mod parts;
 mod people;
 mod person;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod phone;
 mod photo;
 mod side;
 
@@ -106,6 +108,9 @@ pub struct Contacts {
     /// Select's Cancel and Delete, in a window too narrow for them in the
     /// head.
     pick_row: gtk::Box,
+    /// The phone link schemes the desktop last reported.
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    phone_apps: RefCell<Vec<&'static str>>,
     /// Whether the window is that narrow.
     tight: Cell<bool>,
     pub(super) search_row: gtk::Box,
@@ -315,6 +320,8 @@ impl Contacts {
             head,
             top,
             pick_row,
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            phone_apps: RefCell::default(),
             tight: Cell::new(false),
             search_row,
             search,
@@ -655,7 +662,7 @@ impl Contacts {
         let Some(app) = self.app.upgrade() else {
             return Vec::new();
         };
-        app.accounts()
+        mailrs_domain::without_place(&app.accounts())
             .into_iter()
             .filter(|a| self.reads(a))
             .collect()
@@ -694,7 +701,7 @@ impl Contacts {
                     });
                     let loaded = book::build(
                         stored,
-                        &app.accounts(),
+                        &mailrs_domain::without_place(&app.accounts()),
                         app.core.demo,
                         &app.settings(),
                         &switches,

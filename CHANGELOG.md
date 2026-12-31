@@ -7,6 +7,13 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### New
 
+- Import Mail brings your old mail from Thunderbird, from a mailbox exported from Apple Mail, or from saved mail files into a place called On This Computer. It only copies, keeps folders, dates and read, replied and starred marks, and skips what is already here. Find it in the main menu and on the first window. Penguin Mail Preview shows imported mail but has no Import Mail of its own.
+- In a dark window, a message whose sender made a dark design now shows it. A message without one keeps its own light look, and so does one whose dark design would be hard to read. Penguin Mail Preview keeps the light look for every such message.
+- A password can lock Penguin Mail. Turn it on in Preferences, under Privacy. It locks with your screen or after a time away, and on Ctrl+L (Command+L on a Mac). A fingerprint, Touch ID or Windows Hello opens it too, and a recovery code gets you back in if you forget the password. While it is locked, mail keeps arriving and notifications leave out who wrote and what. The lock does not encrypt the mail files on the disk. Penguin Mail Preview does not open while a lock is on.
+- The calendar shows the next 2, 3, 4, 5 or 7 days, starting today. Pick 3 Days between Day and Week, and press it again to choose how many; the arrows move by that many days.
+- A new list layout, Above the Message, shows the open message under the list. Drag the line between them to share the height. It is in Preferences, under Appearance.
+- On Linux and macOS, you can now message a contact through Telegram or WhatsApp if the app is installed and the number includes its country code. SMS still works with local numbers.
+- On Linux and macOS, open a phone number in your calling or messaging app from Contacts.
 - If you never use Tasks, turn it off with Show Tasks in Preferences, under Appearance. It leaves the sidebar, the messages and the calendar, and your saved tasks are there when you turn it on again.
 - Print a week of your calendar: choose Print in the main menu, or press Ctrl+P in the calendar. Each day has a box with its events, places and the start of their notes, and a quiet week leaves room to write by hand.
 - Lists that mix folders, such as All Mail and search, now say which folder each message is in.
@@ -27,10 +34,18 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- A message whose styles would keep the reading pane busy for minutes now shows after a few seconds, without those styles. It left the pane blank, and every conversation opened after it. Penguin Mail Preview does not do this.
+- Styles a message keeps for printing or for phones no longer apply to it on screen at every width.
+- Printing from a dark window no longer covers the paper in black. The page prints dark on white.
+- Remove from Calendar on a booking card now goes away when you had already deleted the event. It stayed and did nothing.
+- On the card of a hotel booking, a date that changed no longer touches the edge of its box, the two months line up, and the number of nights no longer covers the boxes beside it. In a narrow window the copy button no longer covers the word above it.
+- Booking and bill cards show their counts in your language, such as the guests of a hotel stay, the days until a bill is due and the size of a table. They were always in English.
+- With a larger or smaller text size set for the whole desktop, the event card in an invitation stays in its place, and a message's menu opens where you right-clicked.
 - When a Google sign-in fails, Penguin Mail says why. It could close or stop responding.
 - When a message or a calendar week does not print, Penguin Mail now says so and why.
+- When you press Use It for a calendar or contacts server in Preferences and the server does not take it, Penguin Mail now says why. The button did nothing you could see. With a wrong password, the Edit window told you to add the account again; it now says that the server refused the user name or password.
 - Subscribing to a Google calendar with the link of its web page now says which link to copy instead. It showed "401 Unauthorized".
-- On Linux, Gmail added through the Google account on your computer shows its Google calendar right away, and you can change it. The Calendar and Contacts switches in Online Accounts now count too.
+- On Linux, Gmail added through the Google account on your computer shows its Google calendar right away, and you can change it. The Calendar and Contacts switches in Online Accounts now count too, and a booking card says when its calendar was turned off there.
 - The Help link in the setup of your own Google project opens the written steps. It led to a missing page. The guide also says how to add Gmail with its calendar and contacts without a project on Linux, through Online Accounts.
 - A Google calendar you added by link no longer shows its events a second time when your account shows the same calendar.
 - A notice above the message list no longer squeezes its text into a thin column beside the button. In a narrow list the button goes under the text.
@@ -104,6 +119,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - Mail syncs again soon after the computer wakes from sleep, instead of staying stuck on a connection the server dropped.
 - On a slow connection, a file you put in Google Drive is no longer given up after 30 seconds.
 - A reply to a message with a table that has no header row and no border keeps a space between the cells. Their words ran together before.
+- On a computer without graphics acceleration, such as some virtual machines, a holiday picture no longer shows a pink block.
 
 ## 1.1.4 (2026-12-24)
 

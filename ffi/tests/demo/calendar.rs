@@ -468,8 +468,10 @@ fn a_step_while_a_read_is_out_draws_only_the_newer_week() {
             .unwrap();
         running.wait(30, async { reaching.recv().await }).unwrap();
         calendar.step(1);
-        // The newer read is out too before anything is let go.
-        running.wait(30, async { reaching.recv().await }).unwrap();
+        // The step has run once a later call answers. The old week can be read
+        // twice as the calendar opens, so the next read out proves nothing.
+        let mail = Arc::clone(&running.mail);
+        assert!(!running.wait(30, mail.accounts()).unwrap().is_empty());
         let_go.close();
         until("a page", &heard, |h| h.last_page().is_some());
         std::thread::sleep(std::time::Duration::from_millis(500));
@@ -484,6 +486,17 @@ fn a_step_while_a_read_is_out_draws_only_the_newer_week() {
         assert!(
             days.iter().all(|d| *d == first),
             "{mode:?}: only one week was drawn: {days:?}"
+        );
+        // The headings come from the week on screen whatever was read, so the
+        // events tell: an old read drawn here has none on the new days.
+        assert!(
+            heard
+                .pages
+                .lock()
+                .unwrap()
+                .iter()
+                .all(|p| p.timed.iter().any(|t| t.block.title == "Stand-up")),
+            "{mode:?}: an old read was drawn over the new week"
         );
         let today = chrono::Local::now().date_naive();
         assert!(
@@ -2360,6 +2373,26 @@ fn closing_the_calendar_drops_details_on_their_way() {
         assert!(!running.wait(30, mail.accounts()).unwrap().is_empty());
         let_go.close();
         assert_eq!(answer.join().unwrap().unwrap(), None, "{mode:?}");
+        running.mail.close();
+    }
+}
+
+#[test]
+fn a_saved_view_of_days_shows_as_the_week() {
+    let _demo = demo_lock();
+    let folder = tempfile::tempdir().expect("a folder for the settings");
+    let path = folder.path().join("settings.toml");
+    std::fs::write(&path, "calendar_view = \"3-days\"\n").expect("the settings write");
+    let _settings = DemoVar::set("MAILRS_SETTINGS", &path);
+    for mode in BOTH {
+        let mut running = Running::open(mode);
+        let heard = Arc::new(Heard::default());
+        let _calendar = open(&mut running, &heard);
+        until("the week", &heard, week_with_blocks);
+        // The kinds on the wire have no view of days, so only the range
+        // and the arrows show which one the calendar took.
+        assert_eq!(heard.last_page().unwrap().days.len(), 7);
+        assert_eq!(heard.last_bar().unwrap().next, "Next Week");
         running.mail.close();
     }
 }

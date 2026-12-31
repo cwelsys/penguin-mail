@@ -1095,6 +1095,27 @@ menubutton.view-menu > button {
   background-color: var(--pill-bg);
 }
 .app-dark menubutton.view-menu > button { background-color: var(--pill-bg); }
+/* In a narrow window's bottom bar the drop-down is the chosen toggle of a
+   pill of its own, as the switch was there. */
+.calendar-narrow menubutton.view-menu > button {
+  min-height: 30px;
+  margin: 3px;
+  background-color: var(--view-bg-color);
+  box-shadow: 0 0 0 3px var(--pill-bg), 0 1px 3px 0 alpha(black, 0.18);
+}
+/* The view of days' toggle holds its words and an arrow, so it takes its
+   padding inside, where the other toggles have a fixed width. */
+toggle-group.view-switch .days-toggle { margin: 0 13px; }
+/* The menu of views: 36 px entries with a check after the chosen one. */
+popover.view-choices > contents { padding: 6px; border-radius: 12px; min-width: 120px; }
+popover.view-choices button {
+  min-height: 36px;
+  padding: 0 10px 0 12px;
+  border-radius: 8px;
+  font-size: 0.89em;
+  font-weight: 700;
+}
+popover.view-choices button image { color: var(--accent-color); }
 toggle-group.view-switch > toggle:not(:checked),
 toggle-group.space-switch > toggle:not(:checked) { color: color-mix(in srgb, currentColor 64%, transparent); }
 /* The chosen toggle is the view colour on the pill, white in light and
@@ -1149,6 +1170,11 @@ button.event-block:active {
 button.event-block.compact { padding-top: 0; padding-bottom: 0; padding-right: 7px; }
 button.event-block.compact .bar { margin: 3px 0; }
 button.event-block.compact .title { font-size: 0.82em; margin-top: 0; }
+/* A phone's columns past three days: smaller words, closer to the bar. */
+button.event-block.stacked { padding-left: 1px; padding-right: 1px; }
+button.event-block.stacked .bar { min-width: 3px; }
+button.event-block.stacked .title { font-size: 0.75em; line-height: 1.15; margin-top: 1px; }
+button.event-block.stacked .time { font-size: 0.65em; line-height: 1.15; }
 /* An invitation not answered yet: no tint and no bar. The block strokes
    its dashed outline itself (block.rs), since a CSS dashed border cannot
    draw the mockup's 5 and 4 pattern. tint.rs leaves these blocks out of
@@ -1242,6 +1268,9 @@ button.event-block.away {
 .app-dark .day-heading:not(.today) .day-place { opacity: 0.64; }
 .day-heading .date { font-weight: 800; font-size: 0.95em; }
 button.day-heading { min-height: 26px; padding: 0 14px; border-radius: 13px; }
+/* Four days or more in a narrow window: the weekday over the date. */
+button.day-heading.stacked { padding: 4px 2px; min-width: 0; }
+.day-heading.stacked .weekday { font-size: 0.66em; letter-spacing: 0; }
 /* Today's text is the accent darkened to an OKLab lightness of 0.45 at
    most. Scaling a and b with the lightness keeps the hue and stays in
    gamut; lowering the lightness alone clipped Yaru's orange to a red.
@@ -2319,6 +2348,27 @@ popover.notice-popover separator { background: var(--line-color); margin: 0 10px
 .app-dark .post-body.app-password label.app-password-again { background-color: alpha(#ff7a1a, 0.16); }
 .post-body.app-password row.app-password-locked { background-color: alpha(currentColor, 0.05); }
 
+/* ---- The list above the message (above.rs). ---- */
+
+.mail-above .mail-list-page { background: var(--window-bg-color); }
+/* The paned's handle takes no room: the separator below draws the line. */
+paned.mail-above > separator { min-height: 0; margin: 0; padding: 0; background: none; box-shadow: none; }
+/* One pixel in the colour of the column divider, in an 8 px grab area, with
+   the mockup's grip in the middle. */
+.message-divider {
+  min-height: 7px;
+  border-radius: 0;
+  border-top: 1px solid var(--secondary-sidebar-border-color);
+  background-color: transparent;
+  background-image: linear-gradient(alpha(currentColor, 0.25), alpha(currentColor, 0.25));
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 36px 3px;
+}
+.message-divider:hover, .message-divider:focus-visible {
+  background-color: alpha(@accent_color, 0.35);
+}
+
 /* A wide hit area with a focus cue for the column dividers. */
 .column-resizer { background: transparent; }
 .column-resizer:hover, .column-resizer:focus-visible {
@@ -2437,9 +2487,11 @@ button.cts-btn.dangerfill { background: #a51d2d; border-color: #a51d2d; color: #
 button.cts-btn.dangerfill:hover { background: #8c1826; }
 button.cts-btn:disabled { background: var(--pill-bg); border-color: var(--pill-bg); color: #5c5c66; }
 .app-dark button.cts-btn:disabled { background: var(--pill-bg); border-color: var(--pill-bg); color: #a0a0aa; }
-button.cts-iconbtn { min-width: 32px; min-height: 32px; padding: 0; border-radius: 999px; background: none; box-shadow: none; }
-button.cts-iconbtn:hover { background: alpha(black, 0.06); }
-.app-dark button.cts-iconbtn:hover { background: alpha(white, 0.08); }
+menubutton.cts-iconbtn > button, button.cts-iconbtn { min-width: 32px; min-height: 32px; padding: 0; border-radius: 999px; background: none; box-shadow: none; }
+menubutton.cts-iconbtn > button:checked,
+menubutton.cts-iconbtn > button:hover, button.cts-iconbtn:hover { background: alpha(black, 0.06); }
+.app-dark menubutton.cts-iconbtn > button:checked,
+.app-dark menubutton.cts-iconbtn > button:hover, .app-dark button.cts-iconbtn:hover { background: alpha(white, 0.08); }
 .cts-icon { color: alpha(currentColor, 0.75); }
 .app-dark .cts-icon { color: alpha(currentColor, 0.64); }
 button.cts-btn .cts-icon { color: inherit; }
@@ -2853,6 +2905,8 @@ levelbar.check-fixed block.filled { background-color: var(--warning-bg-color); }
 button.task-lane-ck { min-width: 22px; min-height: 22px; padding: 0; margin: 0 2px 0 -3px; border-radius: 999px; background: none; box-shadow: none; }
 button.task-lane-ck:hover .tk-ring { background: alpha(var(--tk-c, #8e8e98), 0.25); }
 button.task-lane-title { padding: 0 4px; min-height: 24px; border-radius: 6px; font-size: 0.89em; font-weight: 500; }
+.task-lane-day.compact { padding-left: 0; padding-right: 0; }
+.task-lane-count > button { min-height: 24px; min-width: 24px; padding: 0 4px; font-size: 0.85em; font-weight: 700; }
 .task-lane-more { margin-left: 22px; }
 .task-lane-more > button { min-height: 24px; padding: 0 4px; font-size: 0.85em; font-weight: 700; color: var(--accent-color); }
 .task-lane-more-list { padding: 4px; min-width: 220px; }
@@ -2866,3 +2920,94 @@ button.event-block.task-item .bar, .agenda-dot.task-item {
   border: 2px solid color-mix(in srgb, var(--tk-c, #8e8e98) 78%, var(--window-fg-color));
 }
 button.event-block.task-item .bar { margin: 0 6px 0 2px; }
+
+/* ---- Import Mail, in Add Account's dialog. The sizes are its mockup's
+   (docs/superpowers/specs/mockups/2026-12-25-import-mail.html). ---- */
+.tint-1c62a8 { background-color: #1c62a8; }
+.tint-8d3f71 { background-color: #8d3f71; }
+.tint-5e544c { background-color: #5e544c; }
+.import-dialog .post-body { padding: 20px 24px 12px; }
+.import-dialog .post-body.import-flat { padding-top: 8px; }
+.import-dialog .import-foot, .import-dialog .post-bottom.import-foot { margin-top: 0; padding: 2px 24px 22px; }
+.import-dialog .post-lede { margin-top: 6px; line-height: 1.2; }
+.import-dialog .post-lede-small { font-size: 13.5px; margin-top: 6px; }
+.import-dialog .post-body > list.post-list.import-sources { margin-top: 22px; }
+.import-sources > row { min-height: 64px; }
+.import-sources > row .post-mark { margin-right: 0; }
+.import-sources label.title { font-weight: 800; }
+list.post-list.import-sources row image.post-mark.mark-38 { -gtk-icon-size: 16px; color: #ffffff; }
+.import-section { font-size: 13px; font-weight: 700; color: var(--post-dim); margin: 20px 0 8px; }
+.import-list > row { min-height: 46px; }
+.import-flat > .post-lede-small + list { margin-top: 16px; }
+.import-folders > row { padding: 0; }
+.import-folders checkbutton { min-height: 46px; padding: 0 14px; border-spacing: 12px; }
+.import-folders checkbutton > check { min-width: 14px; min-height: 14px; }
+.import-number { font-size: 13px; color: var(--post-dim); }
+row.import-server { min-height: 64px; }
+row.import-server label.title { font-weight: 800; }
+.import-progress { margin-top: 44px; }
+progressbar.import-progress > trough,
+progressbar.import-progress > trough > progress { min-height: 8px; border-radius: 9px; }
+progressbar.import-progress > trough { background-color: var(--post-pill); }
+progressbar.import-progress > trough > progress { background-color: var(--accent-fill); }
+.import-count { font-size: 13px; color: var(--post-dim); }
+.import-dialog .post-body > list.post-list { margin-top: 0; }
+.import-dialog list.post-list.import-result { margin-top: 20px; }
+.import-result > row, .import-result > row > box.header { min-height: 42px; }
+.import-result > row > box.header > box.title { margin-top: 0; margin-bottom: 0; }
+.import-dialog .post-card.import-card { margin-top: 14px; padding: 12px 16px; }
+.import-dialog .import-card > .post-card-icon { margin: 1px 0 0; }
+.import-card-body { font-size: 13px; }
+.import-step { margin-top: 12px; }
+.import-step:first-child { margin-top: 18px; }
+.import-step-number { min-width: 20px; }
+.import-spinner { margin-top: 36px; color: var(--post-acc); }
+.post-first .import-first { margin-top: 2px; }
+
+/* The lock window, as the app lock mockup draws it. */
+.lock-gate { padding-bottom: 56px; }
+.lock-title { font-size: 24px; font-weight: 800; margin-top: 20px; }
+.lock-lede { margin-top: 6px; }
+.lock-field { margin-top: 24px; }
+.lock-field entry {
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  background: var(--view-bg-color);
+  box-shadow: inset 0 0 0 1px var(--line2-color);
+}
+.lock-field entry:focus-within { outline-offset: -2px; }
+.lock-field entry.error { box-shadow: inset 0 0 0 1px var(--error-color); }
+.lock-go {
+  font-size: 18px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  color: white;
+  background: var(--accent-fill);
+}
+.lock-go:hover { background: color-mix(in srgb, var(--accent-fill) 90%, white); }
+.lock-go:active { background: color-mix(in srgb, var(--accent-fill) 85%, black); }
+.lock-error { min-height: 21px; margin-top: 10px; font-weight: 600; color: var(--error-color); }
+.lock-link { margin-top: 6px; padding: 8px; border-radius: 8px; font-weight: 700; color: var(--accent-color); }
+
+/* The lock's dialog and its line in Preferences. */
+.lock-step { padding: 8px 20px 20px; }
+.lock-heading { font-size: 20px; font-weight: 800; margin-top: 8px; }
+.lock-code {
+  font: 700 22px monospace;
+  letter-spacing: 0.08em;
+  padding: 14px 0;
+  border-radius: 10px;
+  background: var(--card-bg-color);
+  box-shadow: 0 0 0 1px var(--line2-color);
+}
+.lock-pill { min-height: 36px; border-radius: 10px; font-weight: 700; }
+.lock-wide { min-height: 44px; padding-top: 0; padding-bottom: 0; font-weight: 700; }
+.lock-hint { font-size: 13px; margin: 12px 2px 0; }
+
+.lock-wide:disabled {
+  background-color: color-mix(in srgb, currentColor 10%, transparent);
+  color: inherit;
+}

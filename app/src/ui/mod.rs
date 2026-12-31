@@ -33,9 +33,12 @@ pub mod goa_page;
 pub mod hide_my_email;
 mod icon_style_prefs;
 pub mod ics_file;
+pub mod import_mail;
 pub mod invitation;
 pub mod key_import;
 pub mod link_preview;
+pub(crate) mod lock_prefs;
+pub(crate) mod lock_window;
 #[cfg(any(target_os = "macos", test))]
 mod mac_text_keys;
 #[cfg(target_os = "macos")]
@@ -60,6 +63,7 @@ pub mod rules;
 pub mod safe_popover;
 #[cfg(feature = "packaging-appimage")]
 pub mod sandbox_setup;
+pub mod sealed_page;
 pub mod search_suggest;
 pub mod seasonal;
 pub mod security_marks;
@@ -304,6 +308,18 @@ pub fn narrow_with_page(column: &gtk::Box) {
 /// typed as "tom&jerry" or a server's error, would leave the toast blank.
 pub fn toast(text: &str) -> adw::Toast {
     adw::Toast::new(&window::toast_title(text))
+}
+
+/// A toast whose words wrap instead of ending in "…".
+pub fn wrapping_toast(text: &str) -> adw::Toast {
+    let title = gtk::Label::builder()
+        .label(text)
+        .wrap(true)
+        .wrap_mode(gtk::pango::WrapMode::WordChar)
+        .max_width_chars(40)
+        .xalign(0.0)
+        .build();
+    adw::Toast::builder().custom_title(&title).build()
 }
 
 /// Follows the input method's unfinished word in `entry`. While it is

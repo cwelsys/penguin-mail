@@ -5,6 +5,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::{Rc, Weak};
+use std::sync::Arc;
 
 use adw::prelude::*;
 use gtk::{gio, glib};
@@ -22,7 +23,7 @@ use mailrs_sync::{
 
 use super::add_account::{Done, Opening, OwnStart};
 use super::calendar::{CalendarView, Hooks};
-use super::confirm::{Tone, confirm};
+use super::confirm::{Answer, Tone, confirm};
 use super::contact_card;
 use super::conversation::{Action, ConversationView};
 use super::notices;
@@ -38,12 +39,13 @@ use mailrs_client::assistant::ToolRequest;
 use mailrs_client::compose::{self, ReplyKind};
 use mailrs_client::core::Core;
 use mailrs_client::drafts::editing::{self, Ask};
+use mailrs_client::import::job::Job;
 use mailrs_client::listing::ListingRun;
 use mailrs_client::listing::on_screen::{self, OnScreen, Redraw, Reveal};
 use mailrs_client::offered::Filing;
 use mailrs_client::open_thread::{BodyState, OpenThread};
 use mailrs_client::permission::{Occasion, Permission};
-use mailrs_client::press::aftermath::{Cause, covers, leaves, some_stayed};
+use mailrs_client::press::aftermath::{Cause, covers, keeps_imported, leaves, some_stayed};
 use mailrs_client::press::reach::Reach;
 use mailrs_client::press::triage;
 use mailrs_client::press::{self, Press, PressEffects, Pressed, Question};
@@ -51,6 +53,7 @@ use mailrs_client::settings::{Change, Effect, Settings, Space};
 use mailrs_client::tasks::from_mail::FromMail;
 use mailrs_client::unread::Counted;
 
+mod above;
 mod across;
 mod aftermath;
 mod arrange;
@@ -148,6 +151,8 @@ pub struct MainWindow {
     /// Preferences while it is open, so another press brings it back
     /// rather than stacking a second one.
     preferences: RefCell<Option<Rc<super::preferences::dialog::Dialog>>>,
+    /// Import Mail is up, so the end of an import needs no toast.
+    import_open: Cell<bool>,
     /// The keyring notice while there is no account, and so no bell.
     keyring_banner: adw::Banner,
     stack: gtk::Stack,
@@ -157,6 +162,8 @@ pub struct MainWindow {
     /// switch stay on screen with either.
     spaces: gtk::Stack,
     nav: adw::NavigationSplitView,
+    /// The same two pages with the list above the message.
+    above: Rc<above::Above>,
     pub calendar: Rc<CalendarView>,
     /// Whether the accounts have been read once, when the window goes
     /// back to the space it showed last.
@@ -368,8 +375,15 @@ impl MainWindow {
                     .page
                     .measure(gtk::Orientation::Horizontal, -1)
                     .0
-                    .max(self.nav.min_sidebar_width() as i32);
-                self.split.width() - (list + reading).max(calendar) - controls
+                    .max(match self.above.stacked() {
+                        true => 0,
+                        false => self.nav.min_sidebar_width() as i32,
+                    });
+                let mail = match self.above.stacked() {
+                    true => list.max(reading),
+                    false => list + reading,
+                };
+                self.split.width() - mail.max(calendar) - controls
             }
             mailrs_client::settings::MailColumn::Messages => self.nav.width() - reading - controls,
         };
@@ -514,6 +528,42 @@ impl MainWindow {
                 .invert_boolean()
                 .sync_create()
                 .build();
+            let above = above::Above::new(
+                &nav,
+                &list.page,
+                &conversation.page,
+                &list_divider,
+                list.header(),
+                settings.message_list_height,
+                above::Hooks {
+                    save: Box::new({
+                        let app = Rc::downgrade(app);
+                        move |height| {
+                            if let Some(app) = app.upgrade() {
+                                app.change_settings(
+                                    mailrs_client::settings::Change::MailListHeight(height),
+                                );
+                            }
+                        }
+                    }),
+                    reveal: Box::new({
+                        let list = Rc::downgrade(&list);
+                        move || {
+                            if let Some(list) = list.upgrade() {
+                                list.reveal_selected();
+                            }
+                        }
+                    }),
+                    back: Box::new({
+                        let list = Rc::downgrade(&list);
+                        move || {
+                            if let Some(list) = list.upgrade() {
+                                list.focus_selected();
+                            }
+                        }
+                    }),
+                },
+            );
             let (t, g, n, m) = (weak.clone(), weak.clone(), weak.clone(), weak.clone());
             let (read_settings, change_settings) = (Rc::downgrade(app), Rc::downgrade(app));
             let (contacts_app, push_app) = (Rc::downgrade(app), Rc::downgrade(app));
@@ -622,7 +672,7 @@ impl MainWindow {
                 .hhomogeneous(false)
                 .vhomogeneous(false)
                 .build();
-            spaces.add_named(&nav, Some("mail"));
+            spaces.add_named(&above.stack, Some("mail"));
             spaces.add_named(&calendar.page, Some("calendar"));
             let contacts = {
                 let (search, open) = (weak.clone(), weak.clone());
@@ -780,6 +830,7 @@ impl MainWindow {
             let w = weak.clone();
             let microsoft = super::add_account::signs_in_to_microsoft(&app.core);
             let (by_hand, exchange, calendar_alone) = (weak.clone(), weak.clone(), weak.clone());
+            let import = weak.clone();
             let first_page = welcome::first_account_page(
                 microsoft,
                 move |tile| {
@@ -803,6 +854,11 @@ impl MainWindow {
                 move || {
                     if let Some(win) = calendar_alone.upgrade() {
                         win.present_add_account(Opening::Calendar);
+                    }
+                },
+                move || {
+                    if let Some(win) = import.upgrade() {
+                        win.import_mail();
                     }
                 },
             );
@@ -881,6 +937,7 @@ impl MainWindow {
                 let list_page = list.page.clone().upcast::<gtk::Widget>().downgrade();
                 let panel = assistant.page.clone().upcast::<gtk::Widget>().downgrade();
                 let sidebar_panes = split.downgrade();
+                let stacks_on = Rc::downgrade(app);
                 let (columns, reading, days) = (
                     nav.downgrade(),
                     Rc::downgrade(&conversation),
@@ -896,14 +953,24 @@ impl MainWindow {
                 // are. The mail needs its list beside the conversation's
                 // bar of buttons, whether or not they stack now: the room
                 // decides from that width when they stack.
-                arranged_room(&split, &assistant_split, &nav, &conversation, move || {
+                arranged_room(&split, &assistant_split, &above, &conversation, move || {
                     let list = list_page.upgrade().map_or(0, |w| least(&w));
-                    let list = columns
-                        .upgrade()
-                        .map_or(list, |nav| list.max(nav.min_sidebar_width() as i32));
+                    let stacks = stacks_on.upgrade().is_some_and(|a| {
+                        a.settings().list_layout == mailrs_client::settings::ListLayout::Above
+                    });
                     let (bar, bar_buttons) =
                         reading.upgrade().map_or((0, 0), |view| view.least_width());
-                    let mail = list + bar;
+                    // One above the other, the two need the wider one, and
+                    // the column's saved width has no say.
+                    // Ask for the least width that stacks too, so the
+                    // mailboxes and the panel give way before the two do.
+                    let mail = if stacks {
+                        list.max(bar).max(room::ABOVE_LEAST_WIDTH)
+                    } else {
+                        bar + columns
+                            .upgrade()
+                            .map_or(list, |nav| list.max(nav.min_sidebar_width() as i32))
+                    };
                     let (calendar, calendar_buttons) =
                         days.upgrade().map_or((0, 0), |view| view.least_width());
                     buttons.set(buttons.get().max(bar_buttons).max(calendar_buttons));
@@ -937,6 +1004,7 @@ impl MainWindow {
                             a.settings().list_layout
                                 == mailrs_client::settings::ListLayout::FullWidth
                         }),
+                        above: stacks,
                     }
                 })
             };
@@ -1060,11 +1128,13 @@ impl MainWindow {
                 contacts,
                 tasks,
                 preferences: RefCell::new(None),
+                import_open: Cell::new(false),
                 keyring_banner,
                 stack,
                 split,
                 spaces,
                 nav,
+                above,
                 calendar,
                 space_restored: Cell::new(false),
                 startup_account_applied: Cell::new(false),
@@ -1526,7 +1596,10 @@ impl MainWindow {
         };
         // The demo shows the first-run page on request, for screenshots.
         let first_run = self.core.demo && std::env::var_os("MAILRS_DEMO_FIRST_RUN").is_some();
-        let signed_in = data.iter().any(|(a, _)| a.provider.is_account());
+        // Imported mail alone is still mail to read.
+        let signed_in = data
+            .iter()
+            .any(|(a, _)| a.provider.is_account() || a.serves_mail());
         let page = if !signed_in || first_run {
             "first-account"
         } else {
@@ -1991,8 +2064,7 @@ impl MainWindow {
             return false;
         };
         let settings = app.settings();
-        let addresses: Vec<String> = app
-            .mail_accounts()
+        let addresses: Vec<String> = mailrs_domain::sending_accounts(&app.accounts())
             .iter()
             .flat_map(|account| settings.senders(&account.email))
             .map(|sender| sender.email)
@@ -2527,7 +2599,12 @@ impl MainWindow {
             } else {
                 Vec::new()
             };
-        let leaving = leaves(&action, &self.shown()).then(|| {
+        let stays = keeps_imported(&action)
+            && targets.iter().all(|t| {
+                self.account(t.account_id)
+                    .is_some_and(|a| a.provider == Provider::Local)
+            });
+        let leaving = (leaves(&action, &self.shown()) && !stays).then(|| {
             self.list
                 .retain(|row| !targets.iter().any(|target| covers(target, row)));
             self.follow_selection();
@@ -3047,6 +3124,10 @@ impl MainWindow {
             )),
             Some(BodyState::Loaded) => {}
         }
+        // Imported mail is answered from a real account, when there is one.
+        if app.default_account(None).is_none() {
+            return self.toast(&gettext("Add an account to reply or forward"));
+        }
         let Some(answering) = view.find(|open| open.answering(only, kind == ReplyKind::Forward))
         else {
             return;
@@ -3332,6 +3413,105 @@ impl MainWindow {
                     }
                 }
             }
+        });
+    }
+
+    /// Import Mail, on the import under way if there is one.
+    pub(super) fn import_mail(self: &Rc<Self>) {
+        if self.import_open.replace(true) {
+            return;
+        }
+        let (starts, adds, shows) = (
+            Rc::downgrade(self),
+            Rc::downgrade(self),
+            Rc::downgrade(self),
+        );
+        let dialog = super::import_mail::present(
+            &self.core,
+            &self.window,
+            super::import_mail::Hooks {
+                start: Box::new(move |job| {
+                    if let Some(win) = starts.upgrade() {
+                        win.run_import(job);
+                    }
+                }),
+                add_account: Box::new(move |address| {
+                    if let Some(win) = adds.upgrade() {
+                        win.present_add_account(Opening::Address(address));
+                    }
+                }),
+                show_mail: Box::new(move || {
+                    if let Some(win) = shows.upgrade() {
+                        win.show_imported();
+                    }
+                }),
+            },
+        );
+        let weak = Rc::downgrade(self);
+        dialog.connect_closed(move |_| {
+            if let Some(win) = weak.upgrade() {
+                win.import_open.set(false);
+            }
+        });
+    }
+
+    /// Copies an import's mail into the place on this computer. It holds
+    /// only the window weakly, and each batch is one write, so quitting
+    /// leaves whole messages and a second run finishes.
+    fn run_import(self: &Rc<Self>, job: Arc<Job>) {
+        self.core.importing.replace(Some(Arc::clone(&job)));
+        let core = Rc::clone(&self.core);
+        let weak = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            core.run_import(Arc::clone(&job)).await;
+            if let Some(win) = weak.upgrade() {
+                win.refresh_accounts(Reload::Yes);
+                // Removing the place ends the import and forgets it.
+                let held = core.importing.borrow().is_some();
+                if held && !win.import_open.get() {
+                    win.toast(&gettext(
+                        "The import has ended. Open Import Mail to see how it went.",
+                    ));
+                }
+            }
+        });
+    }
+
+    /// Shows the first imported folder, once the accounts are read.
+    fn show_imported(self: &Rc<Self>) {
+        self.refresh_accounts(Reload::No);
+        let read = self.accounts_read.borrow().clone();
+        let win = Rc::clone(self);
+        glib::spawn_future_local(async move {
+            if let Some(read) = read {
+                read.await;
+            }
+            let Some(place) = win
+                .mail_accounts()
+                .into_iter()
+                .find(|a| a.provider == Provider::Local)
+            else {
+                return;
+            };
+            let folder = win
+                .labels_of(place.id)
+                .into_iter()
+                .filter(|label| label.kind == mailrs_domain::LabelKind::User)
+                .min_by_key(|label| label.name.to_lowercase());
+            let mailbox = match folder {
+                Some(label) => Mailbox::Label {
+                    account_id: place.id,
+                    label_id: label.id,
+                    name: label.name,
+                },
+                None => Mailbox::Folder {
+                    account_id: Some(place.id),
+                    folder: mailrs_domain::Folder::Archive,
+                },
+            };
+            win.show_space(mailrs_client::settings::Space::Mail);
+            win.sidebar.select(&mailbox);
+            win.show_mailbox(mailbox);
         });
     }
 
@@ -3654,7 +3834,7 @@ impl MainWindow {
                 .settings()
                 .sidebar
                 .label_order
-                .get(&format!("account:{}", account.email.to_ascii_lowercase()))
+                .get(&format!("account:{}", account.key().to_ascii_lowercase()))
         {
             return ids
                 .iter()
@@ -3734,9 +3914,20 @@ impl MainWindow {
                 &gettext("Remove {account}?"),
                 &[("account", &account.email)],
             );
-            let question = confirm(&title, &body, &gettext("Remove"), Tone::Destructive);
-            if !question.ask(&this.window).await {
-                return;
+            if account.provider == Provider::Local {
+                match confirm(&title, &body, &gettext("Remove"), Tone::Destructive)
+                    .or_export(&this.window)
+                    .await
+                {
+                    Answer::Go => {}
+                    Answer::Export => return this.export_place(account.id),
+                    Answer::No => return,
+                }
+            } else {
+                let question = confirm(&title, &body, &gettext("Remove"), Tone::Destructive);
+                if !question.ask(&this.window).await {
+                    return;
+                }
             }
             if unsent > 0 {
                 let outbox = this.core.outbox();
@@ -3965,6 +4156,7 @@ impl MainWindow {
 
         shortcuts::apply(&self.settings());
         self.window.add_controller(shortcuts::main_chords());
+        shortcuts::lock_from_dialogs(&self.window);
         self.watch_seen(&self.conversation, self.window.upcast_ref());
 
         let weak = Rc::downgrade(self);
@@ -4044,6 +4236,7 @@ impl MainWindow {
         first.append(Some(&gettext("Check for Mail")), Some("win.check"));
         first.append(Some(&gettext("Contacts")), Some("win.contacts"));
         first.append(Some(&gettext("Add Account…")), Some("win.add-account"));
+        first.append(Some(&gettext("Import Mail…")), Some("win.import-mail"));
         first.append(Some(&gettext("New Smart Mailbox…")), Some("win.smart-new"));
         first.append(Some(&gettext("Hide My Email…")), Some("win.hide-my-email"));
         menu.append_section(None, &first);
@@ -4101,13 +4294,34 @@ impl MainWindow {
 
     /// Whether Escape has a selection of several rows or a search to close.
     fn has_selection_to_clear(&self) -> bool {
-        self.list.selected_count() > 1 || self.list.search_open() || self.reading_alone()
+        !self.conversation.finding()
+            && (self.list.selected_count() > 1
+                || self.list.search_open()
+                || self.reading_alone()
+                || self.reading_below())
     }
 
     /// Whether the list has folded behind the open conversation, so Escape
     /// can take the person back to it.
     fn reading_alone(&self) -> bool {
         self.nav.is_collapsed() && self.nav.shows_content()
+    }
+
+    /// Whether the focus is in the message under the list, so Escape can
+    /// take the person back up to it.
+    fn reading_below(&self) -> bool {
+        self.above.stacked()
+            && gtk::prelude::GtkWindowExt::focus(&self.window)
+                .is_some_and(|w| w.is_ancestor(&self.conversation.page))
+    }
+
+    /// Back to the list: a narrow window shows it, and one with the message
+    /// under the list moves the focus up.
+    fn back_to_list(&self) {
+        self.nav.set_show_content(false);
+        if self.above.stacked() {
+            self.list.focus_selected();
+        }
     }
 
     /// Escape: drops a selection of several rows, or else closes the search.
@@ -4119,6 +4333,8 @@ impl MainWindow {
             self.list.close_search();
         } else if self.reading_alone() {
             self.nav.set_show_content(false);
+            self.list.focus_selected();
+        } else if self.reading_below() {
             self.list.focus_selected();
         }
     }
@@ -4247,6 +4463,7 @@ impl MainWindow {
         let docked =
             self.assistant_split.shows_sidebar() && self.assistant_window.borrow().is_none();
         self.conversation.set_assistant_docked(docked);
+        self.above.set_assistant_docked(docked);
         self.calendar.set_assistant_docked(docked);
         let state =
             self.settings_with(|s| mailrs_client::assistant::assistant_toggle(&s.ai, panel_open));
@@ -4327,6 +4544,38 @@ impl MainWindow {
         reveal::reply_when_open(&waiting, account_id, thread_id, reveal::REVEAL_WAIT).await;
     }
 
+    /// Imports a little old mail into the demo, for screenshots.
+    fn demo_place(self: &Rc<Self>) {
+        let this = Rc::clone(self);
+        glib::spawn_future_local(async move {
+            let batch = [
+                ("Archive 2019", false),
+                ("Family", false),
+                ("Invoices", true),
+            ]
+            .map(|(folder, read)| mailrs_sync::Imported {
+                folder: vec![folder.to_string()],
+                raw: format!(
+                    "From: Sam Reed <sam@example.org>\r\nSubject: {folder}, spring\r\n\
+                         Message-ID: <{folder}@example.org>\r\n\r\nThe papers you asked for.\r\n"
+                )
+                .into_bytes(),
+                read,
+                date: Some(1_550_000_000_000),
+                ..Default::default()
+            })
+            .to_vec();
+            let kept = async {
+                let place = this.core.import_place().await?;
+                this.core.keep_imported(place, batch).await
+            };
+            match kept.await {
+                Ok(_) => this.refresh_accounts(Reload::Yes),
+                Err(err) => tracing::warn!(%err, "could not fill the demo's imported mail"),
+            }
+        });
+    }
+
     /// Screenshot hooks, honoured only in demo mode: `MAILRS_DEMO_OPEN`
     /// opens a thread by id, `MAILRS_DEMO_SEARCH` runs a search,
     /// `MAILRS_DEMO_COMPOSE=reply` opens a reply to the open thread,
@@ -4356,6 +4605,9 @@ impl MainWindow {
             }
             if let Ok(stage) = std::env::var("MAILRS_DEMO_ADD_ACCOUNT") {
                 this.present_add_account(Opening::Preview(stage));
+            }
+            if std::env::var_os("MAILRS_DEMO_PLACE").is_some() {
+                this.demo_place();
             }
             if std::env::var_os("MAILRS_DEMO_OFFLINE").is_some() {
                 this.calendar.synced(true);
@@ -4794,7 +5046,7 @@ impl MainWindow {
             return;
         }
         // Preferences puts each account on the pages that apply to it.
-        let accounts = app.accounts();
+        let accounts = mailrs_domain::without_place(&app.accounts());
         let weak = Rc::downgrade(self);
         let dialog = super::preferences::present(
             &app,
@@ -4891,7 +5143,7 @@ impl MainWindow {
             open.set_visible_page_name(page);
             return;
         }
-        let accounts = app.accounts();
+        let accounts = mailrs_domain::without_place(&app.accounts());
         let weak = Rc::downgrade(self);
         let dialog = super::preferences::present_page(
             &app,
@@ -5486,7 +5738,7 @@ fn text_factor_of(app: &Weak<App>) -> f64 {
 fn arranged_room(
     split: &adw::OverlaySplitView,
     assistant_split: &adw::OverlaySplitView,
-    columns: &adw::NavigationSplitView,
+    above: &Rc<above::Above>,
     conversation: &Rc<ConversationView>,
     needs: impl Fn() -> room::Needs + 'static,
 ) -> room::Room {
@@ -5520,16 +5772,26 @@ fn arranged_room(
     });
     let open = assistant_split.downgrade();
     let still_closing = Rc::clone(&closing);
-    let decide = move |width: i32| {
+    let decide = move |width: i32, height: i32| {
         let panel_open = open.upgrade().is_some_and(|s| s.shows_sidebar()) || still_closing.get();
-        room::arrange(width, panel_open, needs())
+        room::arrange(width, height, panel_open, needs())
     };
     let (split_weak, assistant_weak) = (split.downgrade(), assistant_split.downgrade());
-    let columns = columns.downgrade();
+    let above = Rc::downgrade(above);
     let conversation = Rc::downgrade(conversation);
     let apply = move |arranged: room::Arrangement| {
-        if let Some(columns) = columns.upgrade() {
-            columns.set_collapsed(arranged.columns_fold);
+        if let (Some(above), Some(view)) = (above.upgrade(), conversation.upgrade()) {
+            // The pages go back to the split view before it folds, so it
+            // knows whether to show the message.
+            let open = view.read(|_| ()).is_some() || view.loading_target().is_some();
+            if !arranged.stacked {
+                above.set_stacked(false, open);
+            }
+            above.nav().set_collapsed(arranged.columns_fold);
+            if arranged.stacked {
+                above.set_stacked(true, open);
+            }
+            view.set_stacked(arranged.stacked);
         }
         // After the columns: folded, the bar also has a Back button to fit.
         if let Some(conversation) = conversation.upgrade() {

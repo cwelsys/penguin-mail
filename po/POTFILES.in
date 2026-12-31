@@ -5,6 +5,7 @@ client/src/add_account/lookup.rs
 client/src/add_account/post.rs
 app/src/app.rs
 app/src/app/dock_badge/windows.rs
+app/src/app/fingerprint.rs
 app/src/app/mail_file.rs
 app/src/app/notifications.rs
 app/src/app/sending.rs
@@ -43,6 +44,7 @@ client/src/goa_notice.rs
 app/src/keyring_plug.rs
 client/src/language_names.rs
 app/src/main.rs
+client/src/lock.rs
 client/src/notices.rs
 client/src/notify.rs
 client/src/offered.rs
@@ -107,6 +109,8 @@ app/src/ui/copied.rs
 app/src/ui/conversation.rs
 app/src/ui/eml_file.rs
 app/src/ui/link_preview.rs
+app/src/ui/lock_prefs.rs
+app/src/ui/lock_window.rs
 app/src/ui/manage_folders.rs
 app/src/ui/message_actions.rs
 client/src/message_actions/words.rs
@@ -161,6 +165,7 @@ client/src/unsubscribe.rs
 app/src/ui/vacation.rs
 app/src/ui/welcome.rs
 app/src/ui/when.rs
+app/src/ui/window/above.rs
 app/src/ui/window/across.rs
 app/src/ui/window/arrange.rs
 app/src/ui/window/assistant.rs
@@ -213,6 +218,7 @@ domain/src/translate.rs
 # Every file holding words a person reads. scripts/update-po.sh rebuilds
 # from what it found.
 domain/src/sign_in_page.rs
+sync/src/account/import.rs
 sync/src/account/receipts.rs
 sync/src/account/writes.rs
 sync/src/account/outbox.rs
@@ -272,6 +278,7 @@ app/src/ui/thread_list/sort.rs
 app/src/ui/toolbar/customize.rs
 app/src/ui/contacts/mod.rs
 app/src/ui/contacts/editor.rs
+app/src/ui/contacts/phone.rs
 app/src/ui/contacts/photo.rs
 sync/src/services/local_contacts.rs
 app/src/ui/contacts/side.rs
@@ -299,6 +306,7 @@ gmail/src/people.rs
 sync/src/services/google/mod.rs
 domain/src/contact.rs
 app/src/ui/composer/ai.rs
+app/src/ui/import_mail.rs
 app/src/ui/window/rule_from.rs
 client/src/seasonal.rs
 client/src/seasonal/look.rs
@@ -341,6 +349,7 @@ client/src/contacts/page.rs
 client/src/contacts/ops.rs
 client/src/contacts/pairs.rs
 client/src/contacts/people.rs
+client/src/contacts/phone.rs
 client/src/contacts/run.rs
 client/src/contacts/run/writes.rs
 client/src/photos.rs
@@ -416,13 +425,17 @@ client/src/calendar/details.rs
 client/src/calendar/files.rs
 client/src/calendar/manage.rs
 client/src/calendar/quick.rs
+client/src/import/choice.rs
+client/src/import/job.rs
 client/src/unsubscribe_page/hidden.rs
 client/src/shortcuts/edit.rs
 client/src/shortcuts/table.rs
+store/src/accounts.rs
 ffi/src/account_menu.rs
 ffi/src/accounts.rs
 ffi/src/actions.rs
 ffi/src/auto_reply.rs
+ffi/src/calendar/manage.rs
 ffi/src/calendar_file.rs
 ffi/src/autosave.rs
 ffi/src/calendar/page.rs
@@ -431,6 +444,7 @@ ffi/src/calendar/quick.rs
 ffi/src/calendar/records.rs
 ffi/src/calendar/spaces.rs
 ffi/src/body.rs
+ffi/src/compose.rs
 ffi/src/drafts.rs
 ffi/src/templates.rs
 ffi/src/hidden.rs
@@ -444,6 +458,7 @@ ffi/src/menus.rs
 ffi/src/message_actions.rs
 ffi/src/message_menus.rs
 ffi/src/organize.rs
+ffi/src/owner.rs
 ffi/src/queued.rs
 ffi/src/settings.rs
 ffi/src/smart.rs
@@ -459,3 +474,9 @@ ffi/src/tasks/records.rs
 ffi/src/tasks/mail.rs
 ffi/src/thread.rs
 ffi/src/thread/files.rs
+ffi/src/assistant.rs
+ffi/src/calendar/changes.rs
+ffi/src/settings/ai.rs
+ffi/src/signature.rs
+ffi/src/thread/lists.rs
+ffi/src/words.rs

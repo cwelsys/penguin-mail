@@ -41,12 +41,16 @@ const BLOCK_REMOTE_RULES: &str = r#"[
 ]"#;
 
 mod automatic;
-mod gtk_desk;
 mod calendar_file;
 mod composing;
 mod dictionaries;
 mod dock_badge;
+mod gtk_desk;
 mod hidden;
+mod lock;
+pub(crate) use lock::{gtk_started, lock_now};
+mod screen_lock;
+pub(crate) mod fingerprint;
 mod mail_file;
 mod notifications;
 mod reminders;
@@ -209,6 +213,8 @@ pub struct App {
     mcp_tasks_enabled: Arc<std::sync::atomic::AtomicBool>,
     /// Where those calls arrive, to run on the main window.
     mcp_requests: async_channel::Sender<mailrs_client::assistant::ToolRequest>,
+    /// The app lock.
+    lock: lock::Locking,
     _hold: gio::ApplicationHoldGuard,
 }
 
@@ -245,6 +251,7 @@ impl App {
         let app_id = gio_app
             .application_id()
             .map_or_else(|| crate::APP_ID.to_string(), |id| id.to_string());
+        let locking = lock::Locking::load(core.demo_folder());
         let app = Rc::new_cyclic(|weak| App {
             sending: App::new_sending(&core, weak),
             gio: gio_app.clone(),
@@ -266,7 +273,10 @@ impl App {
             tray: Arc::new(Mutex::new(None)),
             tray_unread: tokio::sync::watch::Sender::new((0, Vec::new())),
             chosen,
-            announcer: notify::run::Announcer::new(gtk_desk::GtkDesk::new(weak.clone(), Rc::clone(&desk_core))),
+            announcer: notify::run::Announcer::new(gtk_desk::GtkDesk::new(
+                weak.clone(),
+                Rc::clone(&desk_core),
+            )),
             notifications: notifications::Notifications::new(gio_app, core_demo),
             automatic: mailrs_client::message_actions::new_mail::NewMail::new(
                 Rc::clone(&desk_core),
@@ -320,9 +330,11 @@ impl App {
             mcp_socket: RefCell::new(None),
             mcp_tasks_enabled: Arc::new(tasks_enabled.into()),
             mcp_requests,
+            lock: locking,
             _hold: gio_app.hold(),
         });
         mailrs_client::settings::carry::calendar_words(&app.settings.borrow());
+        app.start_lock();
         app.install_actions();
         // The demo shares the cache folder with the real app, which may
         // have a program at work on a file in it.
@@ -457,8 +469,11 @@ impl App {
             move |name, input| {
                 let weak = weak.clone();
                 async move {
-                    let window = weak.upgrade().and_then(|app| app.window());
-                    match window {
+                    let app = weak.upgrade();
+                    if app.as_ref().is_some_and(|app| app.is_locked()) {
+                        return mailrs_ai::ToolOutcome::Err(mailrs_client::lock::REFUSED.into());
+                    }
+                    match app.and_then(|app| app.window()) {
                         Some(window) => {
                             window
                                 .run_tool(&name, input, std::sync::Arc::default(), true, None)
@@ -506,7 +521,9 @@ impl App {
         if self.skip_first_window.replace(false) {
             return;
         }
-        self.show_window();
+        self.when_unlocked(|app| {
+            app.show_window();
+        });
     }
 
     pub fn settings(&self) -> Settings {
@@ -614,7 +631,10 @@ impl App {
     fn read_all(self: &Rc<Self>) {
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {
-            let accounts: Vec<_> = this.mail_accounts().into_iter().map(|a| a.id).collect();
+            let accounts: Vec<_> = mailrs_domain::sending_accounts(&this.accounts())
+                .into_iter()
+                .map(|a| a.id)
+                .collect();
             let read = this.core.read_inboxes(accounts).await;
             if read.read > 0 {
                 this.tell_window(Notice::InboxesRead);
@@ -684,9 +704,29 @@ impl App {
         crate::tray::remove();
     }
 
+    /// With the lock on, takes this process's notices back before it ends:
+    /// the copy that may follow starts locked and knows none of their ids.
+    fn take_notices_back(&self) {
+        if self.lock_state() == mailrs_client::lock::State::Off {
+            return;
+        }
+        self.notifications.withdraw_all();
+        // The calls are only queued, and an exec or an exit would drop them.
+        #[cfg(not(any(target_os = "macos", windows)))]
+        if let Ok(bus) = gio::bus_get_sync(gio::BusType::Session, gio::Cancellable::NONE) {
+            let _ = bus.flush_sync(gio::Cancellable::NONE);
+        }
+    }
+
+    fn leave(&self) {
+        self.take_notices_back();
+        self.gio.quit();
+    }
+
     /// Replaces this process with `command`, as the idle restart and an
     /// update do, and says why when that fails.
     pub(crate) fn exec_into(&self, mut command: std::process::Command) -> std::io::Error {
+        self.take_notices_back();
         self.before_leaving();
         #[cfg(unix)]
         return command.exec();
@@ -992,7 +1032,13 @@ impl App {
     pub fn accounts(&self) -> Vec<Account> {
         let mut accounts = self.accounts.borrow().clone();
         let settings = self.settings.borrow();
-        accounts.sort_by_key(|account| settings.account_rank(&account.email));
+        // Imported mail goes last, after the accounts.
+        accounts.sort_by_key(|account| {
+            (
+                account.provider == mailrs_domain::Provider::Local,
+                settings.account_rank(&account.email),
+            )
+        });
         accounts
     }
 
@@ -1152,7 +1198,7 @@ impl App {
     fn remember_accounts(self: &Rc<Self>, arrived: &[Account]) {
         // The name is the one mail goes out under, and a calendar account
         // sends none.
-        for account in &mailrs_domain::mail_accounts(arrived) {
+        for account in &mailrs_domain::sending_accounts(arrived) {
             if self.names.borrow().contains_key(&account.id) {
                 continue;
             }
@@ -1448,13 +1494,19 @@ impl App {
         add(
             "show-window",
             Box::new(|app| {
-                app.show_window();
+                app.when_unlocked(|app| {
+                    app.show_window();
+                })
             }),
         );
         add(
             "hide-window",
             Box::new(|app| {
-                if let Some(window) = app.window() {
+                // Closing the main window behind the lock would keep it
+                // away after unlocking too.
+                if app.is_locked() {
+                    app.close_lock_window();
+                } else if let Some(window) = app.window() {
                     window.window.close();
                 }
             }),
@@ -1468,8 +1520,10 @@ impl App {
             add(
                 name,
                 Box::new(move |app| {
-                    let window = app.show_window();
-                    let _ = window.window.activate_action(&format!("win.{name}"), None);
+                    app.when_unlocked(move |app| {
+                        let window = app.show_window();
+                        let _ = window.window.activate_action(&format!("win.{name}"), None);
+                    })
                 }),
             );
         }
@@ -1507,10 +1561,10 @@ impl App {
                 .as_deref()
                 .and_then(mailrs_client::notify::thread_shown)
             {
-                Some((account_id, thread_id)) => {
+                Some((account_id, thread_id)) => app.when_unlocked(move |app| {
                     app.show_window()
                         .reveal(account_id, thread_id, Reveal::Read);
-                }
+                }),
                 None => app.gio.activate(),
             }
         });
@@ -1542,6 +1596,12 @@ impl App {
     /// windows come back when it says no. A second call leaves at once,
     /// unless a message is still being stored.
     pub fn quit_with(self: &Rc<Self>, next: impl FnOnce(&Rc<Self>) -> bool + 'static) {
+        // Asking about unsaved work would show it, so a locked app asks
+        // for the password first, and no message is lost.
+        if self.is_locked() && !self.quitting.get() && self.has_open_work() {
+            self.when_unlocked(move |app| app.quit_with(next));
+            return;
+        }
         // An open message or contact form is asked about first, as its
         // window would when closed. A second request while the question
         // is up changes nothing.
@@ -1561,7 +1621,7 @@ impl App {
         }
         if self.quitting.replace(true) {
             if !self.sending.is_storing() && next(self) {
-                self.gio.quit();
+                self.leave();
             }
             return;
         }
@@ -1600,7 +1660,7 @@ impl App {
         glib::spawn_future_local(async move {
             this.sending.flush_for_quit().await;
             match next(&this) {
-                true => this.gio.quit(),
+                true => this.leave(),
                 false => {
                     this.quitting.set(false);
                     for window in &hidden {
@@ -1740,7 +1800,7 @@ impl App {
                     {
                         Ok(Some(account)) => {
                             let mut layout = this.settings().sidebar;
-                            layout.placed(&account.email, moved, order);
+                            layout.placed(account.key(), moved, order);
                             this.change_settings(Change::Sidebar(layout));
                         }
                         Ok(None) => {}
@@ -1785,9 +1845,11 @@ impl App {
                 .and_then(|p| p.get::<String>())
                 .and_then(|p| app.announcer.request(&p));
             match request {
-                Some(request) => {
+                // Held here, ahead of `carry_out`, so a button acts on no
+                // mail while the app is locked.
+                Some(request) => app.when_unlocked(move |app| {
                     let _ = app.chosen.try_send(request);
-                }
+                }),
                 // A notification from before a restart, clicked in the
                 // notification centre: its token is gone with the old
                 // process, so the click opens the app rather than nothing.
@@ -2029,6 +2091,7 @@ impl App {
             pixmaps: crate::tray::penguin_pixmaps(),
             penguin: self.settings.borrow().tray_penguin,
             season: Vec::new(),
+            locked: self.is_locked(),
         };
         let slot = Arc::clone(&self.tray);
         // The icon comes up on the runtime, then takes the newest count and
@@ -2040,17 +2103,27 @@ impl App {
         glib::spawn_future_local(async move {
             while let Ok(command) = received.recv().await {
                 match command {
-                    TrayCommand::ReadAll => this.read_all(),
+                    TrayCommand::ReadAll => this.when_unlocked(|app| app.read_all()),
+                    TrayCommand::Toggle if this.is_locked() => {
+                        match this.lock_window_active() {
+                            true => this.close_lock_window(),
+                            false => this.when_unlocked(|app| {
+                                app.show_window();
+                            }),
+                        }
+                    }
                     TrayCommand::Toggle => match this.window() {
                         Some(window) if window.is_active() => window.window.close(),
                         _ => {
                             this.show_window();
                         }
                     },
-                    TrayCommand::Open => {
-                        this.show_window();
+                    TrayCommand::Open => this.when_unlocked(|app| {
+                        app.show_window();
+                    }),
+                    TrayCommand::OpenInbox(id) => {
+                        this.when_unlocked(move |app| app.show_inbox_of(id))
                     }
-                    TrayCommand::OpenInbox(id) => this.show_inbox_of(id),
                     // Only the Mac's menu lists the next event.
                     TrayCommand::ShowEvent => {}
                     TrayCommand::Compose => this.compose_to(""),
@@ -2218,7 +2291,7 @@ impl App {
     fn show_unread(&self, counted: &Counted) {
         let total = counted.all_inboxes();
         self.dock_badge.show(total);
-        let accounts: Vec<AccountUnread> = mailrs_domain::mail_accounts(&self.accounts.borrow())
+        let accounts: Vec<AccountUnread> = mailrs_domain::sending_accounts(&self.accounts.borrow())
             .into_iter()
             .map(|account| AccountUnread {
                 id: account.id,

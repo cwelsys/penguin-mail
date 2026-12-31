@@ -13,6 +13,19 @@ use webkit::prelude::*;
 /// How many matches WebKit may highlight and count. Nothing is capped.
 const MATCH_LIMIT: u32 = u32::MAX;
 
+/// How much WebKit enlarges a page for the desktop's text size, given
+/// GTK's `gtk-xft-dpi`: 1024 times the dots per inch, 96 at the usual
+/// size. The same rule as `refreshInternalScaling` in WebKitGTK, which
+/// leaves a difference of 2% or less alone.
+fn text_scale(xft_dpi: i32) -> f64 {
+    let scale = f64::from(xft_dpi) / 1024.0 / 96.0;
+    if scale > 0.0 && (scale - 1.0).abs() > 0.02 {
+        scale
+    } else {
+        1.0
+    }
+}
+
 /// Readies the engine before GTK starts. WebKitGTK needs nothing.
 pub fn prepare() {}
 
@@ -232,6 +245,16 @@ impl WebView {
         });
     }
 
+    /// Runs `begun` when a document starts to arrive in the page, which its
+    /// process is up for by then.
+    pub fn on_begun(&self, begun: impl Fn() + 'static) {
+        self.view.connect_load_changed(move |_, event| {
+            if event == webkit::LoadEvent::Committed {
+                begun();
+            }
+        });
+    }
+
     /// Runs `loaded` when a document and everything it asked for is in.
     pub fn on_loaded(&self, loaded: impl Fn() + 'static) {
         self.view.connect_load_changed(move |_, event| {
@@ -272,8 +295,10 @@ impl WebView {
     }
 
     /// How many of the widget's pixels one CSS pixel takes.
+    /// WebKit enlarges the page by the desktop's text size as well, and
+    /// leaves that out of its zoom level.
     pub fn zoom(&self) -> f64 {
-        self.view.zoom_level()
+        self.view.zoom_level() * text_scale(WidgetExt::settings(&self.view).gtk_xft_dpi())
     }
 
     pub fn set_zoom(&self, zoom: f64) {
@@ -304,6 +329,12 @@ impl WebView {
     /// Stops the process that draws the page. It holds about 80 MB, and
     /// WebKit starts a new one for the next load.
     pub fn stop(&self) {
+        self.view.terminate_web_process();
+    }
+
+    /// Ends a page that no longer answers. What [`Self::on_crashed`] was
+    /// given runs once it is gone.
+    pub fn end(&self) {
         self.view.terminate_web_process();
     }
 
@@ -752,5 +783,21 @@ mod rest_tests {
         assert!(rest.look(false));
         assert_eq!(rest.pages, 0);
         assert!(!rest.look(false));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_scale;
+
+    #[test]
+    fn a_page_grows_and_shrinks_with_the_desktops_text() {
+        let dpi = |scale: f64| (scale * 96.0 * 1024.0).round() as i32;
+        assert!((text_scale(dpi(1.3)) - 1.3).abs() < 0.001);
+        assert!((text_scale(dpi(0.8)) - 0.8).abs() < 0.001);
+        // WebKit leaves a page alone this close to the usual size.
+        assert_eq!(text_scale(dpi(1.01)), 1.0);
+        // GTK says -1 where it knows no size.
+        assert_eq!(text_scale(-1), 1.0);
     }
 }
