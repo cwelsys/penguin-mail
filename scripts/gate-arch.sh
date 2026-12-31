@@ -20,7 +20,9 @@
 #
 # The app's tests build the whole app over the demo store, which posts its
 # sample reminders. They run on a session bus of their own that can start no
-# services, so none of it reaches the desktop.
+# services, so none of it reaches the desktop. Their display is larger than
+# xvfb-run's 640x480, where the window is too short for the list to sit
+# above the message.
 #
 # Clippy runs from the Rust version Cargo.toml names, since a newer one adds
 # lints that upstream's code does not pass yet. Tests build with the default.
@@ -86,7 +88,7 @@ cat >"$bus" <<'XML'
 XML
 
 GDK_BACKEND=x11 "${run[@]}" dbus-run-session --config-file="$bus" -- \
-    xvfb-run -a cargo test "${scope[@]}"
+    xvfb-run -a -s "-screen 0 1920x1080x24" cargo test "${scope[@]}"
 rust=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)
 if ! cargo "+$rust" clippy --version >/dev/null 2>&1; then
     rustup toolchain install "$rust" --profile minimal --component clippy
