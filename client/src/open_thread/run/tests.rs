@@ -1519,6 +1519,58 @@ async fn inline_pictures_arrive_after_the_text_and_change_no_article() {
     assert!(matches!(served, Some(Served::Ready(picture)) if *picture.bytes == [1, 2, 3]));
 }
 
+/// A PDF can carry a Content-ID too, and it always has its row. The
+/// picture beside it arriving must not redraw the article, which would
+/// drop the reader's selection.
+#[tokio::test]
+async fn a_file_with_a_content_id_changes_no_article_when_pictures_arrive() {
+    let mut body = with_inline_picture();
+    body.attachments.push(mailrs_domain::Attachment {
+        part_id: "3".to_string(),
+        filename: "rota.pdf".to_string(),
+        mime_type: "application/pdf".to_string(),
+        attachment_id: Some("a10".to_string()),
+        content_id: Some("rota@kites".to_string()),
+        ..body.attachments[0].clone()
+    });
+    let window = FakeWindow::with_body(body);
+    window.run().open(row(THREAD)).await;
+    assert!(window.took(Step::ImagesArrived));
+    assert_eq!(patches(&window), [["m1"]], "the body alone");
+}
+
+/// Of two pictures, the one that came stays in the text alone.
+#[tokio::test]
+async fn only_the_picture_that_would_not_come_gets_a_row() {
+    let mut body = with_inline_picture();
+    body.html = Some("<img src=\"cid:logo@kites\"><img src=\"cid:beach@kites\">".to_string());
+    body.attachments.push(mailrs_domain::Attachment {
+        part_id: "3".to_string(),
+        filename: "beach.jpg".to_string(),
+        attachment_id: Some("a10".to_string()),
+        content_id: Some("beach@kites".to_string()),
+        ..body.attachments[0].clone()
+    });
+    let window = FakeWindow::with_body(body);
+    window.run().open(row(THREAD)).await;
+    let all = window.open(|open| crate::attachments::save_all_of(open, "m1"));
+    let files = all.flatten().map(|all| all.files).unwrap_or_default();
+    let names: Vec<_> = files.iter().map(|(_, file)| &*file.filename).collect();
+    assert_eq!(names, ["beach.jpg"]);
+}
+
+/// A message can hold nothing but a photo. When the photo cannot be
+/// fetched, its row is all there is to see, and to try again with.
+#[tokio::test]
+async fn an_inline_picture_that_would_not_come_gets_a_row() {
+    let window = FakeWindow::with_body(with_inline_picture());
+    window.with(|screen| screen.pictures.clear());
+    window.run().open(row(THREAD)).await;
+    assert!(page(&window).contains("1 attachment"), "{}", page(&window));
+    let all = window.open(|open| crate::attachments::save_all_of(open, "m1"));
+    assert_eq!(all.flatten().map(|all| all.files.len()), Some(1));
+}
+
 /// A scheme reads the same in any case, and some mail writes `CID:`. The
 /// page asks for that picture as it does for any other, so it has to be
 /// fetched like any other.
@@ -1984,10 +2036,9 @@ async fn never_ask_puts_nothing_up() {
     let window = FakeWindow::with_body(asking());
     window.with(|s| s.offers_receipts = false);
     window.run().open(row(THREAD)).await;
-    assert!(
-        !window.took(Step::ReceiptAnswered),
-        "the store is not even asked"
-    );
+    window.run().open(row(THREAD)).await;
+    assert!(window.with(|s| s.receipt_cards.is_empty()));
+    assert_eq!(window.with(|s| s.receipts_kept.len()), 1, "counted once");
     assert!(
         window.page().contains("Read receipt requested"),
         "the message still says it asked"
@@ -2388,4 +2439,120 @@ async fn a_loose_message_is_parsed_away_from_the_window_before_it_shows() {
     let steps = window.steps();
     let at = |step| steps.iter().position(|s| *s == step).expect("step taken");
     assert!(at(Step::Parse) < at(Step::Show));
+}
+
+/// The sender is judged when the thread opens, saying the address is known
+/// keeps it and leaves the line with its Undo, and Undo forgets it.
+#[tokio::test]
+async fn a_warned_sender_can_be_said_known_and_taken_back() {
+    let window = FakeWindow::new();
+    window.with(|screen| screen.doubted.push("ann@example.com".to_string()));
+    window.run().open(row(THREAD)).await;
+    let address = |window: &FakeWindow| window.open(|open| open.warned_address("m1")).flatten();
+    assert_eq!(address(&window).as_deref(), Some("ann@example.com"));
+
+    let line = |window: &FakeWindow| {
+        window
+            .open(|open| open.sender_note("m1").map(|note| note.known))
+            .flatten()
+    };
+    window.run().know_sender("m1".to_string(), true).await;
+    assert_eq!(line(&window), Some(true));
+    window.run().know_sender("m1".to_string(), false).await;
+    assert_eq!(line(&window), Some(false));
+    assert_eq!(
+        window.with(|screen| screen.known.clone()),
+        [
+            ("ann@example.com".to_string(), true),
+            ("ann@example.com".to_string(), false)
+        ]
+    );
+}
+
+/// Once as the open messages arrive, so a warning waits for nothing else,
+/// and once more for what the server's answer brought.
+#[tokio::test]
+async fn a_plain_open_asks_about_the_senders_twice() {
+    let window = FakeWindow::new();
+    window.run().open(row(THREAD)).await;
+    assert_eq!(window.with(|screen| screen.warning_asks), 2);
+}
+
+/// Saying the address is known leaves a failed check's warning up.
+#[tokio::test]
+async fn a_failed_check_stays_when_its_address_is_said_known() {
+    let window = FakeWindow::new();
+    window.with(|screen| screen.doubted.push("ann@example.com".to_string()));
+    window.with(|screen| screen.failed_check = true);
+    window.run().open(row(THREAD)).await;
+    window.run().know_sender("m1".to_string(), true).await;
+    let known = window.open(|open| open.sender_note("m1").map(|note| note.known));
+    assert_eq!(known.flatten(), Some(false));
+}
+
+/// While the store counts who is known it doubts nobody, so a warning on
+/// screen stays until it can say.
+#[tokio::test]
+async fn a_warning_stays_while_the_senders_are_counted() {
+    let window = FakeWindow::new();
+    window.with(|screen| screen.doubted.push("ann@example.com".to_string()));
+    window.run().open(row(THREAD)).await;
+    let warned = |window: &FakeWindow| window.open(|open| open.warned_address("m1")).flatten();
+    window.with(|screen| screen.doubted.clear());
+    window.with(|screen| screen.counting = true);
+    window
+        .run()
+        .warnings(&window.run().on_screen().unwrap())
+        .await;
+    assert_eq!(warned(&window).as_deref(), Some("ann@example.com"));
+    window.with(|screen| screen.counting = false);
+    window
+        .run()
+        .warnings(&window.run().on_screen().unwrap())
+        .await;
+    assert_eq!(warned(&window), None);
+}
+
+const TRACKED: &str = r#"<p>News</p><img src="https://example.com/open.gif">"#;
+
+#[tokio::test]
+async fn a_held_back_picture_counts_once_the_message_opens() {
+    let window = FakeWindow::with_body(html_body(TRACKED));
+    window.run().open(row(THREAD)).await;
+    window.run().open(row(THREAD)).await;
+    assert_eq!(window.with(|s| s.pictures_held.len()), 1);
+}
+
+#[tokio::test]
+async fn letting_the_pictures_load_takes_the_count_back() {
+    let window = FakeWindow::with_body(html_body(TRACKED));
+    let run = window.run();
+    run.open(row(THREAD)).await;
+    window.with(|s| s.open.as_mut().unwrap().images_allowed = true);
+    run.pictures_changed().await;
+    assert!(window.with(|s| s.pictures_held.is_empty()));
+    assert!(window.with(|s| s.pictures_loaded.contains("m1")));
+}
+
+#[tokio::test]
+async fn a_folded_message_counts_nothing() {
+    let window = FakeWindow::with_body(html_body(TRACKED));
+    window.with(|screen| {
+        screen.gmail.insert("m2".to_string(), body("Plain"));
+        let stored = screen.stored.get_mut(THREAD).unwrap();
+        for messages in [&mut screen.messages, &mut stored.messages] {
+            messages[0] = meta("m1", false);
+            messages.push(meta("m2", true));
+        }
+    });
+    window.run().open(row(THREAD)).await;
+    assert!(window.with(|s| s.pictures_held.is_empty()));
+}
+
+#[tokio::test]
+async fn an_allowed_sender_counts_nothing() {
+    let window = FakeWindow::with_body(html_body(TRACKED));
+    window.with(|s| s.image_senders.push("ann@example.com".to_string()));
+    window.run().open(row(THREAD)).await;
+    assert!(window.with(|s| s.pictures_held.is_empty()));
 }

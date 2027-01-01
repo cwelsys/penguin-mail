@@ -30,6 +30,7 @@ use mailrs_client::press::aftermath::Cause;
 use mailrs_client::press::triage::Cancel;
 use mailrs_client::press::{self, PressEffects, Question};
 use mailrs_client::protection::Read;
+use mailrs_client::sender_warning::{Judged, Received, Warned};
 use mailrs_client::sending::Clock;
 use mailrs_client::settings::RemoteImages;
 use mailrs_client::wanted::Screen;
@@ -273,6 +274,20 @@ impl Desk for Ports {
         self.view.still_loading(ticket)
     }
 
+    fn own_addresses(&self) -> Vec<String> {
+        let ids: Vec<AccountId> = self
+            .known
+            .borrow()
+            .accounts
+            .iter()
+            .map(|account| account.id)
+            .collect();
+        ids.into_iter()
+            // The account's own address is among those it sends as.
+            .flat_map(|id| self.sender_addresses(id).1)
+            .collect()
+    }
+
     fn me(&self, account_id: AccountId) -> Vec<String> {
         self.known
             .borrow()
@@ -454,7 +469,11 @@ impl Effects for Ports {
                     return None;
                 }
                 let png = scaler.shrink(bytes, mailrs_client::attachments::THUMBNAIL_EDGE)?;
-                Some(mailrs_client::attachments::data_uri("image/png", &png))
+                Some(mailrs_client::attachments::Shrunk {
+                    row: mailrs_client::attachments::data_uri("image/png", &png),
+                    // The Mac app has no All Attachments page.
+                    tile: None,
+                })
             });
             mailrs_client::attachments::thumbnails(
                 &self.core,
@@ -569,6 +588,19 @@ impl Effects for Ports {
         self.reads.receipt_answered(account_id, message_id)
     }
 
+    fn pictures_seen(
+        &self,
+        account_id: AccountId,
+        held: Vec<String>,
+        loaded: Vec<String>,
+    ) -> Answer<'_, ()> {
+        self.reads.pictures_seen(account_id, held, loaded)
+    }
+
+    fn receipt_kept(&self, account_id: AccountId, message_id: String) -> Answer<'_, ()> {
+        self.reads.receipt_kept(account_id, message_id)
+    }
+
     fn bookings(
         &self,
         account_id: AccountId,
@@ -577,6 +609,19 @@ impl Effects for Ports {
     ) -> Answer<'_, Result<BookingCards, String>> {
         let reader = mailrs_client::booking_reader::off_computer(&self.settings.settings().ai);
         self.reads.bookings(account_id, thread_id, bodies, reader)
+    }
+
+    fn warnings(
+        &self,
+        account_id: AccountId,
+        own: Vec<String>,
+        received: Vec<Received>,
+    ) -> Answer<'_, Result<Judged, String>> {
+        self.reads.warnings(account_id, own, received)
+    }
+
+    fn know_sender(&self, address: String, known: bool) -> Answer<'_, Result<(), String>> {
+        self.reads.know_sender(address, known)
     }
 
     fn answer_receipt(
@@ -678,6 +723,14 @@ impl Effects for Ports {
 
     fn receipt_card(&self, card: ReceiptCard) {
         self.view.receipt_card(card);
+    }
+
+    fn warnings_known(&self, warnings: HashMap<String, Warned>) {
+        self.view.warnings_known(warnings);
+    }
+
+    fn sender_known(&self, message_id: String, known: bool) {
+        self.view.sender_known(&message_id, known);
     }
 
     fn bookings_known(&self, message_id: String, cards: Vec<mailrs_client::render::cards::Card>) {

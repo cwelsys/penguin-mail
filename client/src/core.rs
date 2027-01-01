@@ -198,6 +198,9 @@ pub struct Core {
     /// than the window's; a new engine, after a change to the sync
     /// settings, starts from this rather than reopening as the window.
     window_open: Cell<bool>,
+    /// The person chose to keep less mail since the app started. It stays
+    /// set, so a later settings change cannot drop the pending rewrite.
+    kept_less: Cell<bool>,
     /// Keeps `penguin-mail-cli sync` off this store while the app runs.
     /// Changing the sync settings restarts the engine in this process, so
     /// the lock stays with the core rather than with one engine.
@@ -409,6 +412,7 @@ impl Core {
                         .unwrap_or(true),
             ),
             window_open: Cell::new(false),
+            kept_less: Cell::new(false),
             _sync_lock: sync_lock,
             demo_folder,
         });
@@ -432,7 +436,13 @@ impl Core {
                         Err(BrowserSignInError::NoClient(_))
                     )
             }
-            Browser::Microsoft => clients.microsoft.is_some(),
+            Browser::Microsoft => {
+                // An own client named in the environment counts as a
+                // client even in a build without the built-in one, as a
+                // Google sign-in takes the environment's own client even
+                // when the build has none.
+                clients.own_microsoft.is_some() || clients.microsoft.is_some()
+            }
         }
     }
 
@@ -582,7 +592,11 @@ impl Core {
             if config.sync == sync {
                 return Ok(());
             }
+            let before = config.engine_config().window_days;
             config.sync = sync;
+            if mailrs_sync::window_longer(before, config.engine_config().window_days) {
+                self.kept_less.set(true);
+            }
             config.clone()
         };
         if !self.demo {
@@ -601,6 +615,9 @@ impl Core {
         let engine = Arc::new(engine);
         engine.set_network(self.network.get());
         engine.set_window_open(self.window_open.get());
+        if self.kept_less.get() {
+            engine.give_back_when_followed();
+        }
         self.engine.replace(Some(Arc::clone(&engine)));
         let forward = self.events_tx.clone();
         self.runtime.spawn(async move {
@@ -1486,8 +1503,16 @@ impl Core {
         let sync = self
             .account(place)
             .ok_or_else(|| anyhow::anyhow!(gettext("The account is not connected yet.")))?;
-        self.call(async move { sync.keep_imported(batch).await })
-            .await
+        let engine = self.engine.current();
+        self.call(async move {
+            let kept = sync.keep_imported(batch).await?;
+            // Its loop then looks for the files in what is new.
+            if let Some(engine) = engine {
+                engine.poke(place);
+            }
+            Ok::<_, anyhow::Error>(kept)
+        })
+        .await
     }
 
     /// Writes all imported mail under `folder`, one mbox file to a mailbox.
@@ -2114,8 +2139,8 @@ impl Core {
         let events = self.events_tx.clone();
         self.call(async move {
             let client = connector
-                .clients
-                .microsoft
+                .microsoft_client(owner)
+                .await?
                 .ok_or(BrowserSignInError::NoClient(Browser::Microsoft))?;
             let (account, services) = mailrs_sync::shared_mailbox::add(
                 &connector.db,

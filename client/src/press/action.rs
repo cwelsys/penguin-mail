@@ -17,6 +17,13 @@ pub enum Action {
         message_id: String,
         send: bool,
     },
+    /// Move to Junk on a sender warning, which only ever moves mail there.
+    MoveToJunk,
+    /// I Know This Address on a sender warning, and its Undo.
+    KnowSender {
+        message_id: String,
+        known: bool,
+    },
     /// A button of a booking or account card.
     Card(crate::render::cards::Act),
     Reply(ReplyKind),
@@ -31,6 +38,8 @@ pub enum Action {
     MarkRead,
     MarkUnread,
     LoadImages,
+    /// A folded message opened in place.
+    Unfolded,
     Unsubscribe,
     /// Close the mailing list band, for good when the message names a
     /// sender to remember it for.

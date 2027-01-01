@@ -2,6 +2,7 @@
 //! JavaScript: expanding a message or saving an attachment is a `mailrs:`
 //! link that the app intercepts.
 
+pub use mailrs_mime::shown_images;
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -18,6 +19,7 @@ use mailrs_domain::translate::{fill, fill_plural, gettext};
 mod card_icons;
 pub mod cards;
 pub mod receipt;
+pub mod sender;
 
 pub use receipt::Receipt;
 
@@ -60,6 +62,9 @@ pub struct MessageView<'a> {
     /// Gmail's attachment id to a small `data:` URI, for the picture on an
     /// attachment row. A row without one falls back to the paperclip.
     pub thumbnails: &'a HashMap<String, String>,
+    /// Whether the page shows each attachment in place, in the order of the
+    /// body's list. One it shows gets no row.
+    pub shown: Vec<bool>,
     /// The body's HTML, already cleaned, or `None` for a body drawn from
     /// its text. Cleaning a long message costs milliseconds, so whoever
     /// builds the page keeps the result and passes it in here.
@@ -80,6 +85,8 @@ pub struct MessageView<'a> {
     /// The receipt this message is, drawn as one line in place of its
     /// body. Set only for a receipt about mail the person sent.
     pub read_by: Option<&'a ReadReport>,
+    /// The warning about the sender, or `None` for a sender nobody doubts.
+    pub warning: Option<sender::Note<'a>>,
 }
 
 /// A body's cleaned HTML, and whether it chooses its own colours. Mail
@@ -475,7 +482,11 @@ fn render_body(html: &mut String, view: &MessageView) {
             );
         }
         BodyState::Loaded(body) => {
-            render_attachments(html, &view.meta.id, body, view.thumbnails);
+            render_attachments(html, &view.meta.id, body, &view.shown, view.thumbnails);
+            if let Some(warning) = view.warning {
+                let in_junk = view.meta.in_role(mailrs_domain::Role::Junk);
+                sender::note(html, &view.meta.id, warning, in_junk);
+            }
             let suspicious = match &view.sanitized {
                 Some(clean) => crate::link_safety::suspicious_html(clean.html),
                 None => body
@@ -649,14 +660,14 @@ fn render_attachments(
     html: &mut String,
     message_id: &str,
     body: &MessageBody,
+    shown: &[bool],
     thumbnails: &HashMap<String, String>,
 ) {
-    let shown = shown_images(body);
     let listed: Vec<(usize, &mailrs_domain::Attachment)> = body
         .attachments
         .iter()
         .enumerate()
-        .filter(|(i, _)| !shown[*i])
+        .filter(|(i, _)| !shown.get(*i).copied().unwrap_or_default())
         .collect();
     if listed.is_empty() {
         return;
@@ -759,37 +770,6 @@ fn language_tag(asked: impl IntoIterator<Item = String>) -> String {
         return tag.replace('_', "-");
     }
     String::new()
-}
-
-/// Whether the message already shows each attachment where the reader is
-/// looking, so a row for it would be a second copy. Only an image the HTML
-/// points at by `cid:` counts. A `Content-ID` on its own does not: Apple
-/// Mail and Outlook put one on files they mean you to save, and treating
-/// that as shown is what made an attached photo vanish from the message it
-/// arrived in.
-///
-/// Answers for every attachment of `body` at once, in the order of its list,
-/// by reading the HTML once however many pictures it holds.
-pub fn shown_images(body: &MessageBody) -> Vec<bool> {
-    let mut shown = vec![false; body.attachments.len()];
-    let Some(html) = body.html.as_deref() else {
-        return shown;
-    };
-    let candidates: Vec<(usize, &str)> = body
-        .attachments
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| a.mime_type.starts_with("image/"))
-        .filter_map(|(i, a)| Some((i, a.content_id.as_deref()?)))
-        .collect();
-    let cids: Vec<&str> = candidates.iter().map(|(_, cid)| *cid).collect();
-    for ((i, _), named) in candidates
-        .iter()
-        .zip(mailrs_mime::html::refers_to_cids(html, &cids))
-    {
-        shown[*i] = named;
-    }
-    shown
 }
 
 /// "me, Bob Smith, and 2 others", or "me (work@example.com), Bob Smith"
@@ -955,6 +935,9 @@ pub fn escape(s: &str) -> String {
 /// make GitHub's annotation count look like a superscript. The
 /// last source keeps the system's own Helvetica when Liberation Sans is
 /// missing.
+///
+/// Mail that reads from the right scrolls inside its own element: `.root`
+/// reads from the left, and cannot scroll to what runs off its left edge.
 pub const HTML_BODY_CSS: &str = "@font-face{font-family:Helvetica;src:local(\"Liberation Sans\"),local(\"Arimo\"),local(\"Helvetica\")}\
 :host{all:initial;display:block;contain:content}\
 :host(.plain){color-scheme:inherit}\
@@ -962,6 +945,7 @@ pub const HTML_BODY_CSS: &str = "@font-face{font-family:Helvetica;src:local(\"Li
 @media screen{:host(.dark){color-scheme:dark;--link:var(--accent-text)}:host(.dark) .root{color:var(--fg)}}\
 .root{font:14px/1.5 var(--ui-font,-apple-system),\"Adwaita Sans\",Cantarell,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif;\
 color:#1d1d20;overflow-wrap:break-word;overflow-x:auto;container-type:inline-size}\
+.mailrs-html:dir(rtl),.mailrs-body:dir(rtl){overflow-x:auto}\
 img{max-width:100cqw !important;height:auto !important}\
 table{max-width:100%}a{color:var(--link,#1c71d8)}\
 .markdown table{border-collapse:collapse}\
@@ -1308,7 +1292,7 @@ body:has(.expanded .loading)>*{{opacity:var(--settle,1)}}\
 .unreadable .pill{{font-style:normal}}\
 blockquote.quote{{margin:6px 0;padding:0 0 0 12px;border-left:3px solid color-mix(in srgb,var(--accent) 45%,transparent);color:var(--dim)}}\
 .signature{{color:var(--dim)}}{trimmed}{receipts}\
-a{{color:var(--accent-text)}}\
+a{{color:var(--accent-text)}}{sender}\
 .attachments{{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0 52px}}\
 .attachments:has(+.body.text){{margin-left:0}}\
 .attachment{{display:inline-flex;align-items:center;border-radius:10px;background:var(--card);\
@@ -1330,6 +1314,7 @@ color:inherit;text-decoration:none;min-width:0}}\
         fold = FOLD_MS,
         trimmed = TRIMMED_CSS,
         receipts = receipt::css(theme.dark),
+        sender = sender::css(theme.dark),
         cards = cards::css(theme.dark),
         scheme = if theme.dark { "dark" } else { "light" },
         accent = theme.accent,
@@ -1493,7 +1478,8 @@ mod tests {
         let body = many_inline_pictures();
         let mut html = String::new();
         let started = std::time::Instant::now();
-        render_attachments(&mut html, "m1", &body, &HashMap::new());
+        let shown = shown_images(&body);
+        render_attachments(&mut html, "m1", &body, &shown, &HashMap::new());
         assert!(html.is_empty(), "the body shows every one");
         assert!(
             started.elapsed() < std::time::Duration::from_secs(2),
@@ -1653,11 +1639,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: false,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -1677,12 +1665,14 @@ mod tests {
             body: BodyState::Loaded(body),
             expanded: true,
             thumbnails: &no_thumbs,
+            shown: Vec::new(),
             // Both fixtures are already clean.
             event_slot: false,
             cards: &[],
             images: false,
             receipt: None,
             read_by: None,
+            warning: None,
             sanitized: body.html.as_deref().map(|html| Sanitized {
                 html,
                 paints,
@@ -1734,11 +1724,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -1799,11 +1791,13 @@ mod tests {
             body: BodyState::Loaded(&body),
             expanded: false,
             thumbnails: &no_thumbs,
+            shown: Vec::new(),
             event_slot: false,
             cards: &[],
             images: false,
             receipt: None,
             read_by: None,
+            warning: None,
             sanitized: None,
         };
         let initials = page("Hi", vec![view()]);
@@ -1848,11 +1842,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: false,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             })
             .collect();
@@ -1878,11 +1874,13 @@ mod tests {
                     body: BodyState::Loaded(&body),
                     expanded: false,
                     thumbnails: &no_thumbs,
+                    shown: Vec::new(),
                     event_slot: false,
                     cards: &[],
                     images: false,
                     receipt: None,
                     read_by: None,
+                    warning: None,
                     sanitized: None,
                 },
                 MessageView {
@@ -1890,11 +1888,13 @@ mod tests {
                     body: BodyState::Loaded(&body),
                     expanded: true,
                     thumbnails: &no_thumbs,
+                    shown: Vec::new(),
                     event_slot: false,
                     cards: &[],
                     images: false,
                     receipt: None,
                     read_by: None,
+                    warning: None,
                     sanitized: None,
                 },
             ],
@@ -1945,12 +1945,14 @@ mod tests {
             body: BodyState::Loaded(&body),
             expanded: true,
             thumbnails: &no_thumbs,
+            shown: Vec::new(),
             sanitized: None,
             event_slot,
             cards: &[],
             images: false,
             receipt: None,
             read_by: None,
+            warning: None,
         };
         let html = page("Hello", vec![view(&first, false), view(&second, true)]);
         assert_eq!(html.matches("class=\"event-slot\"").count(), 1);
@@ -1984,12 +1986,14 @@ mod tests {
                 body: BodyState::Loading,
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 sanitized: None,
                 event_slot: true,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
             }],
         );
         assert!(html.contains(
@@ -2012,11 +2016,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: Some(Sanitized {
                     html: "<p>Hi</p>",
                     paints: false,
@@ -2064,11 +2070,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: shown_images(&body),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2110,11 +2118,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2156,11 +2166,13 @@ mod tests {
                 body: BodyState::Loading,
                 expanded: true,
                 thumbnails: &thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2202,11 +2214,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2235,11 +2249,13 @@ mod tests {
             body: BodyState::Loaded(&body),
             expanded,
             thumbnails: &no_thumbs,
+            shown: Vec::new(),
             event_slot: false,
             cards: &[],
             images: false,
             receipt: None,
             read_by: None,
+            warning: None,
             sanitized: None,
         };
         let html = page("x", vec![view(true)]);
@@ -2282,11 +2298,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2321,11 +2339,13 @@ mod tests {
                     body: BodyState::Loaded(&body),
                     expanded: true,
                     thumbnails: &no_thumbs,
+                    shown: Vec::new(),
                     event_slot: false,
                     cards: &[],
                     images: false,
                     receipt: None,
                     read_by: None,
+                    warning: None,
                     sanitized: None,
                 }],
             )
@@ -2357,11 +2377,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2400,11 +2422,13 @@ mod tests {
                 body: BodyState::Loading,
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2434,11 +2458,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2470,11 +2496,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2505,11 +2533,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2527,11 +2557,13 @@ mod tests {
                 body: BodyState::Loading,
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2544,11 +2576,13 @@ mod tests {
                 body: BodyState::Failed("offline <now>"),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2590,11 +2624,13 @@ mod tests {
                 body: BodyState::Loaded(&body),
                 expanded: true,
                 thumbnails: &no_thumbs,
+                shown: Vec::new(),
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
                 sanitized: None,
             }],
         );
@@ -2770,12 +2806,14 @@ mod tests {
                 body: BodyState::Loading,
                 expanded: true,
                 thumbnails: &thumbs,
+                shown: Vec::new(),
                 sanitized: None,
                 event_slot: false,
                 cards: &[],
                 images: false,
                 receipt: None,
                 read_by: None,
+                warning: None,
             }],
         );
         assert!(
@@ -2797,6 +2835,8 @@ mod tests {
             body: BodyState::Loaded(body),
             expanded: true,
             thumbnails: no_thumbs,
+            shown: Vec::new(),
+            warning: None,
             sanitized: None,
             event_slot: false,
             cards: &[],
@@ -2903,6 +2943,33 @@ mod tests {
             .expect("a deceptive link warns the reader");
         assert!(warning < page.find("<template shadowrootmode").unwrap());
         assert!(page.contains("Check the destination before opening them."));
+    }
+
+    #[test]
+    fn the_sender_warning_comes_before_the_one_about_links() {
+        let one = meta("m1", "Ann", &[]);
+        let body = MessageBody::default();
+        let no_thumbs = HashMap::new();
+        let warned = crate::sender_warning::Warned {
+            address: "ann@example.com".into(),
+            name: "Ann".into(),
+            doubt: crate::sender_warning::Warning::Unconfirmed,
+        };
+        let mut view = receipt_view(&one, &body, &no_thumbs);
+        view.sanitized = Some(Sanitized {
+            html: "<a href=\"https://evil.example\">https://bank.example</a>",
+            paints: true,
+            history: None,
+            styled: true,
+        });
+        view.warning = Some(sender::Note {
+            bare: false,
+            warned: &warned,
+            known: false,
+        });
+        let page = page("Rota", vec![view]);
+        let at = |class| page.find(class).expect("the note is on the page");
+        assert!(at("class=\"sender-warning\"") < at("class=\"link-warning\""));
     }
 
     #[test]

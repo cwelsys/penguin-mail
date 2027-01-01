@@ -32,6 +32,7 @@ use mailrs_client::open_thread::run::{
 };
 use mailrs_client::open_thread::{Cleaned, OpenThread, ToClean, Translation, Unsent};
 use mailrs_client::protection::Read;
+use mailrs_client::sender_warning::{Judged, Received, Warned};
 use mailrs_client::wanted::Screen;
 
 impl MainWindow {
@@ -142,10 +143,28 @@ impl MainWindow {
         }
     }
 
+    /// Counts again what the thread's pictures did: a folded message
+    /// opened, or the reader let them load.
+    pub(super) fn count_pictures(self: &Rc<Self>, view: &Rc<ConversationView>) {
+        let run = self.thread_run(view);
+        glib::spawn_future_local(async move { run.pictures_changed().await });
+    }
+
     /// The translation card's button.
     pub(super) fn translate_message(self: &Rc<Self>, view: &Rc<ConversationView>) {
         let run = self.thread_run(view);
         glib::spawn_future_local(async move { run.translate().await });
+    }
+
+    /// I Know This Address on a sender warning, and its Undo.
+    pub(super) fn know_sender(
+        self: &Rc<Self>,
+        view: &Rc<ConversationView>,
+        message_id: String,
+        known: bool,
+    ) {
+        let run = self.thread_run(view);
+        glib::spawn_future_local(async move { run.know_sender(message_id, known).await });
     }
 
     /// The read receipt card's buttons. A card already at work has no
@@ -207,6 +226,12 @@ impl Desk for Ports {
 
     fn still_loading(&self, ticket: u64) -> bool {
         self.view.still_loading(ticket)
+    }
+
+    fn own_addresses(&self) -> Vec<String> {
+        self.window()
+            .map(|window| window.every_address())
+            .unwrap_or_default()
     }
 
     fn me(&self, account_id: AccountId) -> Vec<String> {
@@ -458,16 +483,42 @@ impl Effects for Ports {
         self.reads.receipt_answered(account_id, message_id)
     }
 
+    fn pictures_seen(
+        &self,
+        account_id: AccountId,
+        held: Vec<String>,
+        loaded: Vec<String>,
+    ) -> Answer<'_, ()> {
+        self.reads.pictures_seen(account_id, held, loaded)
+    }
+
+    fn receipt_kept(&self, account_id: AccountId, message_id: String) -> Answer<'_, ()> {
+        self.reads.receipt_kept(account_id, message_id)
+    }
+
     fn bookings(
         &self,
         account_id: AccountId,
         thread_id: String,
         bodies: Vec<(String, std::sync::Arc<mailrs_domain::MessageBody>)>,
     ) -> Answer<'_, Result<mailrs_client::open_thread::run::BookingCards, String>> {
-        let reader = self.window().and_then(|w| {
-            w.settings_with(|s| mailrs_client::booking_reader::off_computer(&s.ai))
-        });
+        let reader = self
+            .window()
+            .and_then(|w| w.settings_with(|s| mailrs_client::booking_reader::off_computer(&s.ai)));
         self.reads.bookings(account_id, thread_id, bodies, reader)
+    }
+
+    fn warnings(
+        &self,
+        account_id: AccountId,
+        own: Vec<String>,
+        received: Vec<Received>,
+    ) -> Answer<'_, Result<Judged, String>> {
+        self.reads.warnings(account_id, own, received)
+    }
+
+    fn know_sender(&self, address: String, known: bool) -> Answer<'_, Result<(), String>> {
+        self.reads.know_sender(address, known)
     }
 
     fn answer_receipt(
@@ -569,6 +620,14 @@ impl Effects for Ports {
 
     fn receipt_card(&self, card: ReceiptCard) {
         self.view.receipt_card(card);
+    }
+
+    fn warnings_known(&self, warnings: HashMap<String, Warned>) {
+        self.view.warnings_known(warnings);
+    }
+
+    fn sender_known(&self, message_id: String, known: bool) {
+        self.view.sender_known(&message_id, known);
     }
 
     fn bookings_known(&self, message_id: String, cards: Vec<mailrs_client::render::cards::Card>) {

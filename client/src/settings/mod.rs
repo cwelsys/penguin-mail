@@ -266,6 +266,9 @@ pub struct Settings {
     /// Show events the person said No to, faded and struck through,
     /// rather than leaving them out.
     pub show_declined_events: bool,
+    /// Set the first time the All Attachments page opens. Only then does
+    /// the app look through older mail for the names of its files.
+    pub files_opened: bool,
     /// Show a local calendar derived from contact birthdays.
     pub show_contact_birthdays: bool,
     /// Offer the Tasks space and its actions.
@@ -791,6 +794,7 @@ impl Default for Settings {
             calendar_view: CalendarView::Week,
             calendar_days: DEFAULT_DAYS,
             show_declined_events: false,
+            files_opened: false,
             show_contact_birthdays: false,
             tasks_enabled: true,
             show_tasks_in_calendar: true,
@@ -1343,6 +1347,7 @@ pub fn window_choices() -> Vec<(i64, String)> {
         (14, gettext("2 weeks")),
         (30, gettext("30 days")),
         (90, gettext("90 days")),
+        (180, gettext("6 months")),
         (365, gettext("1 year")),
         (730, gettext("2 years")),
         (1825, gettext("5 years")),
@@ -1369,7 +1374,7 @@ pub fn window_note(days: i64) -> String {
         None => gettext(
             "Every message stays on this computer. A large account takes a lot of disk space and memory, and its older mail downloads in the background.",
         ),
-        Some(_) => gettext("Everything in your inbox stays too, and older mail remains searchable"),
+        Some(_) => gettext("Your whole inbox stays. Older mail stays on the server."),
     }
 }
 
@@ -2179,22 +2184,26 @@ mod tests {
         assert_eq!(MarkRead::from_index(99), MarkRead::Immediately);
         assert_eq!(nearest(&poll_choices(), 45), 0);
         assert_eq!(nearest(&window_choices(), 100), 2);
+        assert_eq!(nearest(&window_choices(), 170), 3);
     }
 
     #[test]
     fn the_window_reaches_two_years_five_years_and_all_mail() {
         let days: Vec<i64> = window_choices().iter().map(|(days, _)| *days).collect();
-        assert_eq!(days, [14, 30, 90, 365, 730, 1825, mailrs_sync::ALL_MAIL]);
-        assert_eq!(window_choices()[6].1, "All mail");
+        assert_eq!(
+            days,
+            [14, 30, 90, 180, 365, 730, 1825, mailrs_sync::ALL_MAIL]
+        );
+        assert_eq!(window_choices()[7].1, "All mail");
     }
 
     #[test]
     fn a_window_value_picks_its_row_and_all_mail_is_furthest() {
         let choices = window_choices();
-        assert_eq!(nearest_window(&choices, 0), 6);
+        assert_eq!(nearest_window(&choices, 0), 7);
         assert_eq!(
             nearest_window(&choices, -1),
-            6,
+            7,
             "any count below one day is all mail"
         );
         assert_eq!(
@@ -2202,8 +2211,8 @@ mod tests {
             0,
             "five days is near two weeks, not all mail"
         );
-        assert_eq!(nearest_window(&choices, 800), 4);
-        assert_eq!(nearest_window(&choices, 100_000), 5);
+        assert_eq!(nearest_window(&choices, 800), 5);
+        assert_eq!(nearest_window(&choices, 100_000), 6);
     }
 
     #[test]
@@ -2214,7 +2223,7 @@ mod tests {
         );
         assert_eq!(
             window_note(30),
-            "Everything in your inbox stays too, and older mail remains searchable"
+            "Your whole inbox stays. Older mail stays on the server."
         );
     }
 

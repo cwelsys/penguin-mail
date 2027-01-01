@@ -23,7 +23,7 @@ use mailrs_domain::{
 use mailrs_gmail::{LabelColor, RemoteLabel, SendAs};
 use mailrs_store::servers::{self, Saved, Security, Servers};
 use mailrs_store::services::{FoundService, ServiceKind};
-use mailrs_store::{Db, Result, StoreError, accounts, address_book, invitations};
+use mailrs_store::{Db, Result, StoreError, accounts, address_book, bodies, files, invitations};
 use mailrs_sync::calendar_copy::CalendarCopy;
 use mailrs_sync::fake::{DavKind, FakeDav, FakeGmail, FakeGraph, FakeImap, FakeSmtp, fill_store};
 use mailrs_sync::{
@@ -244,7 +244,76 @@ const CLIENT_WORKSHOP_NOTES: &str = "Agenda:\n1. Where the pilot stands\n2. What
 fn samples() -> Vec<Sample> {
     let mut all = written_samples();
     all.extend(bulk_samples(bulk_wanted()));
+    if std::env::var_os("MAILRS_DEMO_SCAMS").is_some() {
+        all.extend(scam_samples());
+    }
     all
+}
+
+/// One message for each sender warning, with the mail that makes the
+/// people they pose as known. Behind `MAILRS_DEMO_SCAMS`, so the tour and
+/// the tests keep their inbox.
+fn scam_samples() -> Vec<Sample> {
+    let sent = |id, to, minutes_ago| Sample {
+        thread: id,
+        id,
+        to,
+        subject: "Thanks",
+        minutes_ago,
+        labels: &["SENT"],
+        text: "Thanks, that works for me.",
+        ..PLAIN
+    };
+    let inbound = |id, from, subject, minutes_ago, text| Sample {
+        thread: id,
+        id,
+        from,
+        subject,
+        minutes_ago,
+        labels: &["INBOX"],
+        text,
+        ..PLAIN
+    };
+    vec![
+        inbound(
+            "scam-harbor-before",
+            ("Harbor Books", "orders@harborbooks.example"),
+            "Your order",
+            20 * DAY,
+            "Your order is on its way.",
+        ),
+        sent(
+            "scam-harbor-sent",
+            &[("Harbor Books", "orders@harborbooks.example")],
+            19 * DAY,
+        ),
+        sent(
+            "scam-rita-sent",
+            &[("Rita Alves", "rita@example.org")],
+            18 * DAY,
+        ),
+        inbound(
+            "scam-harbor",
+            ("Harbor Books", "orders@harb0rbooks.example"),
+            "Your invoice",
+            1,
+            "Please pay the attached invoice to our new account.",
+        ),
+        inbound(
+            "scam-rita",
+            ("Rita Alves", "rita.alves.office@mailbox.example"),
+            "A quick favor",
+            1,
+            "Are you at your desk? I need something bought today.",
+        ),
+        inbound(
+            "scam-alder",
+            ("Alder Bank", "security@alder-bank.example"),
+            "Your account is locked",
+            1,
+            "Open the link below to unlock your account.",
+        ),
+    ]
 }
 
 /// How many extra threads `MAILRS_DEMO_BULK` asks for: none unless set.
@@ -283,9 +352,7 @@ fn bulk_samples(count: usize) -> Vec<Sample> {
             site = n % 7 + 1,
             queue = 400 - n * 9,
         );
-        let html = format!(
-            "<html><body>{said}<blockquote>{history}</blockquote></body></html>"
-        );
+        let html = format!("<html><body>{said}<blockquote>{history}</blockquote></body></html>");
         history = format!("<p>{} wrote:</p>{said}{history}", who.0);
         samples.push(Sample {
             account: 0,
@@ -311,7 +378,11 @@ fn bulk_samples(count: usize) -> Vec<Sample> {
             to: &[ME],
             subject: leak(format!("Weekly figures, part {n}")),
             minutes_ago: 3 * DAY + i64::try_from(n).unwrap_or(0) * 11,
-            labels: if n % 3 == 0 { &["INBOX", "UNREAD"] } else { &["INBOX"] },
+            labels: if n % 3 == 0 {
+                &["INBOX", "UNREAD"]
+            } else {
+                &["INBOX"]
+            },
             text: leak(format!(
                 "The figures for part {n} are attached below. Nothing changed since last week."
             )),
@@ -921,6 +992,11 @@ fn written_samples() -> Vec<Sample> {
             id: "crit-1",
             from: ("Jonas Weber", "jonas@fernwood.example"),
             to: &[ME],
+            attachments: &[(
+                "Budget 2027.xlsx",
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                88_000,
+            )],
             subject: "Design crit notes",
             minutes_ago: DAY + 6 * HOUR,
             labels: &["INBOX"],
@@ -936,6 +1012,7 @@ fn written_samples() -> Vec<Sample> {
             subject: "Your parcel is out for delivery",
             minutes_ago: 2 * DAY + 2 * HOUR,
             labels: &["INBOX", "CATEGORY_UPDATES"],
+            attachments: &[("Delivery note.pdf", "application/pdf", 96_000)],
             reply_to: &[("Packet Post Support", "support@packetpost.example")],
             text: "Your parcel is out for delivery today between 10:00 and 14:00.",
             html: Some(
@@ -969,6 +1046,11 @@ fn written_samples() -> Vec<Sample> {
             subject: "The recipe you asked for",
             minutes_ago: 4 * DAY + 5 * HOUR,
             labels: &["INBOX"],
+            attachments: &[(
+                "Arroz con pollo.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                41_000,
+            )],
             text: "Here it is, exactly how your grandmother wrote it down:\n\nArroz con pollo\n- 1 whole chicken, in pieces\n- 2 cups rice\n- 1 onion, 1 pepper, 3 cloves garlic\n- a pinch of saffron (don't skip it)\n\nBrown the chicken first. Be patient with it.\n\nCall me on Sunday!\nMamá",
             ..PLAIN
         },
@@ -994,6 +1076,10 @@ fn written_samples() -> Vec<Sample> {
             minutes_ago: 12 * DAY,
             labels: &["Label_travel"],
             text: "Train tickets are booked for everyone. Hotel confirmation to follow.",
+            attachments: &[
+                ("Harvest fair 12.jpg", "image/jpeg", 4_400_000),
+                ("Site photos.zip", "application/zip", 1_800_000),
+            ],
             ..PLAIN
         },
         Sample {
@@ -1420,6 +1506,25 @@ pub async fn seed(db: &Db, now: EpochMillis) -> std::result::Result<DemoMail, Sy
         fill_store(&sync).await?;
         for sample in &mine {
             sync.body(sample.id).await?;
+            // Stored as a photo the app has already drawn would be.
+            for (at, &(filename, ..)) in sample.attachments.iter().enumerate() {
+                let Some(art) = drawn_picture(&format!("{}-att-{at}", sample.id)) else {
+                    continue;
+                };
+                // The fake Gmail numbers files its own way.
+                let message = sample.id;
+                db.write(move |c| {
+                    let body = bodies::peek_body(c, account_id, message)?;
+                    let kept = body.into_iter().flat_map(|body| body.attachments);
+                    for file in kept.filter(|file| file.filename == filename) {
+                        if let Some(id) = file.attachment_id {
+                            files::set_thumb(c, account_id, message, &id, art)?;
+                        }
+                    }
+                    Ok(())
+                })
+                .await?;
+            }
             if let Some(older) = sample.remembered(now) {
                 db.write(move |c| invitations::remember(c, account_id, &older, now))
                     .await?;
@@ -1535,10 +1640,14 @@ async fn mark_some_messages(db: &Db) -> std::result::Result<(), SyncError> {
         spf: Some(true),
         dmarc: None,
     };
+    // DMARC is left out: its failure puts a sender warning on the message.
     let failed = Security {
         spf: Some(false),
-        dmarc: Some(false),
         ..some
+    };
+    let unconfirmed = Security {
+        dmarc: Some(false),
+        ..failed
     };
     let (pass, some, failed) = (pass.to_bits(), some.to_bits(), failed.to_bits());
     db.write(move |c| {
@@ -1551,6 +1660,11 @@ async fn mark_some_messages(db: &Db) -> std::result::Result<(), SyncError> {
                               ELSE messages.protection END \
              FROM ranked WHERE ranked.account_id = messages.account_id AND ranked.id = messages.id",
             rusqlite::params![pass, some, failed],
+        )?;
+        c.execute(
+            "UPDATE messages SET security = CASE id WHEN 'scam-alder' THEN ?1 END, \
+             protection = NULL WHERE id LIKE 'scam-%'",
+            [unconfirmed.to_bits()],
         )?;
         Ok(())
     })
@@ -3639,8 +3753,11 @@ impl SampleAccount {
 /// that do not exist.
 fn stand_in(attachment_id: &str, mime_type: &str, size: i64) -> Vec<u8> {
     if mime_type.starts_with("image/")
-        && let Some(png) = stand_in_picture(attachment_id)
+        && let Some(mut png) = stand_in_picture(attachment_id)
     {
+        // Bytes after the picture's end change nothing on screen and give
+        // the file the size the sample names.
+        png.resize(png.len().max(size as usize), 0);
         return png;
     }
     if mime_type == "message/rfc822" {
@@ -3684,10 +3801,24 @@ fn stand_in_message() -> String {
     .to_string()
 }
 
+/// The drawn scenes behind the demo's photos, small enough to be their
+/// own stored pictures on the All Attachments page.
+fn drawn_picture(attachment_id: &str) -> Option<&'static [u8]> {
+    match attachment_id {
+        "lake-1-att-0" => Some(include_bytes!("../../app/data/demo/sun.png")),
+        "lake-1-att-1" => Some(include_bytes!("../../app/data/demo/lake.png")),
+        "offsite-1-att-0" => Some(include_bytes!("../../app/data/demo/fair.png")),
+        _ => None,
+    }
+}
+
 /// A picture for a demo photo, so the attachment row has something to show
 /// and Quick Look has something to open. Two bands of colour chosen from
 /// the attachment id, which keeps the same file the same colour.
 fn stand_in_picture(attachment_id: &str) -> Option<Vec<u8>> {
+    if let Some(art) = drawn_picture(attachment_id) {
+        return Some(art.to_vec());
+    }
     const WIDTH: usize = 640;
     const HEIGHT: usize = 420;
     let seed = attachment_id.bytes().fold(0u32, |hash, byte| {
@@ -4223,6 +4354,30 @@ mod tests {
         let picture = png(vec![200; 2 * 2 * 3], 2, 2);
         assert!(picture.starts_with(b"\x89PNG\r\n\x1a\n"), "the signature");
         assert!(picture.ends_with(b"IEND\xaeB`\x82"), "the closing chunk");
+    }
+
+    /// A failed DMARC check puts a sender warning on a message, which the
+    /// tour's ordinary mail must not carry.
+    #[tokio::test]
+    async fn no_ordinary_message_fails_the_check_of_its_sender() {
+        let demo = demo().await;
+        let marks: Vec<u8> = demo
+            .db
+            .read(|c| {
+                let mut found =
+                    c.prepare("SELECT security FROM messages WHERE security IS NOT NULL")?;
+                let rows = found.query_map([], |row| row.get(0))?;
+                Ok(rows.collect::<Result<_, _>>()?)
+            })
+            .await
+            .unwrap();
+        let marks = || {
+            marks
+                .iter()
+                .map(|bits| mailrs_domain::security::Security::from_bits(*bits))
+        };
+        assert!(marks().any(|mark| mark.spf == Some(false)));
+        assert!(marks().all(|mark| mark.dmarc != Some(false)));
     }
 
     #[tokio::test]

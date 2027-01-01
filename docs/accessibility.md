@@ -90,6 +90,8 @@ absent from To/Cc. These are transport header values, not verified identities.
 
 Hovering over a web or email link, or focusing it with Tab, shows its destination at the bottom-right of the reading pane. The preview is a status region for screen readers. It names the destination site before the full address and explains any signs of deception. A message with such links also has a warning above its body, outside the sender's styles. These local checks compare displayed addresses with destinations and look for disguised hosts and hidden characters. They make no network requests and do not certify that a site is safe.
 
+A message whose sender is probably not who they seem has a warning above its body, before any note about its links. It is a note with a title and one sentence naming both addresses, and the letters that differ in a lookalike address are marked. Move to Junk and I Know This Address are links with the button role, reached with Tab and pressed with Enter. After I Know This Address, a status line with Undo takes the place of the warning. Focus moves to Undo, and after Undo back to I Know This Address.
+
 `client/src/render.rs` writes the page the WebView shows, so the message
 gets HTML accessibility: the subject is the page's only `h1` and each
 sender is a heading under it, the details panel is a real `<details>`,
@@ -288,6 +290,14 @@ it a quarter hour earlier or later, and Shift+Alt+Up and Shift+Alt+Down
 shorten or lengthen it by the same step. A card that offers this says so
 in the line read after its name.
 
+## All Attachments
+
+The Attachments line in the sidebar opens a page of files. Tab reaches the
+search field, the kind chips and the files; the arrows move between files,
+and Enter opens one. A file is announced as its name, sender, date and
+size. While the page is up, the keys that act on mail do nothing, since the
+list and conversation they would act on are hidden.
+
 ## Checking it
 
 ```
@@ -308,7 +318,7 @@ Month and the list a narrow window shows, opens an invitation's popover in Week 
 included, opens the New Event button and the editor it shows, expands
 its More section, walks it, then opens the Repeats row's Custom Repeat
 page and walks that too before closing the editor, and reports the
-calendar's own line of controls apart from the mail walk's. `--here`
+calendar's own line of controls apart from the mail walk's. It opens All Attachments and a file's dialog as well. `--here`
 reads the copy already on your screen instead, which is how to check a
 dialog or the composer: open it, then run the script.
 

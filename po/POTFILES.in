@@ -39,6 +39,7 @@ client/src/core/goa.rs
 client/src/event_reminders/notice.rs
 app/src/ui/certificate.rs
 client/src/format.rs
+client/src/files.rs
 client/src/gmail_password.rs
 client/src/goa_notice.rs
 app/src/keyring_plug.rs
@@ -50,6 +51,7 @@ client/src/notify.rs
 client/src/offered.rs
 client/src/open_thread/run/receipt.rs
 client/src/open_thread/run/translation.rs
+client/src/open_thread/run/warnings.rs
 client/src/own_project.rs
 client/src/packaging.rs
 client/src/permission.rs
@@ -59,6 +61,7 @@ client/src/protection.rs
 client/src/render.rs
 client/src/render/cards.rs
 client/src/render/receipt.rs
+client/src/render/sender.rs
 client/src/richtext/choices.rs
 client/src/route_choice.rs
 client/src/rules.rs
@@ -118,6 +121,8 @@ client/src/message_actions/form.rs
 client/src/message_actions/hand.rs
 client/src/message_actions/new_mail.rs
 app/src/ui/find.rs
+app/src/ui/files/dialog.rs
+app/src/ui/files/mod.rs
 app/src/ui/gmail_password_page.rs
 app/src/ui/goa_page.rs
 app/src/ui/hide_my_email.rs
@@ -138,6 +143,8 @@ app/src/ui/preferences/accounts.rs
 app/src/ui/preferences/google_route.rs
 app/src/ui/preferences/destinations.rs
 app/src/ui/preferences/keyboard.rs
+app/src/ui/preferences/privacy.rs
+app/src/ui/preferences/storage.rs
 app/src/ui/sender_prefs.rs
 app/src/ui/sender_prefs/signature.rs
 app/src/ui/queued.rs
@@ -179,6 +186,7 @@ app/src/ui/window/customize_mailboxes.rs
 app/src/ui/window/detached.rs
 app/src/ui/window/export.rs
 app/src/ui/window/followup.rs
+app/src/ui/window/files.rs
 app/src/ui/window/images.rs
 app/src/ui/window/in_flight.rs
 app/src/ui/window/invitation.rs
@@ -238,6 +246,7 @@ sync/src/shared_mailbox.rs
 sync/src/sign_in/browser.rs
 sync/src/sign_in/goa_link.rs
 sync/src/sign_in/own_client.rs
+sync/src/sign_in/own_microsoft_client.rs
 sync/src/triage.rs
 # the template from the crate roots and warns when this list has drifted
 sync/src/rules/forward.rs
@@ -375,9 +384,11 @@ client/src/preferences/ai/skills.rs
 client/src/preferences/ai/web.rs
 client/src/preferences/ai.rs
 client/src/preferences/pane.rs
+client/src/preferences/privacy.rs
 client/src/preferences/protection.rs
 client/src/preferences/search.rs
 client/src/preferences/space.rs
+client/src/preferences/storage.rs
 client/src/preferences/typed_servers.rs
 client/src/press.rs
 client/src/empty_folder.rs

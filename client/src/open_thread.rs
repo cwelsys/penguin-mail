@@ -29,6 +29,7 @@ pub mod run;
 pub mod scripts;
 pub mod source;
 pub mod translation_card;
+mod warnings;
 
 use crate::inline::InlineImage;
 pub use loose::{Loose, Origin, Parsed};
@@ -245,6 +246,8 @@ pub struct OpenThread {
     /// never asks again, and so the card survives the body being replaced
     /// by the one that was inside the encryption.
     pub marks: HashMap<String, Mark>,
+    /// Set by a front end that reads none of the sender warning's links.
+    pub bare_warnings: bool,
     /// The protected messages an engine run has claimed. Either engine may
     /// hold a pinentry in front of the person for as long as they take,
     /// and asking about one message twice would put up two of them.
@@ -293,6 +296,11 @@ pub struct OpenThread {
     /// mail, by message id: true for one that answers a message there.
     /// Only those draw as a line.
     reports: HashMap<String, bool>,
+    /// The sender warnings, by message id.
+    warnings: HashMap<String, crate::sender_warning::Warned>,
+    /// Addresses, in lower case, the reader said they know while this
+    /// thread was open.
+    said_known: HashSet<String>,
     /// The cleaned HTML of each body the page draws, by message id.
     cleaned: HashMap<String, page::Cleaned>,
     /// How much of the sender's design the page draws.
@@ -354,6 +362,7 @@ impl OpenThread {
             checked_senders: HashSet::new(),
             unsubscribed: false,
             marks: HashMap::new(),
+            bare_warnings: false,
             asked: HashSet::new(),
             engine_turn: Rc::default(),
             inline_asked: RefCell::default(),
@@ -369,6 +378,8 @@ impl OpenThread {
             cards: None,
             receipts_answered: HashSet::new(),
             reports: HashMap::new(),
+            warnings: HashMap::new(),
+            said_known: HashSet::new(),
             cleaned: HashMap::new(),
             drawing: Default::default(),
             drawn: page::Drawn::default(),
@@ -624,6 +635,36 @@ impl OpenThread {
         }
     }
 
+    /// The messages with web pictures: those on the page open with them
+    /// held back, and those allowed to load them. `None` for a message
+    /// that is in no mailbox, which the Privacy page does not count.
+    pub fn pictures_seen(&self) -> Option<(Vec<String>, Vec<String>)> {
+        if self.is_loose() || mailrs_sync::outbox_id(&self.thread_id).is_some() {
+            return None;
+        }
+        let remote = self
+            .messages
+            .iter()
+            .filter(|meta| self.loads_from_web(&meta.id));
+        if self.images_allowed {
+            // A folded one loads them too once its body is on the page.
+            return Some((Vec::new(), remote.map(|meta| meta.id.clone()).collect()));
+        }
+        let held = remote
+            .filter(|meta| self.expanded.contains(&meta.id))
+            // The person's own mail tells no sender anything.
+            .filter(|meta| {
+                !meta.from.as_ref().is_some_and(|from| {
+                    self.me
+                        .iter()
+                        .any(|me| me.eq_ignore_ascii_case(&from.email))
+                })
+            })
+            .map(|meta| meta.id.clone())
+            .collect();
+        Some((held, Vec::new()))
+    }
+
     /// Whether a reply can quote the message it answers: that message's
     /// body has arrived, or failed for good.
     pub fn quotable(&self) -> bool {
@@ -705,7 +746,7 @@ impl OpenThread {
             .iter()
             .filter(|m| match self.bodies.get(&m.id) {
                 None => true,
-                Some(Ok(body)) => !body.provenance.outer_headers_read(),
+                Some(Ok(body)) => body.provenance.wants_refresh(),
                 Some(Err(_)) => false,
             })
             .map(|m| m.id.clone())
@@ -777,7 +818,9 @@ impl OpenThread {
                 if let Ok(fresh) = body
                     && fresh.provenance.outer_headers_read()
                     && (current.provenance.delivered_to != fresh.provenance.delivered_to
-                        || current.provenance.reply_to != fresh.provenance.reply_to)
+                        || current.provenance.reply_to != fresh.provenance.reply_to
+                        || current.provenance.list != fresh.provenance.list
+                        || current.provenance.forwarded != fresh.provenance.forwarded)
                 {
                     Arc::make_mut(current)
                         .provenance
@@ -1076,6 +1119,8 @@ mod tests {
             thread_id: "t1".to_string(),
             subject: "Lunch".to_string(),
             messages,
+            warnings: HashMap::new(),
+            said_known: HashSet::new(),
             bodies: HashMap::new(),
             expanded: HashSet::new(),
             images_allowed: false,
@@ -1092,6 +1137,7 @@ mod tests {
             checked_senders: HashSet::new(),
             unsubscribed: false,
             marks: HashMap::new(),
+            bare_warnings: false,
             asked: HashSet::new(),
             engine_turn: Default::default(),
             inline_asked: RefCell::default(),
@@ -1228,6 +1274,43 @@ mod tests {
             cut: false,
             shown: true,
         }
+    }
+
+    #[test]
+    fn a_failed_check_kept_from_before_lists_were_noted_is_asked_for_again() {
+        use mailrs_domain::{Authentication, Provenance};
+        let kept = |dmarc| {
+            std::sync::Arc::new(MessageBody {
+                provenance: Provenance {
+                    delivered_to: Some(Vec::new()),
+                    reply_to: Some(Vec::new()),
+                    authentication: Some(Authentication {
+                        dmarc,
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+                ..Default::default()
+            })
+        };
+        let mut open = thread(vec![message("m1", false), message("m2", false)]);
+        open.bodies.insert("m1".into(), Ok(kept(Some(false))));
+        open.bodies.insert("m2".into(), Ok(kept(Some(true))));
+        assert_eq!(open.missing_bodies(), ["m1"]);
+
+        // The engine has read the message, and the refresh still says it
+        // came through a list.
+        open.take_engine_answer("m1".into(), engine_read("Ada signed this.", false));
+        let mut fresh = (*kept(Some(false))).clone();
+        fresh.provenance.list = Some(true);
+        fresh.provenance.forwarded = Some(false);
+        open.take_bodies(
+            vec![("m1".into(), Ok(std::sync::Arc::new(fresh)))],
+            HashMap::new(),
+        );
+        let now = open.bodies["m1"].as_ref().unwrap();
+        assert_eq!(now.provenance.list, Some(true));
+        assert_eq!(now.text.as_deref(), Some("Ada signed this."));
     }
 
     #[test]

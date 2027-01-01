@@ -227,7 +227,7 @@ msgid "penguin-mail: unknown option {option}"
 msgstr "penguin-mail: 不明なオプション {option}"
 
 #: app/src/main.rs:318 app/src/main.rs:590 app/src/ui/about.rs:125
-#: app/src/ui/lock_window.rs:136 app/src/ui/window.rs:989
+#: app/src/ui/lock_window.rs:136 app/src/ui/window.rs:1022
 msgid "Penguin Mail"
 msgstr "Penguin Mail"
 
@@ -271,7 +271,7 @@ msgstr ""
 msgid "Credits"
 msgstr "クレジット"
 
-#: app/src/ui/about.rs:195 app/src/ui/preferences.rs:1372
+#: app/src/ui/about.rs:195 app/src/ui/preferences.rs:1257
 msgid "Check for Updates"
 msgstr "更新を確認"
 
@@ -279,13 +279,13 @@ msgstr "更新を確認"
 msgid "Icon sets and their licenses"
 msgstr "アイコンセットとそのライセンス"
 
-#: app/src/ui/about.rs:287 app/src/ui/window.rs:4131
+#: app/src/ui/about.rs:287 app/src/ui/window.rs:4191
 msgid "About Penguin Mail"
 msgstr "Penguin Mail について"
 
 #: app/src/ui/add_account.rs:543 app/src/ui/notices.rs:117
 #: app/src/ui/sandbox_setup.rs:129 app/src/ui/sandbox_setup.rs:136
-#: app/src/ui/window.rs:976
+#: app/src/ui/window.rs:1009
 msgid "Copy Command"
 msgstr "コマンドをコピー"
 
@@ -313,8 +313,8 @@ msgstr "メールアドレス"
 msgid "Use This Address"
 msgstr "このアドレスを使う"
 
-#: app/src/ui/add_account.rs:800 app/src/ui/lock_prefs.rs:417
-#: app/src/ui/lock_prefs.rs:430 app/src/ui/lock_window.rs:81
+#: app/src/ui/add_account.rs:800 app/src/ui/lock_prefs.rs:412
+#: app/src/ui/lock_prefs.rs:425 app/src/ui/lock_window.rs:81
 msgid "Continue"
 msgstr "続行"
 
@@ -381,7 +381,8 @@ msgstr "再試行"
 #: app/src/ui/contacts/editor.rs:523 app/src/ui/contacts/mod.rs:1087
 #: app/src/ui/contacts/person.rs:562 app/src/ui/contacts/person.rs:733
 #: app/src/ui/message_actions.rs:362 app/src/ui/preferences/keyboard.rs:166
-#: app/src/ui/rules.rs:701 app/src/ui/rules.rs:909 app/src/ui/rules/run.rs:118
+#: app/src/ui/preferences/storage.rs:429 app/src/ui/rules.rs:701
+#: app/src/ui/rules.rs:909 app/src/ui/rules/run.rs:118
 #: app/src/ui/sender_prefs.rs:187 app/src/ui/sender_prefs/signature.rs:77
 #: app/src/ui/smart_editor.rs:323 app/src/ui/switch_jmap.rs:174
 #: app/src/ui/switch_jmap.rs:225 app/src/ui/tasks/make.rs:100
@@ -389,7 +390,7 @@ msgstr "再試行"
 #: app/src/ui/unsubscribe.rs:113 app/src/ui/vacation.rs:46
 #: app/src/ui/when.rs:52 app/src/ui/window/arrange.rs:173
 #: app/src/ui/window/cards.rs:315 app/src/ui/window/images.rs:60
-#: app/src/ui/window/images.rs:119 app/src/ui/window/organize.rs:79
+#: app/src/ui/window/images.rs:120 app/src/ui/window/organize.rs:79
 #: app/src/ui/window/organize.rs:128 app/src/ui/window/smart_trash.rs:61
 msgid "Cancel"
 msgstr "キャンセル"
@@ -410,7 +411,7 @@ msgstr "名前"
 #: app/src/ui/add_account.rs:1138 app/src/ui/add_account.rs:1140
 #: app/src/ui/add_account.rs:1855 app/src/ui/add_account.rs:1857
 #: app/src/ui/add_account.rs:1923 app/src/ui/add_account.rs:1925
-#: app/src/ui/lock_prefs.rs:32 app/src/ui/lock_prefs.rs:381
+#: app/src/ui/lock_prefs.rs:32 app/src/ui/lock_prefs.rs:376
 #: app/src/ui/lock_window.rs:253
 msgid "Password"
 msgstr "パスワード"
@@ -556,7 +557,7 @@ msgid "Penguin Mail keeps every message it downloads on this computer."
 msgstr "ダウンロードしたすべてのメッセージをこのコンピューターに保存します。"
 
 #: app/src/ui/add_account.rs:1626 app/src/ui/add_account.rs:1627
-#: app/src/ui/preferences.rs:1600
+#: app/src/ui/preferences.rs:1485
 msgid "Days"
 msgstr "日数"
 
@@ -683,7 +684,7 @@ msgstr "ログインできませんでした"
 msgid "Sign In Again"
 msgstr "再ログイン"
 
-#: app/src/ui/add_account.rs:4300 app/src/ui/window/shortcuts.rs:444
+#: app/src/ui/add_account.rs:4300 app/src/ui/window/shortcuts.rs:447
 msgid "Link copied"
 msgstr "リンクをコピーしました"
 
@@ -720,13 +721,13 @@ msgstr ""
 msgid "Choose a Model"
 msgstr "モデルを選択"
 
-#: app/src/ui/assistant.rs:117 app/src/ui/window.rs:4275
-#: app/src/ui/window.rs:4276
+#: app/src/ui/assistant.rs:117 app/src/ui/window.rs:4336
+#: app/src/ui/window.rs:4337
 msgid "Detach"
 msgstr "切り離す"
 
 #: app/src/ui/assistant.rs:118 app/src/ui/key_import.rs:184
-#: app/src/ui/key_import.rs:188 app/src/ui/window.rs:5393
+#: app/src/ui/key_import.rs:188 app/src/ui/window.rs:5455
 #: app/src/ui/window/cards.rs:398
 msgid "Close"
 msgstr "閉じる"
@@ -742,7 +743,6 @@ msgid "Send"
 msgstr "送信"
 
 #: app/src/ui/assistant.rs:180 app/src/ui/assistant.rs:182
-#: app/src/ui/assistant/files.rs:35
 msgid "Attach"
 msgstr "添付"
 
@@ -808,11 +808,6 @@ msgstr "設定で管理"
 msgid "Current model"
 msgstr "現在のモデル"
 
-#: app/src/ui/assistant/files.rs:70 app/src/ui/calendar/editor.rs:1845
-#: app/src/ui/composer/mod.rs:2823
-msgid "Remove {file}"
-msgstr "{file} を削除"
-
 #: app/src/ui/assistant_mcp_prefs.rs:29
 msgid "MCP Servers"
 msgstr "MCP サーバー"
@@ -856,8 +851,8 @@ msgstr "{server} を編集"
 #: app/src/ui/assistant_mcp_prefs.rs:138 app/src/ui/calendar/editor.rs:1840
 #: app/src/ui/composer/mod.rs:2819 app/src/ui/composer/recipients.rs:553
 #: app/src/ui/contacts/editor.rs:704 app/src/ui/message_actions.rs:173
-#: app/src/ui/sender_prefs.rs:192 app/src/ui/window.rs:3792
-#: app/src/ui/window.rs:3801
+#: app/src/ui/sender_prefs.rs:192 app/src/ui/window.rs:3852
+#: app/src/ui/window.rs:3861
 msgid "Remove"
 msgstr "削除"
 
@@ -915,7 +910,7 @@ msgstr "Bearer トークン（任意）"
 msgid "Test the Server"
 msgstr "サーバーをテスト"
 
-#: app/src/ui/assistant_mcp_prefs.rs:270 app/src/ui/assistant_prefs.rs:600
+#: app/src/ui/assistant_mcp_prefs.rs:270 app/src/ui/assistant_prefs.rs:601
 #: app/src/ui/assistant_web_prefs.rs:70
 msgid "Test"
 msgstr "テスト"
@@ -1076,39 +1071,39 @@ msgstr "snap で Claude Code をセットアップ"
 msgid "Open Guide"
 msgstr "ガイドを開く"
 
-#: app/src/ui/assistant_prefs.rs:237 app/src/ui/assistant_prefs.rs:322
+#: app/src/ui/assistant_prefs.rs:238 app/src/ui/assistant_prefs.rs:323
 msgid "Removed the key"
 msgstr "キーを削除しました"
 
-#: app/src/ui/assistant_prefs.rs:239 app/src/ui/assistant_prefs.rs:324
+#: app/src/ui/assistant_prefs.rs:240 app/src/ui/assistant_prefs.rs:325
 msgid "Saved in the keyring"
 msgstr "キーリングに保存しました"
 
-#: app/src/ui/assistant_prefs.rs:246 app/src/ui/assistant_prefs.rs:554
+#: app/src/ui/assistant_prefs.rs:247 app/src/ui/assistant_prefs.rs:555
 msgid "Key saved in the keyring"
 msgstr "キーをキーリングに保存しました"
 
-#: app/src/ui/assistant_prefs.rs:248 app/src/ui/assistant_prefs.rs:561
+#: app/src/ui/assistant_prefs.rs:249 app/src/ui/assistant_prefs.rs:562
 msgid "No key saved"
 msgstr "保存済みのキーなし"
 
-#: app/src/ui/assistant_prefs.rs:262
+#: app/src/ui/assistant_prefs.rs:263
 msgid "Anthropic API Key (Saved)"
 msgstr "Anthropic API キー（保存済み）"
 
-#: app/src/ui/assistant_prefs.rs:266
+#: app/src/ui/assistant_prefs.rs:267
 msgid "Used For"
 msgstr "用途"
 
-#: app/src/ui/assistant_prefs.rs:268
+#: app/src/ui/assistant_prefs.rs:269
 msgid "Each feature sends what it reads to the model chosen for it."
 msgstr "各機能は、読み取った内容をその機能用に選んだモデルに送信します。"
 
-#: app/src/ui/assistant_prefs.rs:341
+#: app/src/ui/assistant_prefs.rs:342
 msgid "Reasoning"
 msgstr "推論"
 
-#: app/src/ui/assistant_prefs.rs:343
+#: app/src/ui/assistant_prefs.rs:344
 msgid ""
 "Ask supported models to think before answering. Turning this off can make "
 "replies faster. With it on, Claude Code thinks as its own settings say. The "
@@ -1118,36 +1113,36 @@ msgstr ""
 "とがあります。オンのとき、Claude Code は自身の設定どおりに考えます。ほかの"
 "コーディングツールは常に独自の設定を使います。"
 
-#: app/src/ui/assistant_prefs.rs:350
+#: app/src/ui/assistant_prefs.rs:351
 msgid "Assistant Chats"
 msgstr "アシスタントとのチャット"
 
-#: app/src/ui/assistant_prefs.rs:355
+#: app/src/ui/assistant_prefs.rs:356
 msgid "Email Translations"
 msgstr "メールの翻訳"
 
-#: app/src/ui/assistant_prefs.rs:360
+#: app/src/ui/assistant_prefs.rs:361
 msgid "Reading Bookings"
 msgstr "予約の読み取り"
 
-#: app/src/ui/assistant_prefs.rs:377 app/src/ui/conversation.rs:698
+#: app/src/ui/assistant_prefs.rs:378 app/src/ui/conversation.rs:707
 #: app/src/ui/window/detached.rs:73
 msgid "Conversation"
 msgstr "会話"
 
-#: app/src/ui/assistant_prefs.rs:380
+#: app/src/ui/assistant_prefs.rs:381
 msgid "Show Details Expanded"
 msgstr "詳細を展開して表示"
 
-#: app/src/ui/assistant_prefs.rs:382
+#: app/src/ui/assistant_prefs.rs:383
 msgid "Open the model's thinking and each tool it runs as they appear"
 msgstr "モデルの思考とツールの実行を、表示されるたびに展開します"
 
-#: app/src/ui/assistant_prefs.rs:397 app/src/ui/assistant_prefs.rs:403
+#: app/src/ui/assistant_prefs.rs:398 app/src/ui/assistant_prefs.rs:404
 msgid "Model Requests per Answer"
 msgstr "回答ごとのモデルリクエスト数"
 
-#: app/src/ui/assistant_prefs.rs:399
+#: app/src/ui/assistant_prefs.rs:400
 msgid ""
 "How many times a turn may ask the model before the assistant gives up. Each "
 "tool it runs costs one."
@@ -1155,111 +1150,111 @@ msgstr ""
 "アシスタントが中止するまでに、1ターンでモデルに問い合わせることができる回数で"
 "す。ツールの実行ごとに1回と数えます。"
 
-#: app/src/ui/assistant_prefs.rs:488
+#: app/src/ui/assistant_prefs.rs:489
 msgid "Always Allowed"
 msgstr "常に許可"
 
-#: app/src/ui/assistant_prefs.rs:490
+#: app/src/ui/assistant_prefs.rs:491
 msgid ""
 "Tools from outside sources that run without asking. Remove one to be asked "
 "again next time."
 msgstr "確認せずに実行する外部のツールです。削除すると次回から再び確認します。"
 
-#: app/src/ui/assistant_prefs.rs:506
+#: app/src/ui/assistant_prefs.rs:507
 msgid "Ask Again"
 msgstr "再び確認"
 
-#: app/src/ui/assistant_prefs.rs:510
+#: app/src/ui/assistant_prefs.rs:511
 msgid "Ask again before {tool}"
 msgstr "{tool} の前に再び確認"
 
-#: app/src/ui/assistant_prefs.rs:532
+#: app/src/ui/assistant_prefs.rs:533
 msgid "Not found. Install {tool} and sign in by running {command}."
 msgstr ""
 "見つかりません。{tool} をインストールし、{command} を実行してサインインしてく"
 "ださい。"
 
-#: app/src/ui/assistant_prefs.rs:537
+#: app/src/ui/assistant_prefs.rs:538
 msgid "Uses your {tool} login through {path}"
 msgstr "{path} を通じて {tool} のログインを使用します"
 
-#: app/src/ui/assistant_prefs.rs:557
+#: app/src/ui/assistant_prefs.rs:558
 msgid "Using the key in {variable}"
 msgstr "{variable} のキーを使用しています"
 
-#: app/src/ui/assistant_prefs.rs:568
+#: app/src/ui/assistant_prefs.rs:569
 msgid "{provider} API Key"
 msgstr "{provider} API キー"
 
-#: app/src/ui/assistant_prefs.rs:573
+#: app/src/ui/assistant_prefs.rs:574
 msgid "{provider} API Key (Saved)"
 msgstr "{provider} API キー（保存済み）"
 
-#: app/src/ui/assistant_prefs.rs:604
+#: app/src/ui/assistant_prefs.rs:605
 msgid "Test the Connection"
 msgstr "接続をテスト"
 
-#: app/src/ui/assistant_prefs.rs:631
+#: app/src/ui/assistant_prefs.rs:634
 msgid "No answer: {reason}"
 msgstr "応答なし: {reason}"
 
-#: app/src/ui/assistant_prefs.rs:683
+#: app/src/ui/assistant_prefs.rs:689
 msgid "Connection"
 msgstr "接続"
 
-#: app/src/ui/assistant_prefs.rs:796
+#: app/src/ui/assistant_prefs.rs:822
 msgid "Claude Code's own default"
 msgstr "Claude Code 自身の既定値"
 
-#: app/src/ui/assistant_prefs.rs:799
+#: app/src/ui/assistant_prefs.rs:825
 msgid "{tool}'s own default"
 msgstr "{tool} 自身の既定値"
 
-#: app/src/ui/assistant_prefs.rs:811
+#: app/src/ui/assistant_prefs.rs:837
 msgid "Model"
 msgstr "モデル"
 
-#: app/src/ui/assistant_prefs.rs:830 app/src/ui/assistant_prefs.rs:834
+#: app/src/ui/assistant_prefs.rs:856 app/src/ui/assistant_prefs.rs:860
 msgid "Models You Can Use"
 msgstr "使用できるモデル"
 
-#: app/src/ui/assistant_prefs.rs:855
+#: app/src/ui/assistant_prefs.rs:881
 msgid "Search models"
 msgstr "モデルを検索"
 
-#: app/src/ui/assistant_prefs.rs:872
+#: app/src/ui/assistant_prefs.rs:898
 msgid "Asking for the model list…"
 msgstr "モデル一覧を取得中…"
 
-#: app/src/ui/assistant_prefs.rs:988
+#: app/src/ui/assistant_prefs.rs:1017
 msgid "This provider lists no models. Type a name in the field instead."
 msgstr ""
 "このプロバイダーはモデルを一覧表示しません。代わりに名前を入力してください。"
 
-#: app/src/ui/assistant_prefs.rs:1023
+#: app/src/ui/assistant_prefs.rs:1052
 msgid "alias"
 msgstr "エイリアス"
 
-#: app/src/ui/assistant_prefs.rs:1054
+#: app/src/ui/assistant_prefs.rs:1083
 msgid "Found on This Computer"
 msgstr "このコンピューターで検出"
 
-#: app/src/ui/assistant_prefs.rs:1058
+#: app/src/ui/assistant_prefs.rs:1087
 msgid "Looking for local servers, coding-agent tools, and API keys…"
 msgstr ""
 "ローカルサーバー、コーディングエージェントのツール、API キーを探しています…"
 
-#: app/src/ui/assistant_prefs.rs:1075
+#: app/src/ui/assistant_prefs.rs:1104
 msgid "Nothing found"
 msgstr "見つかりません"
 
-#: app/src/ui/assistant_prefs.rs:1078
+#: app/src/ui/assistant_prefs.rs:1107
 msgid "Start a local model server or open Claude Subscription for snap setup."
 msgstr ""
 "ローカルモデルサーバーを起動するか、「Claude サブスクリプション」を開いて "
 "snap で設定してください。"
 
-#: app/src/ui/assistant_prefs.rs:1082
+#: app/src/ui/assistant_prefs.rs:1111
 msgid ""
 "Start LM Studio's server or Ollama, install Claude Code, Grok, Copilot, or "
 "OpenCode, or set an API key variable such as OPENAI_API_KEY, then open "
@@ -1269,23 +1264,23 @@ msgstr ""
 "OpenCode をインストールする、または OPENAI_API_KEY などの API キー変数を設定"
 "してから、設定をもう一度開いてください。"
 
-#: app/src/ui/assistant_prefs.rs:1095
+#: app/src/ui/assistant_prefs.rs:1124
 msgid ""
 "Not signed in. Run {command} in a terminal, then open Preferences again."
 msgstr ""
 "サインインしていません。ターミナルで {command} を実行してから、設定をもう一度"
 "開いてください。"
 
-#: app/src/ui/assistant_prefs.rs:1102
+#: app/src/ui/assistant_prefs.rs:1131
 msgid "{model} and {count} more"
 msgid_plural "{model} and {count} more"
 msgstr[0] "{model} と他 {count} 件"
 
-#: app/src/ui/assistant_prefs.rs:1114
+#: app/src/ui/assistant_prefs.rs:1143
 msgid "Use"
 msgstr "使う"
 
-#: app/src/ui/assistant_prefs.rs:1119
+#: app/src/ui/assistant_prefs.rs:1148
 msgid "Use {provider}"
 msgstr "{provider} を使う"
 
@@ -1309,7 +1304,7 @@ msgstr ""
 "鍵、ホームフォルダーにアクセスできないサンドボックスで実行し、コマンドごとに"
 "確認します。"
 
-#: app/src/ui/assistant_skills_prefs.rs:34 app/src/ui/preferences.rs:719
+#: app/src/ui/assistant_skills_prefs.rs:34 app/src/ui/preferences.rs:678
 msgid "Not Available"
 msgstr "利用できません"
 
@@ -1498,11 +1493,11 @@ msgstr "終了日"
 msgid "End time"
 msgstr "終了時刻"
 
-#: app/src/ui/calendar/editor.rs:772 app/src/ui/preferences.rs:1552
+#: app/src/ui/calendar/editor.rs:772 app/src/ui/preferences.rs:1437
 msgid "Starts"
 msgstr "開始"
 
-#: app/src/ui/calendar/editor.rs:777 app/src/ui/preferences.rs:1554
+#: app/src/ui/calendar/editor.rs:777 app/src/ui/preferences.rs:1439
 msgid "Ends"
 msgstr "終了"
 
@@ -1558,7 +1553,7 @@ msgstr "繰り返す回数"
 
 #: app/src/ui/calendar/editor.rs:1233 app/src/ui/calendar/editor.rs:1319
 #: app/src/ui/contacts_prefs.rs:31 app/src/ui/contacts_prefs.rs:313
-#: app/src/ui/preferences/google_route.rs:228 app/src/ui/sidebar.rs:476
+#: app/src/ui/preferences/google_route.rs:228 app/src/ui/sidebar.rs:479
 msgid "Calendar"
 msgstr "カレンダー"
 
@@ -1618,7 +1613,8 @@ msgstr "リマインダーを削除"
 msgid "Notes"
 msgstr "メモ"
 
-#: app/src/ui/calendar/editor.rs:1739
+#: app/src/ui/calendar/editor.rs:1739 app/src/ui/files/mod.rs:147
+#: app/src/ui/sidebar.rs:2197 app/src/ui/sidebar.rs:2204
 msgid "Attachments"
 msgstr "添付ファイル"
 
@@ -1637,6 +1633,10 @@ msgstr "ゲストと共有"
 #: app/src/ui/calendar/editor.rs:1823
 msgid "Share {file} with the guests"
 msgstr "{file} をゲストと共有"
+
+#: app/src/ui/calendar/editor.rs:1845 app/src/ui/composer/mod.rs:2823
+msgid "Remove {file}"
+msgstr "{file} を削除"
 
 #: app/src/ui/calendar/editor.rs:1882
 msgid "Cancel Upload"
@@ -1690,8 +1690,8 @@ msgid "Only people who can change this calendar see the details"
 msgstr "このカレンダーを変更できる人だけが詳細を表示できます"
 
 #: app/src/ui/calendar/editor.rs:2125 app/src/ui/calendar/manage.rs:335
-#: app/src/ui/calendar/sidebar.rs:1269 app/src/ui/sidebar.rs:2755
-#: app/src/ui/sidebar.rs:3139 app/src/ui/tasks/menus.rs:201
+#: app/src/ui/calendar/sidebar.rs:1269 app/src/ui/sidebar.rs:2828
+#: app/src/ui/sidebar.rs:3212 app/src/ui/tasks/menus.rs:201
 #: app/src/ui/tasks/side.rs:175
 msgid "Color"
 msgstr "色"
@@ -1802,7 +1802,7 @@ msgid "Show Calendars"
 msgstr "カレンダーを表示"
 
 #: app/src/ui/calendar/mod.rs:459 app/src/ui/calendar/mod.rs:463
-#: app/src/ui/conversation.rs:562 app/src/ui/conversation.rs:566
+#: app/src/ui/conversation.rs:571 app/src/ui/conversation.rs:575
 msgid "Assistant (Ctrl+J)"
 msgstr "アシスタント（Ctrl+J）"
 
@@ -1832,20 +1832,20 @@ msgid "All-day"
 msgstr "終日"
 
 #: app/src/ui/calendar/mod.rs:2137 app/src/ui/calendar/mod.rs:3481
-#: app/src/ui/preferences.rs:1608
+#: app/src/ui/preferences.rs:1493
 msgid "%a"
 msgstr "%a"
 
 #: app/src/ui/calendar/mod.rs:2618 app/src/ui/composer/mod.rs:1710
 #: app/src/ui/rules/run.rs:280 app/src/ui/theme_gallery.rs:465
 #: app/src/ui/undo_lane.rs:31 app/src/ui/undo_lane.rs:69
-#: app/src/ui/window.rs:4674 app/src/ui/window/cards.rs:132
+#: app/src/ui/window.rs:4735 app/src/ui/window/cards.rs:132
 #: app/src/ui/window/in_flight.rs:80 app/src/ui/window/scheduled.rs:99
 msgid "Undo"
 msgstr "元に戻す"
 
 #: app/src/ui/calendar/popover.rs:192 app/src/ui/calendar/popover.rs:194
-#: app/src/ui/contacts/person.rs:588 app/src/ui/conversation.rs:574
+#: app/src/ui/contacts/person.rs:588 app/src/ui/conversation.rs:583
 #: app/src/ui/hide_my_email.rs:514 app/src/ui/hide_my_email.rs:544
 #: app/src/ui/queued.rs:58 app/src/ui/tasks/side.rs:179
 #: app/src/ui/templates.rs:136 app/src/ui/window/arrange.rs:135
@@ -1942,8 +1942,8 @@ msgid "Birthdays"
 msgstr "誕生日"
 
 #: app/src/ui/calendar/sidebar.rs:336 app/src/ui/calendar/sidebar.rs:340
-#: app/src/ui/calendar/task_lane.rs:39 app/src/ui/sidebar.rs:482
-#: app/src/ui/sidebar.rs:1016 app/src/ui/tasks/make.rs:85
+#: app/src/ui/calendar/task_lane.rs:39 app/src/ui/sidebar.rs:485
+#: app/src/ui/sidebar.rs:1029 app/src/ui/tasks/make.rs:85
 #: app/src/ui/tasks/mod.rs:131
 msgid "Tasks"
 msgstr "タスク"
@@ -2011,7 +2011,7 @@ msgstr "{account} に再ログイン"
 msgid "Review Certificate"
 msgstr "証明書を確認"
 
-#: app/src/ui/calendar/sidebar.rs:1041 app/src/ui/sidebar.rs:3146
+#: app/src/ui/calendar/sidebar.rs:1041 app/src/ui/sidebar.rs:3219
 msgid "Sign In Again…"
 msgstr "再ログイン…"
 
@@ -2019,15 +2019,15 @@ msgstr "再ログイン…"
 msgid "Contacts Server…"
 msgstr "連絡先サーバー…"
 
-#: app/src/ui/calendar/sidebar.rs:1043 app/src/ui/sidebar.rs:3158
+#: app/src/ui/calendar/sidebar.rs:1043 app/src/ui/sidebar.rs:3231
 msgid "Remove Account…"
 msgstr "アカウントを削除…"
 
-#: app/src/ui/calendar/sidebar.rs:1057 app/src/ui/sidebar.rs:3167
+#: app/src/ui/calendar/sidebar.rs:1057 app/src/ui/sidebar.rs:3240
 msgid "Account options"
 msgstr "アカウントオプション"
 
-#: app/src/ui/calendar/sidebar.rs:1062 app/src/ui/sidebar.rs:3172
+#: app/src/ui/calendar/sidebar.rs:1062 app/src/ui/sidebar.rs:3245
 msgid "Options for {account}"
 msgstr "{account} のオプション"
 
@@ -2059,21 +2059,21 @@ msgstr "リマインダーをミュート"
 msgid "Original Color"
 msgstr "元の色"
 
-#: app/src/ui/calendar/sidebar.rs:1273 app/src/ui/window.rs:4084
+#: app/src/ui/calendar/sidebar.rs:1273 app/src/ui/window.rs:4144
 msgid "Refresh"
 msgstr "更新"
 
-#: app/src/ui/calendar/sidebar.rs:1274 app/src/ui/sidebar.rs:2743
-#: app/src/ui/sidebar.rs:3129
+#: app/src/ui/calendar/sidebar.rs:1274 app/src/ui/sidebar.rs:2816
+#: app/src/ui/sidebar.rs:3202
 msgid "Rename…"
 msgstr "名前を変更…"
 
-#: app/src/ui/calendar/sidebar.rs:1275 app/src/ui/sidebar.rs:2634
-#: app/src/ui/sidebar.rs:2771
+#: app/src/ui/calendar/sidebar.rs:1275 app/src/ui/sidebar.rs:2707
+#: app/src/ui/sidebar.rs:2844
 msgid "Delete…"
 msgstr "削除…"
 
-#: app/src/ui/calendar/sidebar.rs:1278 app/src/ui/conversation.rs:634
+#: app/src/ui/calendar/sidebar.rs:1278 app/src/ui/conversation.rs:643
 msgid "Unsubscribe…"
 msgstr "購読を解除…"
 
@@ -2221,16 +2221,17 @@ msgstr "署名が変更されました。AIで編集するテキストを選択�
 msgid "Select text without inline images to edit with AI."
 msgstr "AIで編集するには、インライン画像を含まないテキストを選択してください。"
 
-#: app/src/ui/composer/files.rs:24 app/src/ui/window/attachments.rs:432
+#: app/src/ui/composer/files.rs:24 app/src/ui/window/attachments.rs:514
 msgid "{file}, preview"
 msgstr "{file}、プレビュー"
 
-#: app/src/ui/composer/files.rs:55 app/src/ui/window/attachments.rs:369
+#: app/src/ui/composer/files.rs:55 app/src/ui/window/attachments.rs:313
+#: app/src/ui/window/attachments.rs:451
 msgid "Could not open {file}"
 msgstr "{file}を開けませんでした"
 
-#: app/src/ui/composer/files.rs:81 app/src/ui/window/attachments.rs:82
-#: app/src/ui/window/attachments.rs:326
+#: app/src/ui/composer/files.rs:81 app/src/ui/window/attachments.rs:105
+#: app/src/ui/window/attachments.rs:301 app/src/ui/window/attachments.rs:408
 msgid "Could not open {file}: {reason}"
 msgstr "{file}を開けませんでした: {reason}"
 
@@ -2273,12 +2274,12 @@ msgstr "開封通知を要求"
 msgid "New Message"
 msgstr "新規メッセージ"
 
-#: app/src/ui/composer/mod.rs:464 app/src/ui/conversation.rs:2032
+#: app/src/ui/composer/mod.rs:464 app/src/ui/conversation.rs:2115
 msgid "Choose a Time…"
 msgstr "日時を選択…"
 
 #: app/src/ui/composer/mod.rs:475 app/src/ui/composer/mod.rs:2447
-#: app/src/ui/sidebar.rs:1885 app/src/ui/sidebar.rs:2505
+#: app/src/ui/sidebar.rs:1900 app/src/ui/sidebar.rs:2578
 msgid "Send Later"
 msgstr "予約送信"
 
@@ -2440,7 +2441,7 @@ msgid "Save as Draft?"
 msgstr "下書きとして保存しますか？"
 
 #: app/src/ui/composer/mod.rs:2681 app/src/ui/contacts/mod.rs:1342
-#: app/src/ui/mod.rs:356
+#: app/src/ui/mod.rs:357
 msgid "Discard"
 msgstr "破棄"
 
@@ -2637,7 +2638,7 @@ msgid "Ignore"
 msgstr "無視"
 
 #: app/src/ui/confirm.rs:75 app/src/ui/conversation.rs:174
-#: app/src/ui/conversation.rs:619
+#: app/src/ui/conversation.rs:628
 msgid "Export…"
 msgstr "エクスポート…"
 
@@ -2657,7 +2658,7 @@ msgstr "その他のメール"
 msgid "Phone"
 msgstr "電話"
 
-#: app/src/ui/contact_card.rs:179 app/src/ui/sidebar.rs:1846
+#: app/src/ui/contact_card.rs:179 app/src/ui/sidebar.rs:1861
 msgid "Remove from VIPs"
 msgstr "VIPから削除"
 
@@ -2755,8 +2756,8 @@ msgstr "連絡先を保存できませんでした: {reason}"
 #: app/src/ui/contacts/mod.rs:178 app/src/ui/contacts/mod.rs:243
 #: app/src/ui/contacts_prefs.rs:253 app/src/ui/contacts_prefs.rs:261
 #: app/src/ui/contacts_prefs.rs:266 app/src/ui/contacts_prefs.rs:275
-#: app/src/ui/preferences/google_route.rs:233 app/src/ui/sidebar.rs:488
-#: app/src/ui/sidebar.rs:1002 app/src/ui/window.rs:4111
+#: app/src/ui/preferences/google_route.rs:233 app/src/ui/sidebar.rs:491
+#: app/src/ui/sidebar.rs:1015 app/src/ui/window.rs:4171
 msgid "Contacts"
 msgstr "連絡先"
 
@@ -2802,7 +2803,7 @@ msgstr "連絡先の変更を破棄しますか?"
 msgid "Your changes have not been saved to the account."
 msgstr "変更はアカウントに保存されていません。"
 
-#: app/src/ui/contacts/mod.rs:1341 app/src/ui/mod.rs:355
+#: app/src/ui/contacts/mod.rs:1341 app/src/ui/mod.rs:356
 msgid "Keep Editing"
 msgstr "編集を続ける"
 
@@ -2862,8 +2863,8 @@ msgstr "一覧"
 msgid "Groups"
 msgstr "グループ"
 
-#: app/src/ui/contacts/side.rs:77 app/src/ui/preferences.rs:601
-#: app/src/ui/preferences.rs:608 app/src/ui/smart_editor.rs:46
+#: app/src/ui/contacts/side.rs:77 app/src/ui/preferences.rs:560
+#: app/src/ui/preferences.rs:567 app/src/ui/smart_editor.rs:46
 #: app/src/ui/window/customize_mailboxes.rs:638
 msgid "Accounts"
 msgstr "アカウント"
@@ -2892,8 +2893,8 @@ msgstr "{account}で{host}を使用"
 msgid "Find Again"
 msgstr "もう一度探す"
 
-#: app/src/ui/contacts_prefs.rs:187 app/src/ui/conversation.rs:572
-#: app/src/ui/queued.rs:60 app/src/ui/sidebar.rs:2627
+#: app/src/ui/contacts_prefs.rs:187 app/src/ui/conversation.rs:581
+#: app/src/ui/queued.rs:60 app/src/ui/sidebar.rs:2700
 msgid "Edit…"
 msgstr "編集…"
 
@@ -2932,261 +2933,261 @@ msgstr "オンラインアカウントに追加…"
 msgid "Add {account} to GNOME Online Accounts"
 msgstr "{account}をGNOMEオンラインアカウントに追加"
 
-#: app/src/ui/conversation.rs:167 app/src/ui/conversation.rs:582
+#: app/src/ui/conversation.rs:167 app/src/ui/conversation.rs:591
 #: app/src/ui/tasks/pane.rs:739 app/src/ui/toolbar/customize.rs:16
 msgid "Reply"
 msgstr "返信"
 
-#: app/src/ui/conversation.rs:168 app/src/ui/conversation.rs:583
+#: app/src/ui/conversation.rs:168 app/src/ui/conversation.rs:592
 #: app/src/ui/toolbar/customize.rs:17
 msgid "Reply All"
 msgstr "全員に返信"
 
-#: app/src/ui/conversation.rs:169 app/src/ui/conversation.rs:584
+#: app/src/ui/conversation.rs:169 app/src/ui/conversation.rs:593
 #: app/src/ui/toolbar/customize.rs:18
 msgid "Forward"
 msgstr "転送"
 
-#: app/src/ui/conversation.rs:172 app/src/ui/conversation.rs:495
-#: app/src/ui/conversation.rs:617 app/src/ui/toolbar/customize.rs:27
-#: app/src/ui/window.rs:4093
+#: app/src/ui/conversation.rs:172 app/src/ui/conversation.rs:504
+#: app/src/ui/conversation.rs:626 app/src/ui/toolbar/customize.rs:27
+#: app/src/ui/window.rs:4153
 msgid "Print…"
 msgstr "印刷…"
 
-#: app/src/ui/conversation.rs:173 app/src/ui/conversation.rs:496
-#: app/src/ui/conversation.rs:618 app/src/ui/toolbar/customize.rs:28
+#: app/src/ui/conversation.rs:173 app/src/ui/conversation.rs:505
+#: app/src/ui/conversation.rs:627 app/src/ui/toolbar/customize.rs:28
 msgid "View Source"
 msgstr "ソースを表示"
 
-#: app/src/ui/conversation.rs:177 app/src/ui/conversation.rs:629
-#: app/src/ui/window.rs:4122
+#: app/src/ui/conversation.rs:177 app/src/ui/conversation.rs:638
+#: app/src/ui/window.rs:4182
 msgid "Customize Toolbar…"
 msgstr "ツールバーをカスタマイズ…"
 
-#: app/src/ui/conversation.rs:182 app/src/ui/conversation.rs:636
+#: app/src/ui/conversation.rs:182 app/src/ui/conversation.rs:645
 msgid "Always Load Images…"
 msgstr "常に画像を読み込む…"
 
-#: app/src/ui/conversation.rs:389
+#: app/src/ui/conversation.rs:398
 msgid "No Conversation Selected"
 msgstr "スレッドを選択していません"
 
-#: app/src/ui/conversation.rs:395
+#: app/src/ui/conversation.rs:404
 msgid "Remote images are hidden to protect your privacy"
 msgstr "プライバシー保護のため外部画像を非表示にしています"
 
-#: app/src/ui/conversation.rs:396 app/src/ui/window/images.rs:61
+#: app/src/ui/conversation.rs:405 app/src/ui/window/images.rs:61
 msgid "Load Images"
 msgstr "画像を読み込む"
 
-#: app/src/ui/conversation.rs:408 app/src/ui/conversation.rs:588
-#: app/src/ui/conversation.rs:1195 app/src/ui/smart_editor.rs:121
+#: app/src/ui/conversation.rs:417 app/src/ui/conversation.rs:597
+#: app/src/ui/conversation.rs:1205 app/src/ui/smart_editor.rs:121
 #: app/src/ui/toolbar/customize.rs:20
 msgid "Archive"
 msgstr "アーカイブ"
 
-#: app/src/ui/conversation.rs:409 app/src/ui/preferences.rs:195
+#: app/src/ui/conversation.rs:418 app/src/ui/preferences.rs:195
 #: app/src/ui/rules.rs:600
 msgid "Mark as Read"
 msgstr "既読にする"
 
-#: app/src/ui/conversation.rs:410 app/src/ui/thread_row.rs:252
+#: app/src/ui/conversation.rs:419 app/src/ui/thread_row.rs:252
 #: app/src/ui/thread_row.rs:945 app/src/ui/toolbar/customize.rs:24
 msgid "Flag"
 msgstr "フラグ"
 
-#: app/src/ui/conversation.rs:411 app/src/ui/conversation.rs:598
-#: app/src/ui/conversation.rs:992
+#: app/src/ui/conversation.rs:420 app/src/ui/conversation.rs:607
+#: app/src/ui/conversation.rs:1002
 msgid "Mute"
 msgstr "ミュート"
 
-#: app/src/ui/conversation.rs:412 app/src/ui/conversation.rs:590
+#: app/src/ui/conversation.rs:421 app/src/ui/conversation.rs:599
 #: app/src/ui/smart_editor.rs:122 app/src/ui/toolbar/customize.rs:22
 msgid "Junk"
 msgstr "迷惑メール"
 
-#: app/src/ui/conversation.rs:413 app/src/ui/conversation.rs:589
+#: app/src/ui/conversation.rs:422 app/src/ui/conversation.rs:598
 #: app/src/ui/thread_row.rs:250 app/src/ui/toolbar/customize.rs:21
 msgid "Move to Trash"
 msgstr "ゴミ箱に移動"
 
-#: app/src/ui/conversation.rs:440
+#: app/src/ui/conversation.rs:449
 msgid "Several Conversations Selected"
 msgstr "複数のスレッドを選択中"
 
-#: app/src/ui/conversation.rs:442
+#: app/src/ui/conversation.rs:451
 msgid "Actions and shortcuts apply to all of them. Esc clears the selection."
 msgstr ""
 "操作とショートカットは選択したすべてのスレッドに適用します。Escで選択を解除し"
 "ます。"
 
-#: app/src/ui/conversation.rs:502 app/src/ui/conversation.rs:507
-#: app/src/ui/conversation.rs:2134 app/src/ui/tasks/make.rs:101
+#: app/src/ui/conversation.rs:511 app/src/ui/conversation.rs:516
+#: app/src/ui/conversation.rs:2217 app/src/ui/tasks/make.rs:101
 #: app/src/ui/toolbar/customize.rs:29
 msgid "Add Task"
 msgstr "タスクを追加"
 
-#: app/src/ui/conversation.rs:505
+#: app/src/ui/conversation.rs:514
 msgid "Add a task for this message"
 msgstr "このメッセージのタスクを追加"
 
-#: app/src/ui/conversation.rs:512
+#: app/src/ui/conversation.rs:521
 msgid "Archive (E or Ctrl+Alt+A)"
 msgstr "アーカイブ（E または Ctrl+Alt+A）"
 
-#: app/src/ui/conversation.rs:514 app/src/ui/conversation.rs:1172
+#: app/src/ui/conversation.rs:523 app/src/ui/conversation.rs:1182
 msgid "Move to Trash (Delete)"
 msgstr "ゴミ箱に移動（Delete）"
 
-#: app/src/ui/conversation.rs:515 app/src/ui/conversation.rs:1182
+#: app/src/ui/conversation.rs:524 app/src/ui/conversation.rs:1192
 msgid "Junk (Ctrl+Shift+J)"
 msgstr "迷惑メール（Ctrl+Shift+J）"
 
-#: app/src/ui/conversation.rs:518
+#: app/src/ui/conversation.rs:527
 msgid "Mark as Unread (Ctrl+Shift+U)"
 msgstr "未読にする（Ctrl+Shift+U）"
 
-#: app/src/ui/conversation.rs:523 app/src/ui/conversation.rs:527
-#: app/src/ui/conversation.rs:2078
+#: app/src/ui/conversation.rs:532 app/src/ui/conversation.rs:536
+#: app/src/ui/conversation.rs:2161
 msgid "Flag (Ctrl+Shift+L)"
 msgstr "フラグ（Ctrl+Shift+L）"
 
-#: app/src/ui/conversation.rs:524 app/src/ui/conversation.rs:530
+#: app/src/ui/conversation.rs:533 app/src/ui/conversation.rs:539
 msgid "Choose Flag Color"
 msgstr "フラグの色を選択"
 
-#: app/src/ui/conversation.rs:531
+#: app/src/ui/conversation.rs:540
 msgid "Flags it in the color you chose last, or takes the flag off"
 msgstr "前回選んだ色でフラグを付けるか、フラグを外します"
 
-#: app/src/ui/conversation.rs:535
+#: app/src/ui/conversation.rs:544
 msgid "Reply (Ctrl+R)"
 msgstr "返信（Ctrl+R）"
 
-#: app/src/ui/conversation.rs:538
+#: app/src/ui/conversation.rs:547
 msgid "Reply All (Ctrl+Shift+R)"
 msgstr "全員に返信（Ctrl+Shift+R）"
 
-#: app/src/ui/conversation.rs:540
+#: app/src/ui/conversation.rs:549
 msgid "Forward (Ctrl+Shift+F)"
 msgstr "転送（Ctrl+Shift+F）"
 
-#: app/src/ui/conversation.rs:542 app/src/ui/toolbar/customize.rs:19
+#: app/src/ui/conversation.rs:551 app/src/ui/toolbar/customize.rs:19
 msgid "Edit Draft"
 msgstr "下書きを編集"
 
-#: app/src/ui/conversation.rs:549 app/src/ui/conversation.rs:552
+#: app/src/ui/conversation.rs:558 app/src/ui/conversation.rs:561
 msgid "More Actions"
 msgstr "その他の操作"
 
-#: app/src/ui/conversation.rs:573 app/src/ui/queued.rs:56
+#: app/src/ui/conversation.rs:582 app/src/ui/queued.rs:56
 msgid "Send Now"
 msgstr "今すぐ送信"
 
-#: app/src/ui/conversation.rs:593
+#: app/src/ui/conversation.rs:602
 msgid "Flag or Unflag"
 msgstr "フラグを付ける／外す"
 
-#: app/src/ui/conversation.rs:595 app/src/ui/toolbar/customize.rs:23
+#: app/src/ui/conversation.rs:604 app/src/ui/toolbar/customize.rs:23
 msgid "Mark Read or Unread"
 msgstr "既読／未読にする"
 
 #. Only an account that keeps tags has this; the item is hidden
 #. while the window disables the action.
-#: app/src/ui/conversation.rs:603
+#: app/src/ui/conversation.rs:612
 msgid "Tags…"
 msgstr "タグ…"
 
-#: app/src/ui/conversation.rs:606
+#: app/src/ui/conversation.rs:615
 msgid "Add Task…"
 msgstr "タスクを追加…"
 
-#: app/src/ui/conversation.rs:610 app/src/ui/sidebar.rs:1894
-#: app/src/ui/sidebar.rs:2511 app/src/ui/window/reminders.rs:28
+#: app/src/ui/conversation.rs:619 app/src/ui/sidebar.rs:1909
+#: app/src/ui/sidebar.rs:2584 app/src/ui/window/reminders.rs:28
 #: app/src/ui/window/reminders.rs:33
 msgid "Remind Me"
 msgstr "後で通知"
 
-#: app/src/ui/conversation.rs:614
+#: app/src/ui/conversation.rs:623
 msgid "Open in New Window"
 msgstr "新しいウィンドウで開く"
 
-#: app/src/ui/conversation.rs:621
+#: app/src/ui/conversation.rs:630
 msgid "Create Rule from This Message…"
 msgstr "このメッセージからルールを作成…"
 
-#: app/src/ui/conversation.rs:633 app/src/ui/conversation.rs:959
+#: app/src/ui/conversation.rs:642 app/src/ui/conversation.rs:969
 msgid "Add Sender to VIPs"
 msgstr "差出人をVIPに追加"
 
 #. Both sender items leave a rule on the server, so an account
 #. without rules turns them off, and the menu leaves them out.
-#: app/src/ui/conversation.rs:641
+#: app/src/ui/conversation.rs:650
 msgid "Block Sender…"
 msgstr "差出人をブロック…"
 
-#: app/src/ui/conversation.rs:649 app/src/ui/conversation.rs:979
+#: app/src/ui/conversation.rs:658 app/src/ui/conversation.rs:989
 msgid "Categorize Sender"
 msgstr "差出人のカテゴリを設定"
 
-#: app/src/ui/conversation.rs:681 app/src/ui/conversation.rs:683
+#: app/src/ui/conversation.rs:690 app/src/ui/conversation.rs:692
 #: app/src/ui/toolbar/customize.rs:26
 msgid "Tags"
 msgstr "タグ"
 
-#: app/src/ui/conversation.rs:957
+#: app/src/ui/conversation.rs:967
 msgid "Remove Sender from VIPs"
 msgstr "差出人をVIPから削除"
 
-#: app/src/ui/conversation.rs:990
+#: app/src/ui/conversation.rs:1000
 msgid "Unmute"
 msgstr "ミュートを解除"
 
-#: app/src/ui/conversation.rs:1171
+#: app/src/ui/conversation.rs:1181
 msgid "Delete Forever (Delete)"
 msgstr "完全に削除（Delete）"
 
-#: app/src/ui/conversation.rs:1180
+#: app/src/ui/conversation.rs:1190
 msgid "Not Junk (Ctrl+Shift+J)"
 msgstr "迷惑メールではない（Ctrl+Shift+J）"
 
-#: app/src/ui/conversation.rs:2077
+#: app/src/ui/conversation.rs:2160
 msgid "Unflag (Ctrl+Shift+L)"
 msgstr "フラグを外す（Ctrl+Shift+L）"
 
-#: app/src/ui/conversation.rs:2090
+#: app/src/ui/conversation.rs:2173
 msgid "Mark as Read (U)"
 msgstr "既読にする（U）"
 
-#: app/src/ui/conversation.rs:2091
+#: app/src/ui/conversation.rs:2174
 msgid "Mark as Unread (U)"
 msgstr "未読にする（U）"
 
-#: app/src/ui/conversation.rs:2132
+#: app/src/ui/conversation.rs:2215
 msgid "Task Added"
 msgstr "タスクを追加しました"
 
-#: app/src/ui/conversation.rs:2413
+#: app/src/ui/conversation.rs:2501
 msgid "This message is from a mailing list"
 msgstr "このメッセージはメーリングリストから届きました"
 
-#: app/src/ui/conversation.rs:2418 app/src/ui/unsubscribe.rs:114
+#: app/src/ui/conversation.rs:2506 app/src/ui/unsubscribe.rs:114
 msgid "Unsubscribe"
 msgstr "購読を解除"
 
-#: app/src/ui/conversation.rs:2423
+#: app/src/ui/conversation.rs:2511
 msgid "Hide for This Sender"
 msgstr "この送信者では非表示にする"
 
-#: app/src/ui/conversation.rs:2429
+#: app/src/ui/conversation.rs:2517
 msgid "Hide the Mailing List Notice for This Sender"
 msgstr "この送信者のメーリングリストの通知を非表示にする"
 
-#: app/src/ui/conversation.rs:2491
+#: app/src/ui/conversation.rs:2579
 msgid "{color} (Ctrl+Alt+{number})"
 msgstr "{color}（Ctrl+Alt+{number}）"
 
-#: app/src/ui/conversation.rs:2508 app/src/ui/window/message_menu.rs:88
+#: app/src/ui/conversation.rs:2596 app/src/ui/window/message_menu.rs:88
 msgid "Clear Flag"
 msgstr "フラグを解除"
 
@@ -3197,6 +3198,35 @@ msgstr "コピーしました"
 #: app/src/ui/eml_file.rs:26
 msgid "Could Not Open This File"
 msgstr "ファイルを開けませんでした"
+
+#: app/src/ui/files/dialog.rs:103
+msgid "Show Message"
+msgstr "メッセージを表示"
+
+#: app/src/ui/files/dialog.rs:104
+msgid "Open With…"
+msgstr "別のアプリで開く…"
+
+#: app/src/ui/files/dialog.rs:105
+msgid "Save…"
+msgstr "保存…"
+
+#: app/src/ui/files/mod.rs:133 app/src/ui/thread_list.rs:459
+#: app/src/ui/thread_list.rs:479
+msgid "Show Mailboxes"
+msgstr "メールボックスを表示"
+
+#: app/src/ui/files/mod.rs:155
+msgid "Name or sender"
+msgstr "名前または差出人"
+
+#: app/src/ui/files/mod.rs:160
+msgid "Search attachments"
+msgstr "添付ファイルを検索"
+
+#: app/src/ui/files/mod.rs:176
+msgid "Kind of file"
+msgstr "ファイルの種類"
 
 #: app/src/ui/find.rs:32 app/src/ui/find.rs:47
 msgid "Find in the conversation"
@@ -3310,7 +3340,7 @@ msgid "Add your Google account to this computer"
 msgstr "Google アカウントをこのコンピューターに追加する"
 
 #: app/src/ui/goa_page.rs:124 app/src/ui/goa_page.rs:371
-#: app/src/ui/hide_my_email.rs:768 app/src/ui/lock_prefs.rs:473
+#: app/src/ui/hide_my_email.rs:768 app/src/ui/lock_prefs.rs:468
 msgid "Copy"
 msgstr "コピー"
 
@@ -3490,7 +3520,7 @@ msgstr ""
 msgid "Allow Hide My Email"
 msgstr "メールアドレスの非公開を許可"
 
-#: app/src/ui/hide_my_email.rs:592 app/src/ui/window.rs:4372
+#: app/src/ui/hide_my_email.rs:592 app/src/ui/window.rs:4433
 msgid "Add an account first"
 msgstr "先にアカウントを追加してください"
 
@@ -3553,7 +3583,7 @@ msgid "Icon Style"
 msgstr "アイコンスタイル"
 
 #: app/src/ui/icon_style_prefs.rs:52 app/src/ui/icon_style_prefs.rs:100
-#: app/src/ui/preferences.rs:1772
+#: app/src/ui/preferences.rs:1657
 msgid "Follow System"
 msgstr "システムに従う"
 
@@ -3957,64 +3987,59 @@ msgid_plural "Too many tries. Try again in {count} seconds."
 msgstr[0] "試行回数が多すぎます。{count} 秒後にもう一度お試しください。"
 
 #
-#: app/src/ui/lock_prefs.rs:76
-msgid "Privacy"
-msgstr "プライバシー"
-
-#
-#: app/src/ui/lock_prefs.rs:100
+#: app/src/ui/lock_prefs.rs:95
 msgid "App lock"
 msgstr "アプリのロック"
 
 #
-#: app/src/ui/lock_prefs.rs:103 app/src/ui/lock_prefs.rs:368
+#: app/src/ui/lock_prefs.rs:98 app/src/ui/lock_prefs.rs:363
 msgid "Lock Penguin Mail"
 msgstr "Penguin Mail をロックする"
 
-#: app/src/ui/lock_prefs.rs:104
+#: app/src/ui/lock_prefs.rs:99
 msgid "Ask for a password before showing your mail"
 msgstr "メールを表示する前にパスワードを求める"
 
-#: app/src/ui/lock_prefs.rs:106
+#: app/src/ui/lock_prefs.rs:101
 msgid "Lock after"
 msgstr "ロックするタイミング"
 
 #
-#: app/src/ui/lock_prefs.rs:108
+#: app/src/ui/lock_prefs.rs:103
 msgid "Unlock with your fingerprint"
 msgstr "指紋でロックを解除する"
 
 #
-#: app/src/ui/lock_prefs.rs:121 app/src/ui/lock_prefs.rs:370
-#: app/src/ui/lock_prefs.rs:429
+#: app/src/ui/lock_prefs.rs:116 app/src/ui/lock_prefs.rs:365
+#: app/src/ui/lock_prefs.rs:424
 msgid "Change password"
 msgstr "パスワードを変更"
 
 #
-#: app/src/ui/lock_prefs.rs:122 app/src/ui/lock_prefs.rs:371
+#: app/src/ui/lock_prefs.rs:117 app/src/ui/lock_prefs.rs:366
 msgid "New recovery code"
 msgstr "新しいリカバリーコード"
 
 #
-#: app/src/ui/lock_prefs.rs:123
+#: app/src/ui/lock_prefs.rs:118
 msgid "The old one stops working"
 msgstr "古いコードは使えなくなります"
 
-#: app/src/ui/lock_prefs.rs:292
+#: app/src/ui/lock_prefs.rs:287
 msgid "The screen locks"
 msgstr "画面がロックされたとき"
 
-#: app/src/ui/lock_prefs.rs:293
+#: app/src/ui/lock_prefs.rs:288
 msgid "1 hour away"
 msgstr "1 時間操作がないとき"
 
 #
-#: app/src/ui/lock_prefs.rs:295
+#: app/src/ui/lock_prefs.rs:290
 msgid "{count} minute away"
 msgid_plural "{count} minutes away"
 msgstr[0] "{count} 分間操作がないとき"
 
-#: app/src/ui/lock_prefs.rs:318
+#: app/src/ui/lock_prefs.rs:313
 msgid ""
 "The lock keeps people at your computer out of the app. It does not encrypt "
 "the mail files on the disk. Lock now with {keys}."
@@ -4023,49 +4048,49 @@ msgstr ""
 "スク上のメールファイルは暗号化しません。{keys} ですぐにロックできます。"
 
 #
-#: app/src/ui/lock_prefs.rs:369
+#: app/src/ui/lock_prefs.rs:364
 msgid "Turn Off the Lock"
 msgstr "ロックをオフにする"
 
 #
-#: app/src/ui/lock_prefs.rs:422
+#: app/src/ui/lock_prefs.rs:417
 msgid "Enter your current password"
 msgstr "現在のパスワードを入力してください"
 
 #
-#: app/src/ui/lock_prefs.rs:443 app/src/ui/lock_window.rs:263
+#: app/src/ui/lock_prefs.rs:438 app/src/ui/lock_window.rs:263
 msgid "Choose a password"
 msgstr "パスワードを決めてください"
 
 #
-#: app/src/ui/lock_prefs.rs:444 app/src/ui/lock_window.rs:264
+#: app/src/ui/lock_prefs.rs:439 app/src/ui/lock_window.rs:264
 msgid "Only for Penguin Mail. It stays on this computer."
 msgstr "Penguin Mail 専用です。このコンピューターに保存されます。"
 
 #
-#: app/src/ui/lock_prefs.rs:476
+#: app/src/ui/lock_prefs.rs:471
 msgid "Save to a file"
 msgstr "ファイルに保存"
 
-#: app/src/ui/lock_prefs.rs:485
+#: app/src/ui/lock_prefs.rs:480
 msgid "I have kept the code"
 msgstr "コードを保管しました"
 
 #
-#: app/src/ui/lock_prefs.rs:487
+#: app/src/ui/lock_prefs.rs:482
 msgid "Use the New Code"
 msgstr "新しいコードを使う"
 
 #
-#: app/src/ui/lock_prefs.rs:488
+#: app/src/ui/lock_prefs.rs:483
 msgid "Turn On the Lock"
 msgstr "ロックをオンにする"
 
-#: app/src/ui/lock_prefs.rs:496
+#: app/src/ui/lock_prefs.rs:491
 msgid "Keep this code somewhere safe"
 msgstr "このコードは安全な場所に保管してください"
 
-#: app/src/ui/lock_prefs.rs:498
+#: app/src/ui/lock_prefs.rs:493
 msgid ""
 "It opens Penguin Mail if you forget the password. Nobody can send it to you "
 "again."
@@ -4074,31 +4099,31 @@ msgstr ""
 "はできません。"
 
 #
-#: app/src/ui/lock_prefs.rs:654 app/src/ui/lock_window.rs:429
+#: app/src/ui/lock_prefs.rs:649 app/src/ui/lock_window.rs:429
 msgid "That password is not right."
 msgstr "パスワードが違います。"
 
-#: app/src/ui/lock_prefs.rs:733
+#: app/src/ui/lock_prefs.rs:728
 msgid "The lock changed while this was open. Close it and try again."
 msgstr ""
 "この画面を開いている間にロックが変更されました。閉じてからもう一度お試しくだ"
 "さい。"
 
 #
-#: app/src/ui/lock_prefs.rs:742
+#: app/src/ui/lock_prefs.rs:737
 msgid "The lock could not be saved: {reason}"
 msgstr "ロックを保存できませんでした: {reason}"
 
-#: app/src/ui/lock_prefs.rs:767
+#: app/src/ui/lock_prefs.rs:762
 msgid "the folder is not on this computer"
 msgstr "フォルダーがこのコンピューター上にありません"
 
-#: app/src/ui/lock_prefs.rs:773 app/src/ui/window/export.rs:148
+#: app/src/ui/lock_prefs.rs:768 app/src/ui/window/export.rs:148
 msgid "the write was interrupted"
 msgstr "書き込みが中断されました"
 
 #
-#: app/src/ui/lock_prefs.rs:780
+#: app/src/ui/lock_prefs.rs:775
 msgid "The code could not be saved: {reason}"
 msgstr "コードを保存できませんでした: {reason}"
 
@@ -4188,11 +4213,11 @@ msgstr ""
 msgid "Folders of {account}"
 msgstr "{account}のフォルダー"
 
-#: app/src/ui/manage_folders.rs:202 app/src/ui/sidebar.rs:1318
+#: app/src/ui/manage_folders.rs:202 app/src/ui/sidebar.rs:1331
 msgid "Hide the folders in {folder}"
 msgstr "{folder}内のフォルダーを非表示にする"
 
-#: app/src/ui/manage_folders.rs:203 app/src/ui/sidebar.rs:1317
+#: app/src/ui/manage_folders.rs:203 app/src/ui/sidebar.rs:1330
 msgid "Show the folders in {folder}"
 msgstr "{folder}内のフォルダーを表示する"
 
@@ -4229,11 +4254,11 @@ msgstr "テスト結果"
 msgid "Edit Action"
 msgstr "アクションを編集"
 
-#: app/src/ui/mod.rs:351
+#: app/src/ui/mod.rs:352
 msgid "Discard Changes?"
 msgstr "変更を破棄しますか？"
 
-#: app/src/ui/mod.rs:352
+#: app/src/ui/mod.rs:353
 msgid "What you wrote has not been saved."
 msgstr "書いた内容はまだ保存されていません。"
 
@@ -4324,7 +4349,7 @@ msgid "Steps look different?"
 msgstr "手順の表示が違いますか？"
 
 #: app/src/ui/own_project.rs:779 app/src/ui/preferences/google_route.rs:208
-#: app/src/ui/window.rs:2471
+#: app/src/ui/window.rs:2529
 msgid "Open Google Cloud"
 msgstr "Google Cloudを開く"
 
@@ -4466,122 +4491,82 @@ msgstr ""
 "新しいサインインの通知と、使えなくなったコードを、読んだときにアーカイブする"
 
 #: app/src/ui/preferences.rs:260
-msgid "Images and Receipts"
-msgstr "画像と開封通知"
-
-#: app/src/ui/preferences.rs:264
-msgid "Remote Images"
-msgstr "外部画像"
-
-#: app/src/ui/preferences.rs:266
-msgid "Loading them can tell senders when you read their mail"
-msgstr "読み込むと、メールを読んだことが差出人に伝わる場合があります"
-
-#: app/src/ui/preferences.rs:274
-msgid "Show Sender Logos"
-msgstr "送信者のロゴを表示"
-
-#: app/src/ui/preferences.rs:276
-msgid ""
-"Show a sender's logo, looked up once for each sender domain, for mail that "
-"passed the sender checks"
-msgstr ""
-"送信者ドメインごとに一度だけ取得した送信者のロゴを、送信者の確認に合格した"
-"メッセージに表示します"
-
-#: app/src/ui/preferences.rs:283
-msgid "Remove Trackers From Links"
-msgstr "リンクからトラッカーを削除"
-
-#: app/src/ui/preferences.rs:285
-msgid "Open links without the tracking codes senders add to them"
-msgstr "送信者が付けた追跡コードを除いてリンクを開きます"
-
-#: app/src/ui/preferences.rs:292
-msgid "Read Receipts"
-msgstr "開封通知"
-
-#: app/src/ui/preferences.rs:294
-msgid "When a sender asks to know you read their message"
-msgstr "差出人がメッセージの開封確認を求めた場合の動作"
-
-#: app/src/ui/preferences.rs:301
 msgid "Translation"
 msgstr "翻訳"
 
-#: app/src/ui/preferences.rs:311
+#: app/src/ui/preferences.rs:270
 msgid "Appearance"
 msgstr "外観"
 
-#: app/src/ui/preferences.rs:318
+#: app/src/ui/preferences.rs:277
 msgid "Style"
 msgstr "スタイル"
 
-#: app/src/ui/preferences.rs:325
+#: app/src/ui/preferences.rs:284
 msgid "Text Size"
 msgstr "文字サイズ"
 
-#: app/src/ui/preferences.rs:332
+#: app/src/ui/preferences.rs:291
 msgid "Message Preview"
 msgstr "メッセージのプレビュー"
 
-#: app/src/ui/preferences.rs:333
+#: app/src/ui/preferences.rs:292
 msgid "Lines of message text below the subject"
 msgstr "件名の下に表示する本文の行数"
 
-#: app/src/ui/preferences.rs:339
+#: app/src/ui/preferences.rs:298
 msgid "List Density"
 msgstr "リストの密度"
 
-#: app/src/ui/preferences.rs:340
+#: app/src/ui/preferences.rs:299
 msgid "Compact shows a message on one line"
 msgstr "コンパクトでは1通を1行で表示します"
 
-#: app/src/ui/preferences.rs:346
+#: app/src/ui/preferences.rs:305
 msgid "List Layout"
 msgstr "リストのレイアウト"
 
-#: app/src/ui/preferences.rs:348
+#: app/src/ui/preferences.rs:307
 msgid "Full window width shows the list alone until you open a message"
 msgstr "ウィンドウ全体では、メッセージを開くまでリストだけを表示します"
 
-#: app/src/ui/preferences.rs:355
+#: app/src/ui/preferences.rs:314
 msgid "Show Tasks"
 msgstr "タスクを表示"
 
-#: app/src/ui/preferences.rs:356
+#: app/src/ui/preferences.rs:315
 msgid "Your saved tasks are kept when this is off"
 msgstr "オフにしても、保存したタスクは残ります"
 
-#: app/src/ui/preferences.rs:362
+#: app/src/ui/preferences.rs:321
 msgid "Bold Unread Messages"
 msgstr "未読メッセージを太字にする"
 
-#: app/src/ui/preferences.rs:364
+#: app/src/ui/preferences.rs:323
 msgid "Use heavier text for unread senders, subjects, and dates"
 msgstr "未読の差出人、件名、日付を太い文字で表示します"
 
-#: app/src/ui/preferences.rs:371
+#: app/src/ui/preferences.rs:330
 msgid "Always Bold Senders"
 msgstr "差出人を常に太字にする"
 
-#: app/src/ui/preferences.rs:373
+#: app/src/ui/preferences.rs:332
 msgid "Use heavier sender text for both read and unread messages"
 msgstr "既読・未読にかかわらず差出人を太い文字で表示します"
 
-#: app/src/ui/preferences.rs:380
+#: app/src/ui/preferences.rs:339
 msgid "Show Avatars"
 msgstr "アバターを表示"
 
-#: app/src/ui/preferences.rs:382
+#: app/src/ui/preferences.rs:341
 msgid "Show contact pictures or initials in the message list"
 msgstr "メッセージ一覧に連絡先の写真またはイニシャルを表示します"
 
-#: app/src/ui/preferences.rs:389
+#: app/src/ui/preferences.rs:348
 msgid "Show Security Marks"
 msgstr "セキュリティマークを表示"
 
-#: app/src/ui/preferences.rs:391
+#: app/src/ui/preferences.rs:350
 msgid ""
 "Mark messages that arrived encrypted or signed, and show whether the sender "
 "passed the checks the mail server ran. A message shows its marks once it has "
@@ -4591,83 +4576,83 @@ msgstr ""
 "査に合格したかどうかを表示します。メッセージを開くかダウンロードすると印が表"
 "示されます"
 
-#: app/src/ui/preferences.rs:402
+#: app/src/ui/preferences.rs:361
 msgid "Draw Messages Without the GPU"
 msgstr "GPUを使わずにメッセージを描画"
 
-#: app/src/ui/preferences.rs:404
+#: app/src/ui/preferences.rs:363
 msgid ""
 "Turn on when messages show blank or garbled. Takes effect after a restart"
 msgstr ""
 "メッセージが空白や乱れた表示になる場合に有効にします。再起動後に反映されます"
 
-#: app/src/ui/preferences.rs:421 app/src/ui/preferences.rs:426
+#: app/src/ui/preferences.rs:380 app/src/ui/preferences.rs:385
 msgid "Notifications"
 msgstr "通知"
 
-#: app/src/ui/preferences.rs:430
+#: app/src/ui/preferences.rs:389
 msgid "Notify About New Mail"
 msgstr "新着メールを通知"
 
-#: app/src/ui/preferences.rs:437
+#: app/src/ui/preferences.rs:396
 msgid "Show Sender and Subject"
 msgstr "差出人と件名を表示"
 
-#: app/src/ui/preferences.rs:438
+#: app/src/ui/preferences.rs:397
 msgid "Turn off to see only how much mail arrived"
 msgstr "無効にすると、届いたメールの件数だけを表示します"
 
-#: app/src/ui/preferences.rs:448
+#: app/src/ui/preferences.rs:407
 msgid "Show Message Preview"
 msgstr "メッセージのプレビューを表示"
 
-#: app/src/ui/preferences.rs:450
+#: app/src/ui/preferences.rs:409
 msgid "Include a short extract of the message below the subject"
 msgstr "件名の下にメッセージの短い抜粋を含める"
 
-#: app/src/ui/preferences.rs:471
+#: app/src/ui/preferences.rs:430
 msgid "Bold Subject"
 msgstr "件名を太字にする"
 
-#: app/src/ui/preferences.rs:488
+#: app/src/ui/preferences.rs:447
 msgid "Message Preview Length"
 msgstr "メッセージのプレビューの長さ"
 
-#: app/src/ui/preferences.rs:490
+#: app/src/ui/preferences.rs:449
 msgid "The desktop may show fewer characters to fit the notification"
 msgstr ""
 "通知に収まるよう、デスクトップ環境が表示する文字数を減らすことがあります"
 
-#: app/src/ui/preferences.rs:508
+#: app/src/ui/preferences.rs:467
 msgid "Only for VIPs"
 msgstr "VIPのみ"
 
-#: app/src/ui/preferences.rs:509
+#: app/src/ui/preferences.rs:468
 msgid "Stay quiet about mail from everyone else"
 msgstr "VIP以外からのメールは通知しません"
 
-#: app/src/ui/preferences.rs:519
+#: app/src/ui/preferences.rs:478
 msgid "Buttons"
 msgstr "ボタン"
 
-#: app/src/ui/preferences.rs:521
+#: app/src/ui/preferences.rs:480
 msgid "What a notification offers besides opening the conversation"
 msgstr "通知からスレッドを開く以外にできる操作"
 
-#: app/src/ui/preferences.rs:557
+#: app/src/ui/preferences.rs:516
 msgid "Event Reminders"
 msgstr "予定のリマインダー"
 
-#: app/src/ui/preferences.rs:559
+#: app/src/ui/preferences.rs:518
 msgid ""
 "A notification before each event, at the times the event or its calendar sets"
 msgstr "予定またはカレンダーで設定した時刻に、開始前の通知を表示します"
 
-#: app/src/ui/preferences.rs:567 app/src/ui/window.rs:4088
+#: app/src/ui/preferences.rs:526 app/src/ui/window.rs:4148
 msgid "Show Declined Events"
 msgstr "辞退した予定を表示"
 
-#: app/src/ui/preferences.rs:569
+#: app/src/ui/preferences.rs:528
 msgid ""
 "Events you declined or that were canceled stay on the calendar, faded and "
 "struck through"
@@ -4675,45 +4660,45 @@ msgstr ""
 "不参加にした予定や中止された予定は、薄く表示して取り消し線を付けてカレンダー"
 "に残します"
 
-#: app/src/ui/preferences.rs:609
+#: app/src/ui/preferences.rs:568
 msgid ""
 "Signature, addresses you send from, servers, contacts, and the space the "
 "server reports."
 msgstr "署名、差出人アドレス、サーバー、連絡先、サーバーが報告する使用容量。"
 
-#: app/src/ui/preferences.rs:614 app/src/ui/preferences.rs:885
+#: app/src/ui/preferences.rs:573 app/src/ui/preferences.rs:844
 msgid "No Accounts Yet"
 msgstr "アカウントがありません"
 
-#: app/src/ui/preferences.rs:616 app/src/ui/preferences.rs:887
+#: app/src/ui/preferences.rs:575 app/src/ui/preferences.rs:846
 msgid "Add an account to choose a sender and write signatures."
 msgstr "アカウントを追加すると、差出人の選択や署名の作成ができます。"
 
-#: app/src/ui/preferences.rs:669
+#: app/src/ui/preferences.rs:628
 msgid "Space on the Server"
 msgstr "サーバーの使用容量"
 
-#: app/src/ui/preferences.rs:684
+#: app/src/ui/preferences.rs:643
 msgid "Shared Mailbox"
 msgstr "共有メールボックス"
 
-#: app/src/ui/preferences.rs:688
+#: app/src/ui/preferences.rs:647
 msgid "Signed in through {account}"
 msgstr "{account} 経由でサインイン"
 
-#: app/src/ui/preferences.rs:691
+#: app/src/ui/preferences.rs:650
 msgid "Shared mailboxes support mail only."
 msgstr "共有メールボックスはメールのみ対応しています。"
 
-#: app/src/ui/preferences.rs:699
+#: app/src/ui/preferences.rs:658
 msgid "Add Microsoft Teams to New Calendar Invitations"
 msgstr "新しいカレンダー招待に Microsoft Teams を追加"
 
-#: app/src/ui/preferences.rs:779 app/src/ui/sender_prefs/signature.rs:25
+#: app/src/ui/preferences.rs:738 app/src/ui/sender_prefs/signature.rs:25
 msgid "Signature"
 msgstr "署名"
 
-#: app/src/ui/preferences.rs:793
+#: app/src/ui/preferences.rs:752
 msgid ""
 "Used by this account and addresses without their own signature. Markdown or "
 "HTML works. <email> becomes the sending address, including its suffix; "
@@ -4723,74 +4708,74 @@ msgstr ""
 "えます。<email> は接尾辞を含む送信アドレスに、<domain> はそのドメインに置き換"
 "わります。"
 
-#: app/src/ui/preferences.rs:802
+#: app/src/ui/preferences.rs:761
 msgid "Signature for {account}"
 msgstr "{account}の署名"
 
-#: app/src/ui/preferences.rs:821
+#: app/src/ui/preferences.rs:780
 msgid "Import from Gmail"
 msgstr "Gmailからインポート"
 
-#: app/src/ui/preferences.rs:880
+#: app/src/ui/preferences.rs:839
 msgid "Writing"
 msgstr "作成"
 
-#: app/src/ui/preferences.rs:896
+#: app/src/ui/preferences.rs:855
 msgid "New Messages"
 msgstr "新規メッセージ"
 
-#: app/src/ui/preferences.rs:900
+#: app/src/ui/preferences.rs:859
 msgid "New Messages Start As"
 msgstr "新規メッセージの形式"
 
-#: app/src/ui/preferences.rs:902
+#: app/src/ui/preferences.rs:861
 msgid "Rich text styles the words themselves; Markdown shows its marks"
 msgstr "リッチテキストは文字に書式を適用し、Markdownは書式記号を表示します"
 
 #. The seconds change every second and the name stays put, so a
 #. screen reader is not told each one.
-#: app/src/ui/preferences.rs:909 app/src/ui/sidebar.rs:74
+#: app/src/ui/preferences.rs:868 app/src/ui/sidebar.rs:74
 #: app/src/ui/sidebar.rs:87
 msgid "Undo Send"
 msgstr "送信の取り消し"
 
-#: app/src/ui/preferences.rs:911
+#: app/src/ui/preferences.rs:870
 msgid "How long you can take a message back after sending it"
 msgstr "送信後に取り消せる時間"
 
-#: app/src/ui/preferences.rs:918
+#: app/src/ui/preferences.rs:877
 msgid "Check for Missing Attachments"
 msgstr "添付忘れを確認"
 
-#: app/src/ui/preferences.rs:920
+#: app/src/ui/preferences.rs:879
 msgid "Ask before sending a message that promises a file and carries none"
 msgstr "ファイルに言及しているのに添付がない場合、送信前に確認します"
 
-#: app/src/ui/preferences.rs:927
+#: app/src/ui/preferences.rs:886
 msgid "Save Drafts While Writing"
 msgstr "入力中に下書きを保存"
 
-#: app/src/ui/preferences.rs:929
+#: app/src/ui/preferences.rs:888
 msgid ""
 "Keep an open message in Drafts as you write, so closing early loses nothing"
 msgstr ""
 "入力中のメッセージを下書きに保存しておき、途中で閉じても何も失われないように"
 "します"
 
-#: app/src/ui/preferences.rs:936
+#: app/src/ui/preferences.rs:895
 msgid "Signature Separator"
 msgstr "署名の区切り線"
 
-#: app/src/ui/preferences.rs:938
+#: app/src/ui/preferences.rs:897
 msgid ""
 "Put a \"-- \" line above your signature, as mail programs have long done"
 msgstr "署名の上に、メールソフトで昔から使われている「-- 」の行を入れます"
 
-#: app/src/ui/preferences.rs:1006
+#: app/src/ui/preferences.rs:965
 msgid "Signing and Encryption"
 msgstr "署名と暗号化"
 
-#: app/src/ui/preferences.rs:1008
+#: app/src/ui/preferences.rs:967
 msgid ""
 "Penguin Mail signs and encrypts through GnuPG, which holds your keys and "
 "asks for your passphrase itself."
@@ -4798,39 +4783,39 @@ msgstr ""
 "Penguin MailはGnuPGで署名と暗号化を行います。GnuPGが鍵を管理し、パスフレーズ"
 "を求めます。"
 
-#: app/src/ui/preferences.rs:1013
+#: app/src/ui/preferences.rs:972
 msgid "Your OpenPGP Keys"
 msgstr "自分のOpenPGP鍵"
 
-#: app/src/ui/preferences.rs:1014
+#: app/src/ui/preferences.rs:973
 msgid "Asking gpg…"
 msgstr "gpgに問い合わせ中…"
 
-#: app/src/ui/preferences.rs:1018
+#: app/src/ui/preferences.rs:977
 msgid "Your S/MIME Certificates"
 msgstr "自分のS/MIME証明書"
 
-#: app/src/ui/preferences.rs:1019
+#: app/src/ui/preferences.rs:978
 msgid "Asking gpgsm…"
 msgstr "gpgsmに問い合わせ中…"
 
-#: app/src/ui/preferences.rs:1026
+#: app/src/ui/preferences.rs:985
 msgid "Sign My Messages by Default"
 msgstr "標準でメッセージに署名"
 
-#: app/src/ui/preferences.rs:1027
+#: app/src/ui/preferences.rs:986
 msgid "New messages open with Sign turned on"
 msgstr "新規メッセージで署名を有効にします"
 
-#: app/src/ui/preferences.rs:1033
+#: app/src/ui/preferences.rs:992
 msgid "Encrypt When I Can"
 msgstr "可能な場合は暗号化"
 
-#: app/src/ui/preferences.rs:1035
+#: app/src/ui/preferences.rs:994
 msgid "Turn Encrypt on as soon as every recipient has a key or a certificate"
 msgstr "すべての宛先に鍵または証明書がそろったら暗号化を有効にします"
 
-#: app/src/ui/preferences.rs:1127
+#: app/src/ui/preferences.rs:1086
 msgid ""
 "No dictionaries are installed, so Penguin Mail is not checking spelling. "
 "Install a Hunspell dictionary, such as hunspell-en-us or hunspell-pt-pt, and "
@@ -4840,7 +4825,7 @@ msgstr ""
 "やhunspell-pt-ptなどのHunspell辞書をインストールして、作成ウィンドウを開き直"
 "してください。"
 
-#: app/src/ui/preferences.rs:1140
+#: app/src/ui/preferences.rs:1099
 msgid ""
 "No dictionaries are installed, so Penguin Mail is not checking spelling. Put "
 "a dictionary's .aff and .dic files in {folder} and reopen the composer."
@@ -4849,160 +4834,131 @@ msgstr ""
 "ファイルと .dic ファイルを {folder} に置いて、作成ウィンドウを開き直してくだ"
 "さい。"
 
-#: app/src/ui/preferences.rs:1161 app/src/ui/preferences.rs:1170
+#: app/src/ui/preferences.rs:1120 app/src/ui/preferences.rs:1129
 msgid "Spelling"
 msgstr "スペルチェック"
 
-#: app/src/ui/preferences.rs:1172
+#: app/src/ui/preferences.rs:1131
 msgid ""
 "The language each account checks spelling in. Dictionaries installed: "
 "{languages}."
 msgstr ""
 "各アカウントでスペルを確認する言語。インストール済みの辞書: {languages}。"
 
-#: app/src/ui/preferences.rs:1184
+#: app/src/ui/preferences.rs:1143
 msgid "System: {language}"
 msgstr "システム: {language}"
 
-#: app/src/ui/preferences.rs:1199
+#: app/src/ui/preferences.rs:1158
 msgid "All Installed Languages"
 msgstr "インストール済みのすべての言語"
 
-#: app/src/ui/preferences.rs:1242
+#: app/src/ui/preferences.rs:1197
 msgid "Sync"
 msgstr "同期"
 
-#: app/src/ui/preferences.rs:1250
+#: app/src/ui/preferences.rs:1205
 msgid "Checking"
 msgstr "確認"
 
-#: app/src/ui/preferences.rs:1256
+#: app/src/ui/preferences.rs:1211
 msgid "Check for New Mail"
 msgstr "新着メールを確認"
 
-#: app/src/ui/preferences.rs:1265
-msgid "Storage"
-msgstr "保存"
-
-#: app/src/ui/preferences.rs:1273
-msgid "Keep Mail on This Computer For"
-msgstr "このコンピューターにメールを保存する期間"
-
-#: app/src/ui/preferences.rs:1294
-msgid "Message text kept for opening offline"
-msgstr "オフラインで開くために保存するメッセージ本文"
-
-#: app/src/ui/preferences.rs:1297
-msgid "Message Cache"
-msgstr "メッセージキャッシュ"
-
-#: app/src/ui/preferences.rs:1307
-msgid "Download Recent Inbox Messages"
-msgstr "受信トレイの最近のメッセージをダウンロード"
-
-#: app/src/ui/preferences.rs:1308
-msgid ""
-"Download message text in each account for faster opening and offline "
-"reading. Attachments and remote images aren't downloaded."
-msgstr ""
-"各アカウントのメッセージ本文をダウンロードして、すばやく開けるようにし、オフ"
-"ラインでも読めるようにします。添付ファイルとリモート画像はダウンロードしませ"
-"ん。"
-
-#: app/src/ui/preferences.rs:1335
+#: app/src/ui/preferences.rs:1220
 msgid "Startup"
 msgstr "起動"
 
-#: app/src/ui/preferences.rs:1338
+#: app/src/ui/preferences.rs:1223
 msgid "Start in the Tray at Login"
 msgstr "ログイン時にトレイで起動"
 
-#: app/src/ui/preferences.rs:1353
+#: app/src/ui/preferences.rs:1238
 msgid "Not available in demo mode"
 msgstr "デモモードでは利用できません"
 
-#: app/src/ui/preferences.rs:1361
+#: app/src/ui/preferences.rs:1246
 msgid "Top Bar Icon"
 msgstr "トップバーのアイコン"
 
-#: app/src/ui/preferences.rs:1363
+#: app/src/ui/preferences.rs:1248
 msgid "Hidden removes the icon; Penguin Mail keeps syncing"
 msgstr "「非表示」はアイコンを消します。Penguin Mail は同期を続けます"
 
-#: app/src/ui/preferences.rs:1373
+#: app/src/ui/preferences.rs:1258
 msgid "Look for a new release once a day"
 msgstr "1日1回、新しいリリースを確認します"
 
-#: app/src/ui/preferences.rs:1380
+#: app/src/ui/preferences.rs:1265
 msgid "Updates"
 msgstr "新着情報"
 
-#: app/src/ui/preferences.rs:1395
-msgid "Senders Who May Load Images"
+#: app/src/ui/preferences.rs:1280
+msgid "Senders who may load images"
 msgstr "画像の読み込みを許可する差出人"
 
-#: app/src/ui/preferences.rs:1396 app/src/ui/preferences.rs:1405
+#: app/src/ui/preferences.rs:1281 app/src/ui/preferences.rs:1290
 msgid "Nobody yet"
 msgstr "まだいません"
 
-#: app/src/ui/preferences.rs:1407
+#: app/src/ui/preferences.rs:1292
 msgid "{count} sender"
 msgid_plural "{count} senders"
 msgstr[0] "{count}人の差出人"
 
-#: app/src/ui/preferences.rs:1417
+#: app/src/ui/preferences.rs:1302
 msgid "Anyone at this domain"
 msgstr "このドメインの全員"
 
-#: app/src/ui/preferences.rs:1419
+#: app/src/ui/preferences.rs:1304
 msgid "This address"
 msgstr "このアドレス"
 
-#: app/src/ui/preferences.rs:1424
+#: app/src/ui/preferences.rs:1309
 msgid "Stop Loading Images from This Sender"
 msgstr "この差出人の画像の自動読み込みを停止"
 
-#: app/src/ui/preferences.rs:1431
+#: app/src/ui/preferences.rs:1316
 msgid "Stop loading images from {sender}"
 msgstr "{sender}の画像の自動読み込みを停止"
 
-#: app/src/ui/preferences.rs:1488
+#: app/src/ui/preferences.rs:1373
 msgid "Time Format"
 msgstr "時刻の形式"
 
-#: app/src/ui/preferences.rs:1492
+#: app/src/ui/preferences.rs:1377
 msgid "Automatic follows the system clock format"
 msgstr "自動ではシステムの時刻形式に従います"
 
-#: app/src/ui/preferences.rs:1506
+#: app/src/ui/preferences.rs:1391
 msgid "Week Starts On"
 msgstr "週の始まり"
 
-#: app/src/ui/preferences.rs:1511
+#: app/src/ui/preferences.rs:1396
 msgid "Automatic follows the locale's own first day of the week"
 msgstr "自動では、ロケールに応じた週の始まりを使います"
 
-#: app/src/ui/preferences.rs:1525
+#: app/src/ui/preferences.rs:1410
 msgid "Working Hours"
 msgstr "勤務時間"
 
-#: app/src/ui/preferences.rs:1544
+#: app/src/ui/preferences.rs:1429
 msgid "Hours"
 msgstr "時間"
 
-#: app/src/ui/preferences.rs:1595
+#: app/src/ui/preferences.rs:1480
 msgid "–"
 msgstr "～"
 
-#: app/src/ui/preferences.rs:1618
+#: app/src/ui/preferences.rs:1503
 msgid "%A"
 msgstr "%A"
 
-#: app/src/ui/preferences.rs:1653
+#: app/src/ui/preferences.rs:1538
 msgid "Show Only Subscribed Folders"
 msgstr "購読中のフォルダーのみ表示"
 
-#: app/src/ui/preferences.rs:1655
+#: app/src/ui/preferences.rs:1540
 msgid ""
 "Folders you do not subscribe to stay out of the sidebar. Choose them in "
 "Manage Folders, in the account's menu."
@@ -5010,23 +4966,23 @@ msgstr ""
 "購読していないフォルダーはサイドバーに表示されません。アカウントのメニューの"
 "「フォルダーを管理」で選べます。"
 
-#: app/src/ui/preferences.rs:1699
+#: app/src/ui/preferences.rs:1584
 msgid "Could not change the folders: {reason}"
 msgstr "フォルダーを変更できませんでした: {reason}"
 
-#: app/src/ui/preferences.rs:1743
+#: app/src/ui/preferences.rs:1628
 msgid "Never Translate"
 msgstr "翻訳しない言語"
 
-#: app/src/ui/preferences.rs:1745
+#: app/src/ui/preferences.rs:1630
 msgid "Messages in these languages get no offer to translate them"
 msgstr "これらの言語のメッセージでは翻訳を提案しません"
 
-#: app/src/ui/preferences.rs:1776
+#: app/src/ui/preferences.rs:1661
 msgid "Language"
 msgstr "言語"
 
-#: app/src/ui/preferences.rs:1777
+#: app/src/ui/preferences.rs:1662
 msgid "Penguin Mail shows a new language after a restart"
 msgstr "再起動後に新しい言語で表示します"
 
@@ -5096,7 +5052,7 @@ msgstr "このアカウント"
 #: app/src/ui/preferences/dialog.rs:27 app/src/ui/preferences/dialog.rs:33
 #: app/src/ui/preferences/dialog.rs:82 app/src/ui/preferences/dialog.rs:83
 #: app/src/ui/preferences/dialog.rs:354 app/src/ui/preferences/dialog.rs:356
-#: app/src/ui/window.rs:4129
+#: app/src/ui/window.rs:4189
 msgid "Preferences"
 msgstr "設定"
 
@@ -5219,6 +5175,22 @@ msgstr "入れ替える"
 msgid "{key} already runs {action}, which cannot take another key."
 msgstr "{key} はすでに「{action}」に使われており、別のキーには変更できません。"
 
+#: app/src/ui/preferences/privacy.rs:33
+msgid "{title}: {count}"
+msgstr "{title}: {count}"
+
+#: app/src/ui/preferences/privacy.rs:43
+msgid "Privacy"
+msgstr "プライバシー"
+
+#: app/src/ui/preferences/privacy.rs:78
+msgid "Counted on this computer. Nothing is sent anywhere."
+msgstr "このコンピューターで数えています。どこにも送信しません。"
+
+#: app/src/ui/preferences/privacy.rs:83
+msgid "Start Again"
+msgstr "数え直す"
+
 #: app/src/ui/preferences/shared_mailbox.rs:14
 #: app/src/ui/preferences/shared_mailbox.rs:32
 #: app/src/ui/preferences/shared_mailbox.rs:53
@@ -5240,6 +5212,57 @@ msgstr "空き容量なし"
 #: app/src/ui/preferences/space.rs:144
 msgid "{percent}%"
 msgstr "{percent}%"
+
+#. A row with no title reaches a screen reader with no name.
+#: app/src/ui/preferences/storage.rs:84 app/src/ui/preferences/storage.rs:177
+#: app/src/ui/preferences/storage.rs:215
+msgid "Space used"
+msgstr "使用している容量"
+
+#: app/src/ui/preferences/storage.rs:101
+msgid "Cleared. They download again when needed."
+msgstr "削除しました。必要になると再びダウンロードします。"
+
+#: app/src/ui/preferences/storage.rs:123
+msgid "Storage"
+msgstr "保存"
+
+#: app/src/ui/preferences/storage.rs:187
+msgid "on this computer"
+msgstr "このコンピューター上"
+
+#: app/src/ui/preferences/storage.rs:226
+msgid "POP3. This computer has the only copy."
+msgstr "POP3。コピーはこのコンピューターにしかありません。"
+
+#: app/src/ui/preferences/storage.rs:228
+msgid "This computer has the only copy."
+msgstr "コピーはこのコンピューターにしかありません。"
+
+#: app/src/ui/preferences/storage.rs:239
+msgid "Downloaded files"
+msgstr "ダウンロードしたファイル"
+
+#: app/src/ui/preferences/storage.rs:240
+msgid "Sender logos, contact photos and previews"
+msgstr "差出人のロゴ、連絡先の写真、プレビュー"
+
+#. A child label, so the name below is the one a screen reader gets.
+#: app/src/ui/preferences/storage.rs:246
+msgid "Clear"
+msgstr "削除"
+
+#: app/src/ui/preferences/storage.rs:251
+msgid "Clear downloaded files"
+msgstr "ダウンロードしたファイルを削除"
+
+#: app/src/ui/preferences/storage.rs:257
+msgid "Everything else"
+msgstr "その他"
+
+#: app/src/ui/preferences/storage.rs:259
+msgid "Message lists, contacts, calendars and safety copies"
+msgstr "メッセージ一覧、連絡先、カレンダー、安全用のコピー"
 
 #. Translators: Google is a name; keep it as it is.
 #: app/src/ui/route_page.rs:80 app/src/ui/route_page.rs:83
@@ -5546,7 +5569,7 @@ msgstr "差出人として使うアドレス"
 msgid "Add Address"
 msgstr "アドレスを追加"
 
-#: app/src/ui/sender_prefs.rs:104 app/src/ui/sidebar.rs:3022
+#: app/src/ui/sender_prefs.rs:104 app/src/ui/sidebar.rs:3095
 msgid "Signature…"
 msgstr "署名…"
 
@@ -5594,61 +5617,61 @@ msgstr "まだ登録していない有効なアドレスを入力してくださ
 msgid "Stop the message from going out"
 msgstr "メッセージの送信を中止"
 
-#: app/src/ui/sidebar.rs:472 app/src/ui/thread_list.rs:540
+#: app/src/ui/sidebar.rs:475 app/src/ui/thread_list.rs:540
 msgid "Mail"
 msgstr "メール"
 
-#: app/src/ui/sidebar.rs:578 app/src/ui/sidebar.rs:1050
+#: app/src/ui/sidebar.rs:581 app/src/ui/sidebar.rs:1063
 #: app/src/ui/window/customize_mailboxes.rs:516
 msgid "Mailboxes"
 msgstr "メールボックス"
 
-#: app/src/ui/sidebar.rs:1039
+#: app/src/ui/sidebar.rs:1052
 msgid "Calendars"
 msgstr "カレンダー"
 
-#: app/src/ui/sidebar.rs:1832 app/src/ui/sidebar.rs:1834
-#: app/src/ui/sidebar.rs:2528 app/src/ui/sidebar.rs:2530
+#: app/src/ui/sidebar.rs:1847 app/src/ui/sidebar.rs:1849
+#: app/src/ui/sidebar.rs:2601 app/src/ui/sidebar.rs:2603
 msgid "VIPs"
 msgstr "VIP"
 
-#: app/src/ui/sidebar.rs:1876 app/src/ui/sidebar.rs:2499
+#: app/src/ui/sidebar.rs:1891 app/src/ui/sidebar.rs:2572
 msgid "Outbox"
 msgstr "送信トレイ"
 
-#: app/src/ui/sidebar.rs:1903 app/src/ui/sidebar.rs:2517
+#: app/src/ui/sidebar.rs:1918 app/src/ui/sidebar.rs:2590
 msgid "Follow Up"
 msgstr "フォローアップ"
 
-#: app/src/ui/sidebar.rs:1956 app/src/ui/sidebar.rs:1958
+#: app/src/ui/sidebar.rs:1971 app/src/ui/sidebar.rs:1973
 msgid "Notifications muted"
 msgstr "通知はミュート中"
 
-#: app/src/ui/sidebar.rs:1986 app/src/ui/window/customize_mailboxes.rs:327
+#: app/src/ui/sidebar.rs:2001 app/src/ui/window/customize_mailboxes.rs:327
 msgid "Add to Favorites"
 msgstr "お気に入りに追加"
 
-#: app/src/ui/sidebar.rs:1987 app/src/ui/window/customize_mailboxes.rs:330
+#: app/src/ui/sidebar.rs:2002 app/src/ui/window/customize_mailboxes.rs:330
 msgid "Remove from Favorites"
 msgstr "お気に入りから削除"
 
-#: app/src/ui/sidebar.rs:2000
+#: app/src/ui/sidebar.rs:2015
 msgid "Holds folders, not mail"
 msgstr "メールを含まず、フォルダーを含みます"
 
-#: app/src/ui/sidebar.rs:2244
+#: app/src/ui/sidebar.rs:2317
 msgid "Approximate unread message count from downloaded mail"
 msgstr "ダウンロード済みのメールから数えた未読メッセージのおおよその数"
 
-#: app/src/ui/sidebar.rs:2247
+#: app/src/ui/sidebar.rs:2320
 msgid "Unread messages counted on the server"
 msgstr "サーバー上で数えた未読メッセージ"
 
-#: app/src/ui/sidebar.rs:2250
+#: app/src/ui/sidebar.rs:2323
 msgid "Counting unread messages on the server…"
 msgstr "サーバー上の未読メッセージを数えています…"
 
-#: app/src/ui/sidebar.rs:2253
+#: app/src/ui/sidebar.rs:2326
 msgid ""
 "Unread count unavailable. The account may be offline or the server may not "
 "support these conditions."
@@ -5656,96 +5679,96 @@ msgstr ""
 "未読数を取得できません。アカウントがオフラインか、サーバーがこの条件に対応し"
 "ていない可能性があります。"
 
-#: app/src/ui/sidebar.rs:2336
+#: app/src/ui/sidebar.rs:2409
 msgid "{mailbox}, {count} unread message"
 msgid_plural "{mailbox}, {count} unread messages"
 msgstr[0] "{mailbox}、未読{count}件"
 
-#: app/src/ui/sidebar.rs:2342
+#: app/src/ui/sidebar.rs:2415
 msgid "{mailbox}, {count} message"
 msgid_plural "{mailbox}, {count} messages"
 msgstr[0] "{mailbox}、{count}件のメッセージ"
 
-#: app/src/ui/sidebar.rs:2360
+#: app/src/ui/sidebar.rs:2433
 msgid "{account}, {count} unread message"
 msgid_plural "{account}, {count} unread messages"
 msgstr[0] "{account}、{count} 件の未読メッセージ"
 
-#: app/src/ui/sidebar.rs:2630 app/src/ui/sidebar.rs:2762
-#: app/src/ui/sidebar.rs:3140
+#: app/src/ui/sidebar.rs:2703 app/src/ui/sidebar.rs:2835
+#: app/src/ui/sidebar.rs:3213
 msgid "Move Up"
 msgstr "上に移動"
 
-#: app/src/ui/sidebar.rs:2631 app/src/ui/sidebar.rs:2765
-#: app/src/ui/sidebar.rs:3141
+#: app/src/ui/sidebar.rs:2704 app/src/ui/sidebar.rs:2838
+#: app/src/ui/sidebar.rs:3214
 msgid "Move Down"
 msgstr "下に移動"
 
-#: app/src/ui/sidebar.rs:2812
+#: app/src/ui/sidebar.rs:2885
 msgid "Mark All as Read"
 msgstr "すべて既読にする"
 
-#: app/src/ui/sidebar.rs:2848
+#: app/src/ui/sidebar.rs:2921
 msgid "Unmute Notifications"
 msgstr "通知のミュートを解除"
 
-#: app/src/ui/sidebar.rs:2849
+#: app/src/ui/sidebar.rs:2922
 msgid "Mute Notifications"
 msgstr "通知をミュート"
 
-#: app/src/ui/sidebar.rs:2861
+#: app/src/ui/sidebar.rs:2934
 msgid "Empty Trash…"
 msgstr "ゴミ箱を空にする…"
 
-#: app/src/ui/sidebar.rs:2862
+#: app/src/ui/sidebar.rs:2935
 msgid "Empty Junk…"
 msgstr "迷惑メールを空にする…"
 
-#: app/src/ui/sidebar.rs:3021
+#: app/src/ui/sidebar.rs:3094
 msgid "Automatic Reply…"
 msgstr "自動返信…"
 
-#: app/src/ui/sidebar.rs:3023
+#: app/src/ui/sidebar.rs:3096
 msgid "Rules…"
 msgstr "ルール…"
 
-#: app/src/ui/sidebar.rs:3024 app/src/ui/window.rs:4115
+#: app/src/ui/sidebar.rs:3097 app/src/ui/window.rs:4175
 msgid "Hide My Email…"
 msgstr "メールアドレスを非公開…"
 
-#: app/src/ui/sidebar.rs:3033
+#: app/src/ui/sidebar.rs:3106
 msgid "On this computer"
 msgstr "このコンピューター上"
 
-#: app/src/ui/sidebar.rs:3041
+#: app/src/ui/sidebar.rs:3114
 msgid "On this computer. Show or hide this account's mailboxes"
 msgstr "このコンピューター上。このアカウントのメールボックスを表示／非表示"
 
-#: app/src/ui/sidebar.rs:3042
+#: app/src/ui/sidebar.rs:3115
 msgid "Show or hide this account's mailboxes"
 msgstr "このアカウントのメールボックスを表示／非表示"
 
-#: app/src/ui/sidebar.rs:3121 app/src/ui/window.rs:4110
+#: app/src/ui/sidebar.rs:3194 app/src/ui/window.rs:4170
 msgid "Check for Mail"
 msgstr "メールを確認"
 
-#: app/src/ui/sidebar.rs:3125
+#: app/src/ui/sidebar.rs:3198
 msgid "Manage Folders…"
 msgstr "フォルダーを管理…"
 
-#: app/src/ui/sidebar.rs:3147
+#: app/src/ui/sidebar.rs:3220
 msgid "Switch to JMAP…"
 msgstr "JMAPに切り替え…"
 
-#: app/src/ui/sidebar.rs:3149
+#: app/src/ui/sidebar.rs:3222
 msgid "Messages That Will Not Download…"
 msgstr "ダウンロードできないメッセージ…"
 
-#: app/src/ui/sidebar.rs:3157
+#: app/src/ui/sidebar.rs:3230
 msgid "Remove…"
 msgstr "削除…"
 
-#: app/src/ui/sidebar.rs:3867
+#: app/src/ui/sidebar.rs:3940
 msgid "99+"
 msgstr "99+"
 
@@ -6369,10 +6392,6 @@ msgstr "メールを検索、例: from:ann has:attachment"
 msgid "All Inboxes"
 msgstr "すべての受信トレイ"
 
-#: app/src/ui/thread_list.rs:459 app/src/ui/thread_list.rs:479
-msgid "Show Mailboxes"
-msgstr "メールボックスを表示"
-
 #: app/src/ui/thread_list.rs:469
 msgid "Search (/)"
 msgstr "検索（/）"
@@ -6559,82 +6578,82 @@ msgstr "連絡先の相手にのみ返信"
 msgid "Bring your old mail from another app"
 msgstr "別のアプリから以前のメールを取り込みます"
 
-#: app/src/ui/window.rs:313
+#: app/src/ui/window.rs:317
 msgid "Could not load mail: {reason}"
 msgstr "メールを読み込めませんでした: {reason}"
 
-#: app/src/ui/window.rs:323
+#: app/src/ui/window.rs:327
 msgid "Added {account}. Downloading mail…"
 msgstr "{account}を追加しました。メールをダウンロード中…"
 
-#: app/src/ui/window.rs:327 app/src/ui/window.rs:3272
+#: app/src/ui/window.rs:331 app/src/ui/window.rs:3332
 msgid "{account} is signed in again."
 msgstr "{account}に再ログインしました。"
 
-#: app/src/ui/window.rs:338
+#: app/src/ui/window.rs:342
 msgid "Could not print: {reason}"
 msgstr "印刷できませんでした: {reason}"
 
-#: app/src/ui/window.rs:987
+#: app/src/ui/window.rs:1020
 msgid "Penguin Mail (Demo)"
 msgstr "Penguin Mail（デモ）"
 
-#: app/src/ui/window.rs:1528
+#: app/src/ui/window.rs:1567
 msgid "Could not read accounts: {reason}"
 msgstr "アカウントを読み取れませんでした: {reason}"
 
-#: app/src/ui/window.rs:1803
+#: app/src/ui/window.rs:1842
 msgid "Could not keep the certificate"
 msgstr "証明書を保存できませんでした"
 
-#: app/src/ui/window.rs:2362
+#: app/src/ui/window.rs:2420
 msgid "Could not delete the mail: {reason}"
 msgstr "メールを削除できませんでした: {reason}"
 
-#: app/src/ui/window.rs:2469
+#: app/src/ui/window.rs:2527
 msgid "Turn On the {service}"
 msgstr "{service}を有効にする"
 
-#: app/src/ui/window.rs:2679 app/src/ui/window.rs:2682
+#: app/src/ui/window.rs:2737 app/src/ui/window.rs:2740
 msgid "Move to Inbox"
 msgstr "受信トレイに移動"
 
-#: app/src/ui/window.rs:2859
+#: app/src/ui/window.rs:2917
 msgid "Search all folders"
 msgstr "すべてのフォルダーを検索"
 
-#: app/src/ui/window.rs:3046 app/src/ui/window.rs:3060
+#: app/src/ui/window.rs:3106 app/src/ui/window.rs:3120
 msgid "Add an account to reply or forward"
 msgstr "返信や転送をするにはアカウントを追加してください"
 
-#: app/src/ui/window.rs:3347
+#: app/src/ui/window.rs:3407
 msgid "The import has ended. Open Import Mail to see how it went."
 msgstr ""
 "インポートが終わりました。「メールをインポート」を開くと結果を確認できます。"
 
-#: app/src/ui/window.rs:3528
+#: app/src/ui/window.rs:3588
 msgid "This copy of Penguin Mail was built without Microsoft sign-in."
 msgstr ""
 "この Penguin Mail は Microsoft へのログインに対応せずにビルドされています。"
 
-#: app/src/ui/window.rs:3543 app/src/ui/window.rs:3555
+#: app/src/ui/window.rs:3603 app/src/ui/window.rs:3615
 msgid "Continue in your browser"
 msgstr "ブラウザーで続けてください"
 
-#: app/src/ui/window.rs:3606
+#: app/src/ui/window.rs:3666
 msgid "This copy of Penguin Mail was built without Google sign-in."
 msgstr "このPenguin Mailは、Googleログイン機能なしでビルドされています。"
 
 #. Translators: Google is a name; keep it as it is.
-#: app/src/ui/window.rs:3609
+#: app/src/ui/window.rs:3669
 msgid "Set up your own Google project"
 msgstr "自分の Google プロジェクトを設定する"
 
-#: app/src/ui/window.rs:3628
+#: app/src/ui/window.rs:3688
 msgid "Get a Release"
 msgstr "リリース版を入手"
 
-#: app/src/ui/window.rs:3752
+#: app/src/ui/window.rs:3812
 msgid ""
 "Could not check for messages the server holds to send later, so {account} "
 "stays: {reason}"
@@ -6642,106 +6661,106 @@ msgstr ""
 "サーバーが保持する予約送信メッセージを確認できなかったため、{account}を削除し"
 "ません: {reason}"
 
-#: app/src/ui/window.rs:3770
+#: app/src/ui/window.rs:3830
 msgid "Could not check for unsent messages, so {account} stays: {reason}"
 msgstr ""
 "未送信のメッセージを確認できなかったため、{account} は残ります: {reason}"
 
-#: app/src/ui/window.rs:3788
+#: app/src/ui/window.rs:3848
 msgid "Remove {account}?"
 msgstr "{account}を削除しますか？"
 
-#: app/src/ui/window.rs:3817
+#: app/src/ui/window.rs:3877
 msgid "Could not save its unsent messages, so {account} stays: {reason}"
 msgstr ""
 "未送信のメッセージを保存できなかったため、{account} は残ります: {reason}"
 
-#: app/src/ui/window.rs:3827
+#: app/src/ui/window.rs:3887
 msgid "Remove Anyway"
 msgstr "確認せずに削除"
 
-#: app/src/ui/window.rs:3840
+#: app/src/ui/window.rs:3900
 msgid "Could not remove {account}: {reason}"
 msgstr "{account}を削除できませんでした: {reason}"
 
-#: app/src/ui/window.rs:4104 app/src/ui/window.rs:4228
+#: app/src/ui/window.rs:4164 app/src/ui/window.rs:4289
 msgid "Assistant"
 msgstr "アシスタント"
 
-#: app/src/ui/window.rs:4112
+#: app/src/ui/window.rs:4172
 msgid "Add Account…"
 msgstr "アカウントを追加…"
 
-#: app/src/ui/window.rs:4113
+#: app/src/ui/window.rs:4173
 msgid "Import Mail…"
 msgstr "メールをインポート…"
 
-#: app/src/ui/window.rs:4114
+#: app/src/ui/window.rs:4174
 msgid "New Smart Mailbox…"
 msgstr "新しいスマートメールボックス…"
 
-#: app/src/ui/window.rs:4126
+#: app/src/ui/window.rs:4186
 msgid "Customize Mailboxes…"
 msgstr "メールボックスをカスタマイズ…"
 
-#: app/src/ui/window.rs:4130 app/src/ui/window/shortcuts.rs:255
+#: app/src/ui/window.rs:4190 app/src/ui/window/shortcuts.rs:255
 msgid "Keyboard Shortcuts"
 msgstr "キーボードショートカット"
 
-#: app/src/ui/window.rs:4132
+#: app/src/ui/window.rs:4192
 msgid "Donate"
 msgstr "寄付"
 
-#: app/src/ui/window.rs:4133
+#: app/src/ui/window.rs:4193
 msgid "Quit"
 msgstr "終了"
 
-#: app/src/ui/window.rs:4139 app/src/ui/window.rs:4141
+#: app/src/ui/window.rs:4199 app/src/ui/window.rs:4201
 msgid "Main Menu"
 msgstr "メインメニュー"
 
-#: app/src/ui/window.rs:4240 app/src/ui/window.rs:4241
+#: app/src/ui/window.rs:4301 app/src/ui/window.rs:4302
 msgid "Dock"
 msgstr "Dock"
 
-#: app/src/ui/window.rs:4321
+#: app/src/ui/window.rs:4382
 msgid "Open a conversation first."
 msgstr "先に会話を開いてください。"
 
-#: app/src/ui/window.rs:4373
+#: app/src/ui/window.rs:4434
 msgid "Add a mail account first"
 msgstr "先にメールアカウントを追加してください"
 
-#: app/src/ui/window.rs:4836
+#: app/src/ui/window.rs:4897
 msgid "The message did not load, so there is nothing to reply to yet"
 msgstr "メッセージを読み込めなかったため、まだ返信する相手がありません"
 
 #. Translators: {account} is an email address.
-#: app/src/ui/window.rs:4948
+#: app/src/ui/window.rs:5010
 msgid "The calendar and contacts of {account} are connected."
 msgstr "{account} のカレンダーと連絡先を接続しました。"
 
-#: app/src/ui/window.rs:5064
+#: app/src/ui/window.rs:5126
 msgid "Open a message from the person first"
 msgstr "先にその人からのメッセージを開いてください"
 
-#: app/src/ui/window.rs:5275
+#: app/src/ui/window.rs:5337
 msgid "Penguin Mail shows the new language after a restart"
 msgstr "再起動後に新しい言語で表示します"
 
-#: app/src/ui/window.rs:5277 app/src/update/mod.rs:78
+#: app/src/ui/window.rs:5339 app/src/update/mod.rs:78
 msgid "Restart"
 msgstr "再起動"
 
-#: app/src/ui/window.rs:5342
+#: app/src/ui/window.rs:5404
 msgid "Show Rules"
 msgstr "ルールを表示"
 
-#: app/src/ui/window.rs:5368
+#: app/src/ui/window.rs:5430
 msgid "Messages That Will Not Download"
 msgstr "ダウンロードできないメッセージ"
 
-#: app/src/ui/window.rs:5370
+#: app/src/ui/window.rs:5432
 msgid ""
 "Penguin Mail could not download these from {address}'s server. It tries "
 "again at each check, except for a message too large to download."
@@ -6775,35 +6794,35 @@ msgstr ""
 "サイドバーにアドレスの代わりに名前を表示します。空欄にするとアドレスを表示し"
 "ます。"
 
-#: app/src/ui/window/attachments.rs:111
+#: app/src/ui/window/attachments.rs:134
 msgid "Save Attachments"
 msgstr "添付ファイルを保存"
 
-#: app/src/ui/window/attachments.rs:210
+#: app/src/ui/window/attachments.rs:244
 msgid "Downloading {file}…"
 msgstr "{file}をダウンロード中…"
 
-#: app/src/ui/window/attachments.rs:234 app/src/ui/window/attachments.rs:263
-#: app/src/ui/window/attachments.rs:302
+#: app/src/ui/window/attachments.rs:268 app/src/ui/window/attachments.rs:345
+#: app/src/ui/window/attachments.rs:384
 msgid "Could not save {file}: {reason}"
 msgstr "{file}を保存できませんでした: {reason}"
 
-#: app/src/ui/window/attachments.rs:249 app/src/ui/window/attachments.rs:421
-#: app/src/ui/window/attachments.rs:427 app/src/ui/window/detached.rs:295
+#: app/src/ui/window/attachments.rs:331 app/src/ui/window/attachments.rs:503
+#: app/src/ui/window/attachments.rs:509 app/src/ui/window/detached.rs:295
 msgid "Save As…"
 msgstr "名前を付けて保存…"
 
-#: app/src/ui/window/attachments.rs:287 app/src/ui/window/export.rs:64
+#: app/src/ui/window/attachments.rs:369 app/src/ui/window/export.rs:64
 #: app/src/ui/window/export.rs:112 app/src/ui/window/export.rs:144
 #: app/src/ui/window/export.rs:205
 msgid "Saved {file}"
 msgstr "{file}を保存しました"
 
-#: app/src/ui/window/attachments.rs:290
+#: app/src/ui/window/attachments.rs:372
 msgid "Open"
 msgstr "開く"
 
-#: app/src/ui/window/attachments.rs:425 app/src/ui/window/attachments.rs:428
+#: app/src/ui/window/attachments.rs:507 app/src/ui/window/attachments.rs:510
 msgid "Open in Another Program"
 msgstr "別のプログラムで開く"
 
@@ -6941,11 +6960,11 @@ msgstr ""
 "\n"
 "{senders}"
 
-#: app/src/ui/window/images.rs:90
+#: app/src/ui/window/images.rs:91
 msgid "Always"
 msgstr "常に"
 
-#: app/src/ui/window/images.rs:178
+#: app/src/ui/window/images.rs:180
 msgid "Could not remember that sender: {reason}"
 msgstr "差出人を記憶できませんでした: {reason}"
 
@@ -6985,7 +7004,7 @@ msgstr "メッセージがありません"
 msgid "Could not open the reply: {reason}"
 msgstr "返信を開けませんでした: {reason}"
 
-#: app/src/ui/window/message_menu.rs:224 app/src/ui/window/shortcuts.rs:453
+#: app/src/ui/window/message_menu.rs:224 app/src/ui/window/shortcuts.rs:457
 msgid "Copied {address}"
 msgstr "{address}をコピーしました"
 
@@ -7073,15 +7092,15 @@ msgstr "アプリを終了しています。"
 msgid "Open Page"
 msgstr "ページを開く"
 
-#: app/src/ui/window/shortcuts.rs:296
+#: app/src/ui/window/shortcuts.rs:299
 msgid "Checking for mail"
 msgstr "新着メールを確認中"
 
-#: app/src/ui/window/shortcuts.rs:447
+#: app/src/ui/window/shortcuts.rs:450
 msgid "Link copied without trackers"
 msgstr "トラッカーなしでリンクをコピーしました"
 
-#: app/src/ui/window/spaces.rs:262
+#: app/src/ui/window/spaces.rs:269
 msgid "Show Event"
 msgstr "予定を表示"
 
@@ -7168,159 +7187,159 @@ msgstr ""
 "Gmail では、アプリが 1 日にダウンロードできるメールの量に上限があります。"
 "Penguin Mail は後でもう一度試します。"
 
-#: client/src/add_account.rs:119
+#: client/src/add_account.rs:89
 msgid "Did you mean {address}?"
 msgstr "{address} ではありませんか？"
 
-#: client/src/add_account.rs:153
+#: client/src/add_account.rs:123
 msgid "Type the whole address, such as dana@example.com."
 msgstr "dana@example.com のように、アドレス全体を入力してください。"
 
-#: client/src/add_account.rs:263
+#: client/src/add_account.rs:233
 msgid "Leave on Server"
 msgstr "サーバーに残す"
 
-#: client/src/add_account.rs:264
+#: client/src/add_account.rs:234
 msgid "Remove After Downloading"
 msgstr "ダウンロード後に削除"
 
-#: client/src/add_account.rs:266
+#: client/src/add_account.rs:236
 msgid "Remove After {count} Day"
 msgid_plural "Remove After {count} Days"
 msgstr[0] "{count} 日後に削除"
 
-#: client/src/add_account.rs:327
+#: client/src/add_account.rs:297
 msgid "{provider} has no IMAP, so other mail apps cannot reach it."
 msgstr ""
 "{provider} は IMAP に対応していないため、他のメールアプリから接続できません。"
 
-#: client/src/add_account.rs:334
+#: client/src/add_account.rs:304
 msgid "Penguin Mail cannot reach {provider} yet."
 msgstr "Penguin Mail はまだ {provider} に接続できません。"
 
-#: client/src/add_account.rs:467
+#: client/src/add_account.rs:437
 msgid "{provider} also offers POP3"
 msgstr "{provider} は POP3 にも対応しています"
 
-#: client/src/add_account.rs:478
+#: client/src/add_account.rs:448
 msgid "Incoming over {protocol}"
 msgstr "{protocol} による受信"
 
-#: client/src/add_account.rs:488
+#: client/src/add_account.rs:458
 msgid "Penguin Mail found no mail servers for {domain}. Enter them below."
 msgstr ""
 "{domain} のメールサーバーが見つかりませんでした。下に入力してください。"
 
-#: client/src/add_account.rs:513
+#: client/src/add_account.rs:483
 msgid "{provider} needs an app password."
 msgstr "{provider} にはアプリパスワードが必要です。"
 
-#: client/src/add_account.rs:515
+#: client/src/add_account.rs:485
 msgid "With two-step sign-in on, {provider} needs an app password."
 msgstr ""
 "2 段階認証を有効にしている場合、{provider} にはアプリパスワードが必要です。"
 
-#: client/src/add_account.rs:521
+#: client/src/add_account.rs:491
 msgid "Make one in {provider}'s settings."
 msgstr "{provider} の設定で作成してください。"
 
-#: client/src/add_account.rs:531
+#: client/src/add_account.rs:501
 msgid "App Password"
 msgstr "アプリパスワード"
 
-#: client/src/add_account.rs:567
+#: client/src/add_account.rs:537
 msgid "{host} · port {port} · {security}"
 msgstr "{host} · ポート {port} · {security}"
 
-#: client/src/add_account.rs:584 client/src/add_account.rs:588
+#: client/src/add_account.rs:554 client/src/add_account.rs:558
 msgid "{first} and {host}"
 msgstr "{first} と {host}"
 
-#: client/src/add_account.rs:596
+#: client/src/add_account.rs:566
 msgid "{first} and {second}"
 msgstr "{first} と {second}"
 
-#: client/src/add_account.rs:604
+#: client/src/add_account.rs:574
 msgid "{hosts} · {security}"
 msgstr "{hosts} · {security}"
 
-#: client/src/add_account.rs:614
+#: client/src/add_account.rs:584
 msgid ""
 "Penguin Mail's own list knows this provider. Nothing has left this computer."
 msgstr ""
 "Penguin Mail 内の一覧で見つかりました。このコンピューターから情報は送信してい"
 "ません。"
 
-#: client/src/add_account.rs:616
+#: client/src/add_account.rs:586
 msgid "Found by its mail servers. Nothing else was asked."
 msgstr "メールサーバーから見つかりました。他への問い合わせは行っていません。"
 
-#: client/src/add_account.rs:618
+#: client/src/add_account.rs:588
 msgid "Found in the domain's own settings."
 msgstr "ドメイン自身の設定から見つかりました。"
 
-#: client/src/add_account.rs:620
+#: client/src/add_account.rs:590
 msgid "Found in Mozilla's provider list."
 msgstr "Mozilla のプロバイダー一覧から見つかりました。"
 
-#: client/src/add_account.rs:621
+#: client/src/add_account.rs:591
 msgid "Found by trying common server names."
 msgstr "一般的なサーバー名を試して見つかりました。"
 
-#: client/src/add_account.rs:622
+#: client/src/add_account.rs:592
 msgid "The servers you gave."
 msgstr "入力されたサーバーです。"
 
-#: client/src/add_account.rs:631
+#: client/src/add_account.rs:601
 msgid "{time} left"
 msgstr "残り {time}"
 
-#: client/src/add_account.rs:640
+#: client/src/add_account.rs:610
 msgid "two"
 msgstr "2"
 
-#: client/src/add_account.rs:641
+#: client/src/add_account.rs:611
 msgid "three"
 msgstr "3"
 
-#: client/src/add_account.rs:642
+#: client/src/add_account.rs:612
 msgid "four"
 msgstr "4"
 
-#: client/src/add_account.rs:643
+#: client/src/add_account.rs:613
 msgid "five"
 msgstr "5"
 
-#: client/src/add_account.rs:644
+#: client/src/add_account.rs:614
 msgid "six"
 msgstr "6"
 
-#: client/src/add_account.rs:645
+#: client/src/add_account.rs:615
 msgid "seven"
 msgstr "7"
 
-#: client/src/add_account.rs:646
+#: client/src/add_account.rs:616
 msgid "eight"
 msgstr "8"
 
-#: client/src/add_account.rs:647
+#: client/src/add_account.rs:617
 msgid "nine"
 msgstr "9"
 
-#: client/src/add_account.rs:658
+#: client/src/add_account.rs:628
 msgid "Waiting"
 msgstr "待機中"
 
-#: client/src/add_account.rs:659
+#: client/src/add_account.rs:629
 msgid "Empty"
 msgstr "空"
 
-#: client/src/add_account.rs:663
+#: client/src/add_account.rs:633
 msgid "{count} conversation"
 msgid_plural "{count} conversations"
 msgstr[0] "{count} 件のスレッド"
 
-#: client/src/add_account.rs:762
+#: client/src/add_account.rs:732
 msgid ""
 "The server refused the user name or password. If your company signs in with "
 "a domain, type the user name as DOMAIN\\user."
@@ -7328,7 +7347,7 @@ msgstr ""
 "サーバーがユーザー名またはパスワードを拒否しました。会社がドメインでサインイ"
 "ンする場合は、ユーザー名を DOMAIN\\user の形式で入力してください。"
 
-#: client/src/add_account.rs:765
+#: client/src/add_account.rs:735
 msgid ""
 "The server did not answer at that address. Check the address and your "
 "connection."
@@ -7336,7 +7355,7 @@ msgstr ""
 "そのアドレスのサーバーから応答がありませんでした。アドレスと接続を確認してく"
 "ださい。"
 
-#: client/src/add_account.rs:768
+#: client/src/add_account.rs:738
 msgid ""
 "This server would get your password unencrypted, so Penguin Mail does not "
 "send it."
@@ -7344,71 +7363,71 @@ msgstr ""
 "このサーバーはパスワードを暗号化せずに受け取ることになるため、Penguin Mail は"
 "送信しません。"
 
-#: client/src/add_account.rs:770
+#: client/src/add_account.rs:740
 msgid "That does not look like an Exchange server address."
 msgstr "Exchange サーバーのアドレスではないようです。"
 
-#: client/src/add_account.rs:872 client/src/add_account.rs:1448
+#: client/src/add_account.rs:842 client/src/add_account.rs:1418
 msgid "Could not sign in: {reason}"
 msgstr "ログインできませんでした: {reason}"
 
-#: client/src/add_account.rs:881
+#: client/src/add_account.rs:851
 msgid "The outgoing server refused the outgoing password."
 msgstr "送信サーバーが送信用パスワードを拒否しました。"
 
-#: client/src/add_account.rs:884
+#: client/src/add_account.rs:854
 msgid "The outgoing server refused its password"
 msgstr "送信サーバーがパスワードを拒否しました"
 
-#: client/src/add_account.rs:885
+#: client/src/add_account.rs:855
 msgid "Check the outgoing password in Server Settings, then choose Sign In."
 msgstr "サーバー設定で送信用パスワードを確認し、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:889
+#: client/src/add_account.rs:859
 msgid "The outgoing server refused the password."
 msgstr "送信サーバーがパスワードを拒否しました。"
 
-#: client/src/add_account.rs:897
+#: client/src/add_account.rs:867
 msgid "The incoming server refused the password."
 msgstr "受信サーバーがパスワードを拒否しました。"
 
-#: client/src/add_account.rs:905
+#: client/src/add_account.rs:875
 msgid "The server refused the password."
 msgstr "サーバーがパスワードを拒否しました。"
 
-#: client/src/add_account.rs:914
+#: client/src/add_account.rs:884
 msgid "IMAP is off for this account."
 msgstr "このアカウントでは IMAP が無効です。"
 
-#: client/src/add_account.rs:917
+#: client/src/add_account.rs:887
 msgid "IMAP is off for this account"
 msgstr "このアカウントでは IMAP が無効です"
 
-#: client/src/add_account.rs:920
+#: client/src/add_account.rs:890
 msgid "Turn on IMAP in {provider}'s settings, then choose Sign In."
 msgstr "{provider} の設定で IMAP を有効にして、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:923
+#: client/src/add_account.rs:893
 msgid "Turn on IMAP in your mail settings, then choose Sign In."
 msgstr "メール設定で IMAP を有効にして、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:931 client/src/add_account.rs:1484
+#: client/src/add_account.rs:901 client/src/add_account.rs:1454
 msgid "The certificate of {host} is not trusted."
 msgstr "{host} の証明書は信頼されていません。"
 
-#: client/src/add_account.rs:934
+#: client/src/add_account.rs:904
 msgid "Certificate not trusted"
 msgstr "信頼されていない証明書"
 
-#: client/src/add_account.rs:938
+#: client/src/add_account.rs:908
 msgid "Could not verify the secure connection to {host}."
 msgstr "{host} への安全な接続を検証できませんでした。"
 
-#: client/src/add_account.rs:942
+#: client/src/add_account.rs:912
 msgid "Secure connection failed"
 msgstr "安全な接続に失敗しました"
 
-#: client/src/add_account.rs:945
+#: client/src/add_account.rs:915
 msgid ""
 "If you use Proton Mail Bridge, export its TLS certificate and follow the "
 "setup guide, then try signing in again."
@@ -7416,19 +7435,19 @@ msgstr ""
 "Proton Mail Bridge をお使いの場合は、TLS 証明書をエクスポートして設定ガイドに"
 "従い、再度ログインしてください。"
 
-#: client/src/add_account.rs:949
+#: client/src/add_account.rs:919
 msgid "Set Up Proton Mail Bridge"
 msgstr "Proton Mail Bridge を設定"
 
-#: client/src/add_account.rs:957
+#: client/src/add_account.rs:927
 msgid "Could not reach {host}: {reason}"
 msgstr "{host} に接続できませんでした: {reason}"
 
-#: client/src/add_account.rs:961
+#: client/src/add_account.rs:931
 msgid "No answer on port {port}"
 msgstr "ポート {port} から応答がありません"
 
-#: client/src/add_account.rs:965
+#: client/src/add_account.rs:935
 msgid ""
 "The server did not answer. Check the server name and port, or try again when "
 "you are online."
@@ -7436,7 +7455,7 @@ msgstr ""
 "サーバーから応答がありません。サーバー名とポートを確認するか、オンラインに"
 "なってから再試行してください。"
 
-#: client/src/add_account.rs:985
+#: client/src/add_account.rs:955
 msgid ""
 "{host} answered but turned down another connection. Try again in a few "
 "minutes."
@@ -7444,19 +7463,19 @@ msgstr ""
 "{host} は応答しましたが、追加の接続を拒否しました。数分後に再試行してくださ"
 "い。"
 
-#: client/src/add_account.rs:989
+#: client/src/add_account.rs:959
 msgid "Too many connections"
 msgstr "接続数が多すぎます"
 
-#: client/src/add_account.rs:995
+#: client/src/add_account.rs:965
 msgid "{host} answered in a way this app cannot work with."
 msgstr "{host} の応答をこのアプリで処理できません。"
 
-#: client/src/add_account.rs:1007
+#: client/src/add_account.rs:977
 msgid "This app cannot send these sign-in details to the server."
 msgstr "このアプリはこれらのログイン情報をサーバーに送信できません。"
 
-#: client/src/add_account.rs:1023
+#: client/src/add_account.rs:993
 msgid ""
 "Penguin Mail cannot save your sign-in until the snap can reach your keyring. "
 "Run this command in a terminal, restart Penguin Mail, then add the account "
@@ -7466,23 +7485,23 @@ msgstr ""
 "を保存できません。端末でこのコマンドを実行し、Penguin Mail を再起動してから、"
 "アカウントを再度追加してください。"
 
-#: client/src/add_account.rs:1028
+#: client/src/add_account.rs:998
 msgid "Connect Your Keyring"
 msgstr "キーリングに接続"
 
-#: client/src/add_account.rs:1051
+#: client/src/add_account.rs:1021
 msgid "Could not reach {host}"
 msgstr "{host} に接続できませんでした"
 
-#: client/src/add_account.rs:1052
+#: client/src/add_account.rs:1022
 msgid "Your password was not sent."
 msgstr "パスワードは送信していません。"
 
-#: client/src/add_account.rs:1075 client/src/add_account.rs:2169
+#: client/src/add_account.rs:1045 client/src/add_account.rs:2139
 msgid "{provider} refused the password"
 msgstr "{provider} がパスワードを拒否しました"
 
-#: client/src/add_account.rs:1086
+#: client/src/add_account.rs:1056
 msgid ""
 "{provider} wants an app password here, not your website password. Make one, "
 "paste it above, then choose Sign In."
@@ -7490,39 +7509,39 @@ msgstr ""
 "{provider} にはウェブサイトのパスワードではなく、アプリパスワードが必要です。"
 "作成して上に貼り付け、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:1090 client/src/add_account.rs:2170
+#: client/src/add_account.rs:1060 client/src/add_account.rs:2140
 msgid "Check the password, then choose Sign In."
 msgstr "パスワードを確認して、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:1107
+#: client/src/add_account.rs:1077
 msgid "The server said: {reason}"
 msgstr "サーバーからの応答: {reason}"
 
-#: client/src/add_account.rs:1127
+#: client/src/add_account.rs:1097
 msgid "Make an App Password"
 msgstr "アプリパスワードを作成"
 
-#: client/src/add_account.rs:1131
+#: client/src/add_account.rs:1101
 msgid "Turn On IMAP"
 msgstr "IMAP を有効にする"
 
-#: client/src/add_account.rs:1277
+#: client/src/add_account.rs:1247
 msgid "{host} is not a server name."
 msgstr "{host} はサーバー名ではありません。"
 
-#: client/src/add_account.rs:1283
+#: client/src/add_account.rs:1253
 msgid "Type the incoming server's name."
 msgstr "受信サーバー名を入力してください。"
 
-#: client/src/add_account.rs:1284
+#: client/src/add_account.rs:1254
 msgid "Type the outgoing server's name."
 msgstr "送信サーバー名を入力してください。"
 
-#: client/src/add_account.rs:1449
+#: client/src/add_account.rs:1419
 msgid "Could not add the calendar: {reason}"
 msgstr "カレンダーを追加できませんでした: {reason}"
 
-#: client/src/add_account.rs:1464
+#: client/src/add_account.rs:1434
 msgid ""
 "To see this server's calendars there, open Preferences, then Accounts, open "
 "that account, and type this server's address under Calendar, Contacts and "
@@ -7532,7 +7551,7 @@ msgstr ""
 "ントを開き、「カレンダー・連絡先・ルールのサーバー」にサーバーのアドレスを入"
 "力してください。"
 
-#: client/src/add_account.rs:1477
+#: client/src/add_account.rs:1447
 msgid ""
 "The server did not take that user name and password. Where it uses two-step "
 "sign-in, it needs an app password."
@@ -7540,29 +7559,29 @@ msgstr ""
 "サーバーがユーザー名とパスワードを受け付けませんでした。2 段階認証を使用して"
 "いる場合は、アプリパスワードが必要です。"
 
-#: client/src/add_account.rs:1481
+#: client/src/add_account.rs:1451
 msgid ""
 "Penguin Mail could not reach that server. Check the address and your "
 "connection."
 msgstr "サーバーに接続できませんでした。アドレスと接続を確認してください。"
 
-#: client/src/add_account.rs:1490
+#: client/src/add_account.rs:1460
 msgid "No calendar was found at that address."
 msgstr "そのアドレスにカレンダーが見つかりませんでした。"
 
-#: client/src/add_account.rs:1511
+#: client/src/add_account.rs:1481
 msgid "Mail is downloading. You can close this window."
 msgstr "メールをダウンロード中です。このウィンドウは閉じてもかまいません。"
 
-#: client/src/add_account.rs:1512 client/src/add_account.rs:1550
+#: client/src/add_account.rs:1482 client/src/add_account.rs:1520
 msgid "Your mail is here."
 msgstr "メールの準備ができました。"
 
-#: client/src/add_account.rs:1521
+#: client/src/add_account.rs:1491
 msgid "Filters, aliases and the automatic reply aren't available this way."
 msgstr "この方法では、フィルタ、エイリアス、自動返信は使えません。"
 
-#: client/src/add_account.rs:1535
+#: client/src/add_account.rs:1505
 msgid ""
 "Your organization did not allow one of the permissions Penguin Mail asked "
 "for, so this feature stays off:"
@@ -7573,7 +7592,7 @@ msgstr[0] ""
 "組織が Penguin Mail の求めた権限のうち {count} 件を許可しなかったため、次の機"
 "能は無効です:"
 
-#: client/src/add_account.rs:1542
+#: client/src/add_account.rs:1512
 msgid "You left one box unticked on Google's page, so this feature stays off:"
 msgid_plural ""
 "You left {count} boxes unticked on Google's page, so these features stay off:"
@@ -7581,11 +7600,11 @@ msgstr[0] ""
 "Google のページで {count} 個のチェックボックスを選択しなかったため、次の機能"
 "は無効です:"
 
-#: client/src/add_account.rs:1549
+#: client/src/add_account.rs:1519
 msgid "Mail is downloading."
 msgstr "メールをダウンロード中です。"
 
-#: client/src/add_account.rs:1569
+#: client/src/add_account.rs:1539
 msgid ""
 "Newest mail comes first. Older mail keeps coming in the background, even "
 "with the window closed."
@@ -7593,11 +7612,11 @@ msgstr ""
 "新しいメールから取得します。古いメールは、ウィンドウを閉じてもバックグラウン"
 "ドで取得します。"
 
-#: client/src/add_account.rs:1572
+#: client/src/add_account.rs:1542
 msgid "Penguin Mail keeps checking for new mail, even with the window closed."
 msgstr "Penguin Mail はウィンドウを閉じても新着メールを確認します。"
 
-#: client/src/add_account.rs:1583
+#: client/src/add_account.rs:1553
 msgid ""
 "Penguin Mail downloads the server's mail into Inbox and keeps checking in "
 "the background, even with the window closed. Mail stays on the server."
@@ -7605,7 +7624,7 @@ msgstr ""
 "Penguin Mail はサーバーのメールを受信トレイにダウンロードし、ウィンドウを閉じ"
 "てもバックグラウンドで確認を続けます。メールはサーバーに残します。"
 
-#: client/src/add_account.rs:1586
+#: client/src/add_account.rs:1556
 msgid ""
 "Penguin Mail downloads the server's mail into Inbox and keeps checking in "
 "the background, even with the window closed. It removes each message from "
@@ -7615,7 +7634,7 @@ msgstr ""
 "てもバックグラウンドで確認を続けます。ダウンロードしたメールはサーバーから削"
 "除します。"
 
-#: client/src/add_account.rs:1589
+#: client/src/add_account.rs:1559
 msgid ""
 "Penguin Mail downloads the server's mail into Inbox and keeps checking in "
 "the background, even with the window closed. It removes each message from "
@@ -7629,27 +7648,27 @@ msgstr[0] ""
 "てもバックグラウンドで確認を続けます。ダウンロードから {days} 日後にサーバー"
 "から削除します。"
 
-#: client/src/add_account.rs:1605
+#: client/src/add_account.rs:1575
 msgid "Penguin Mail needs the password for {address} again."
 msgstr "{address} のパスワードを再度入力してください。"
 
-#: client/src/add_account.rs:1614
+#: client/src/add_account.rs:1584
 msgid "Choose Sign In With Browser to sign in to {address} again."
 msgstr "「ブラウザーでログイン」を選び、{address} に再度ログインしてください。"
 
-#: client/src/add_account.rs:1623
+#: client/src/add_account.rs:1593
 msgid "Sign in again through the browser to keep {account} syncing"
 msgstr "{account} の同期を続けるにはブラウザーから再度ログインしてください"
 
-#: client/src/add_account.rs:1624
+#: client/src/add_account.rs:1594
 msgid "Sign in again to keep {account} syncing"
 msgstr "{account} の同期を続けるには再度ログインしてください"
 
-#: client/src/add_account.rs:1754
+#: client/src/add_account.rs:1724
 msgid "API Token"
 msgstr "API トークン"
 
-#: client/src/add_account.rs:1773
+#: client/src/add_account.rs:1743
 msgid ""
 "Make an API token in {provider}'s settings with this access: {access}. Paste "
 "it here."
@@ -7657,43 +7676,43 @@ msgstr ""
 "{provider} の設定で、次のアクセス権を持つ API トークンを作成し、ここに貼り付"
 "けてください: {access}"
 
-#: client/src/add_account.rs:1778
+#: client/src/add_account.rs:1748
 msgid "Make an API token in {provider}'s settings and paste it here."
 msgstr "{provider} の設定で API トークンを作成し、ここに貼り付けてください。"
 
-#: client/src/add_account.rs:1785
+#: client/src/add_account.rs:1755
 msgid "Tokens need a plan above {plan}."
 msgstr "トークンには {plan} より上のプランが必要です。"
 
-#: client/src/add_account.rs:1791 client/src/add_account/post.rs:447
+#: client/src/add_account.rs:1761 client/src/add_account/post.rs:447
 msgid "{provider} signs in with an API token"
 msgstr "{provider} は API トークンでログインします"
 
-#: client/src/add_account.rs:1801 client/src/add_account/post.rs:455
+#: client/src/add_account.rs:1771 client/src/add_account/post.rs:455
 msgid "How to Make a Token"
 msgstr "トークンの作成方法"
 
-#: client/src/add_account.rs:1811
+#: client/src/add_account.rs:1781
 msgid "Sign in to {provider}"
 msgstr "{provider} にログイン"
 
-#: client/src/add_account.rs:1815 client/src/add_account/pages.rs:166
+#: client/src/add_account.rs:1785 client/src/add_account/pages.rs:166
 msgid "Sign in to {domain}"
 msgstr "{domain} にログイン"
 
-#: client/src/add_account.rs:1824
+#: client/src/add_account.rs:1794
 msgid "The JMAP server you gave."
 msgstr "入力された JMAP サーバーです。"
 
-#: client/src/add_account.rs:1828
+#: client/src/add_account.rs:1798
 msgid "Penguin Mail found {provider}'s JMAP server."
 msgstr "{provider} の JMAP サーバーが見つかりました。"
 
-#: client/src/add_account.rs:1832
+#: client/src/add_account.rs:1802
 msgid "Penguin Mail found a JMAP server for {domain}."
 msgstr "{domain} の JMAP サーバーが見つかりました。"
 
-#: client/src/add_account.rs:1851
+#: client/src/add_account.rs:1821
 msgid ""
 "{host} is outside {domain}. Your token goes there only after you check the "
 "box."
@@ -7701,7 +7720,7 @@ msgstr ""
 "{host} は {domain} の外部です。チェックボックスを選択した場合にのみトークンを"
 "送信します。"
 
-#: client/src/add_account.rs:1854
+#: client/src/add_account.rs:1824
 msgid ""
 "{host} is outside {domain}. Your password goes there only after you check "
 "the box."
@@ -7709,126 +7728,126 @@ msgstr ""
 "{host} は {domain} の外部です。チェックボックスを選択した場合にのみパスワード"
 "を送信します。"
 
-#: client/src/add_account.rs:1857
+#: client/src/add_account.rs:1827
 msgid "Use {host}"
 msgstr "{host} を使う"
 
-#: client/src/add_account.rs:1866
+#: client/src/add_account.rs:1836
 msgid "Sign in with an app password over IMAP and SMTP"
 msgstr "アプリパスワードで IMAP と SMTP にログイン"
 
-#: client/src/add_account.rs:1868
+#: client/src/add_account.rs:1838
 msgid "Sign in with your password over IMAP and SMTP"
 msgstr "パスワードで IMAP と SMTP にログイン"
 
-#: client/src/add_account.rs:1896
+#: client/src/add_account.rs:1866
 msgid "Enter the server's address or its JMAP session URL."
 msgstr "サーバーのアドレスまたは JMAP セッション URL を入力してください。"
 
-#: client/src/add_account.rs:1908
+#: client/src/add_account.rs:1878
 msgid "Penguin Mail reaches JMAP servers over HTTPS only."
 msgstr "Penguin Mail は HTTPS 経由でのみ JMAP サーバーに接続します。"
 
-#: client/src/add_account.rs:2053
+#: client/src/add_account.rs:2023
 msgid "Sign in on {provider}'s own page instead of making a token."
 msgstr "トークンを作成する代わりに、{provider} のページでログインします。"
 
-#: client/src/add_account.rs:2061
+#: client/src/add_account.rs:2031
 msgid "Masked Email needs an API token."
 msgstr "マスクメールには API トークンが必要です。"
 
-#: client/src/add_account.rs:2078
+#: client/src/add_account.rs:2048
 msgid "Sign in to {provider} if it asks."
 msgstr "求められた場合は {provider} にログインしてください。"
 
-#: client/src/add_account.rs:2081
+#: client/src/add_account.rs:2051
 msgid "Read what Penguin Mail asks for and allow it."
 msgstr "Penguin Mail が求める権限を確認し、許可してください。"
 
-#: client/src/add_account.rs:2106
+#: client/src/add_account.rs:2076
 msgid "{provider} refused the sign-in"
 msgstr "{provider} がログインを拒否しました"
 
-#: client/src/add_account.rs:2107
+#: client/src/add_account.rs:2077
 msgid "Choose Sign In With Browser to try again."
 msgstr "「ブラウザーでログイン」を選んで再試行してください。"
 
-#: client/src/add_account.rs:2110
+#: client/src/add_account.rs:2080
 msgid "The sign-in was declined"
 msgstr "ログインを拒否されました"
 
-#: client/src/add_account.rs:2112
+#: client/src/add_account.rs:2082
 msgid "Choose Sign In With Browser and allow access on {provider}'s page."
 msgstr ""
 "「ブラウザーでログイン」を選び、{provider} のページでアクセスを許可してくださ"
 "い。"
 
-#: client/src/add_account.rs:2117 client/src/add_account.rs:2213
+#: client/src/add_account.rs:2087 client/src/add_account.rs:2183
 msgid "{provider} does not answer"
 msgstr "{provider} から応答がありません"
 
-#: client/src/add_account.rs:2118
+#: client/src/add_account.rs:2088
 msgid "Check your connection, then choose Sign In With Browser."
 msgstr "接続を確認して、「ブラウザーでログイン」を選んでください。"
 
-#: client/src/add_account.rs:2122
+#: client/src/add_account.rs:2092
 msgid "Wait a minute, then choose Sign In With Browser."
 msgstr "1 分待ってから、「ブラウザーでログイン」を選んでください。"
 
-#: client/src/add_account.rs:2129 client/src/add_account.rs:2230
+#: client/src/add_account.rs:2099 client/src/add_account.rs:2200
 msgid "{provider} gave an answer Penguin Mail cannot use. Try again later."
 msgstr ""
 "{provider} の応答を Penguin Mail で処理できません。後で再試行してください。"
 
-#: client/src/add_account.rs:2165
+#: client/src/add_account.rs:2135
 msgid "{provider} refused the token"
 msgstr "{provider} がトークンを拒否しました"
 
-#: client/src/add_account.rs:2166
+#: client/src/add_account.rs:2136
 msgid "Check the token and the access it was made with, then choose Sign In."
 msgstr "トークンとそのアクセス権を確認し、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:2175
+#: client/src/add_account.rs:2145
 msgid "The token holds a character that cannot be sent"
 msgstr "トークンに送信できない文字が含まれています"
 
-#: client/src/add_account.rs:2176
+#: client/src/add_account.rs:2146
 msgid "The password holds a character that cannot be sent"
 msgstr "パスワードに送信できない文字が含まれています"
 
-#: client/src/add_account.rs:2178
+#: client/src/add_account.rs:2148
 msgid "Paste it again without the line break, then choose Sign In."
 msgstr "改行を除いて貼り付け直し、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:2182
+#: client/src/add_account.rs:2152
 msgid "No JMAP server at {host}"
 msgstr "{host} に JMAP サーバーがありません"
 
-#: client/src/add_account.rs:2186
+#: client/src/add_account.rs:2156
 msgid "Check the session URL in Server Settings, or use IMAP instead."
 msgstr "サーバー設定でセッション URL を確認するか、IMAP を使ってください。"
 
-#: client/src/add_account.rs:2187
+#: client/src/add_account.rs:2157
 msgid "Check the session URL in Server Settings."
 msgstr "サーバー設定でセッション URL を確認してください。"
 
-#: client/src/add_account.rs:2191
+#: client/src/add_account.rs:2161
 msgid "{provider} offers no mail over JMAP"
 msgstr "{provider} は JMAP でメールを提供していません"
 
-#: client/src/add_account.rs:2193
+#: client/src/add_account.rs:2163
 msgid "Use IMAP for this account instead."
 msgstr "このアカウントには IMAP を使ってください。"
 
-#: client/src/add_account.rs:2194
+#: client/src/add_account.rs:2164
 msgid "Choose IMAP in Server Settings to add this account."
 msgstr "サーバー設定で IMAP を選び、このアカウントを追加してください。"
 
-#: client/src/add_account.rs:2201
+#: client/src/add_account.rs:2171
 msgid "{host} sends the sign-in elsewhere"
 msgstr "{host} がログイン情報を別の場所へ送ろうとしています"
 
-#: client/src/add_account.rs:2206
+#: client/src/add_account.rs:2176
 msgid ""
 "It tried to pass your sign-in on to {other}, and Penguin Mail refused. If "
 "you trust {other}, enter its session URL in Server Settings."
@@ -7837,15 +7856,15 @@ msgstr ""
 "{other} を信頼する場合は、サーバー設定にそのセッション URL を入力してくださ"
 "い。"
 
-#: client/src/add_account.rs:2214
+#: client/src/add_account.rs:2184
 msgid "Check your connection, then choose Sign In."
 msgstr "接続を確認して、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:2218
+#: client/src/add_account.rs:2188
 msgid "Wait a minute, then choose Sign In."
 msgstr "1 分待ってから、「ログイン」を選んでください。"
 
-#: client/src/add_account.rs:2227
+#: client/src/add_account.rs:2197
 msgid ""
 "{provider} gave an answer Penguin Mail cannot use. Try again later, or use "
 "IMAP instead."
@@ -11520,7 +11539,7 @@ msgstr "{number} に電話をかける"
 msgid "Could not open the calling app."
 msgstr "電話アプリを開けませんでした。"
 
-#: client/src/core.rs:279
+#: client/src/core.rs:282
 msgid ""
 "Another copy of Penguin Mail, or penguin-mail-cli sync, is syncing your "
 "mail. Stop it, then open Penguin Mail again."
@@ -11528,52 +11547,52 @@ msgstr ""
 "別の Penguin Mail または penguin-mail-cli sync がメールを同期しています。そち"
 "らを停止してから Penguin Mail を開き直してください。"
 
-#: client/src/core.rs:291
+#: client/src/core.rs:294
 msgid "Penguin Mail could not update its mail store, and kept the old one."
 msgstr "メールストアを更新できなかったため、以前のストアを残しました。"
 
-#: client/src/core.rs:1194 client/src/core.rs:1264 client/src/core.rs:1337
-#: client/src/core.rs:1577 client/src/core.rs:1600 client/src/core.rs:1650
-#: client/src/core.rs:1702 client/src/core.rs:1798 client/src/core.rs:2110
+#: client/src/core.rs:1211 client/src/core.rs:1281 client/src/core.rs:1354
+#: client/src/core.rs:1602 client/src/core.rs:1625 client/src/core.rs:1675
+#: client/src/core.rs:1727 client/src/core.rs:1823 client/src/core.rs:2135
 msgid "Demo mode cannot add real accounts."
 msgstr "デモモードでは実際のアカウントを追加できません。"
 
-#: client/src/core.rs:1488 client/src/core.rs:1497
+#: client/src/core.rs:1505 client/src/core.rs:1522
 msgid "The account is not connected yet."
 msgstr "アカウントはまだ接続していません。"
 
-#: client/src/core.rs:2004 client/src/core.rs:2055
+#: client/src/core.rs:2029 client/src/core.rs:2080
 msgid "This account keeps no password a calendar or contacts server takes."
 msgstr ""
 "このアカウントには、カレンダーや連絡先のサーバーで使えるパスワードが保存され"
 "ていません。"
 
-#: client/src/core.rs:2180
+#: client/src/core.rs:2205
 msgid ""
 "Remove this account's shared mailboxes before removing its sign-in account."
 msgstr ""
 "サインインに使うアカウントを削除する前に、そのアカウントの共有メールボックス"
 "を削除してください。"
 
-#: client/src/core.rs:2238
+#: client/src/core.rs:2263
 msgid "Removed {account}"
 msgstr "{account}を削除しました"
 
-#: client/src/core.rs:2240
+#: client/src/core.rs:2265
 msgid "Removed {account}, but could not delete its saved sign-in: {reason}"
 msgstr ""
 "{account}を削除しましたが、保存したログイン情報を削除できませんでした: "
 "{reason}"
 
-#: client/src/core.rs:2403 client/src/core.rs:2504
+#: client/src/core.rs:2428 client/src/core.rs:2529
 msgid "The demo cannot switch accounts."
 msgstr "デモではアカウントを切り替えられません。"
 
-#: client/src/core.rs:2461
+#: client/src/core.rs:2486
 msgid "The demo cannot connect a calendar."
 msgstr "デモではカレンダーを接続できません。"
 
-#: client/src/core.rs:2524
+#: client/src/core.rs:2549
 msgid "Gave up waiting for the browser after five minutes."
 msgstr "5 分経過したため、ブラウザーでの操作を待つのをやめました。"
 
@@ -11713,6 +11732,60 @@ msgstr "{when}、{start} から {end}"
 msgid "Tomorrow"
 msgstr "明日"
 
+#: client/src/files.rs:51
+msgid "Pictures"
+msgstr "画像"
+
+#: client/src/files.rs:52
+msgid "PDFs"
+msgstr "PDF"
+
+#: client/src/files.rs:53
+msgid "Documents"
+msgstr "文書"
+
+#: client/src/files.rs:87
+msgid "This week"
+msgstr "今週"
+
+#: client/src/files.rs:155
+msgid "%H:%M"
+msgstr "%H:%M"
+
+#: client/src/files.rs:156
+msgid "Yesterday"
+msgstr "昨日"
+
+#: client/src/files.rs:158
+msgid "%-d %b"
+msgstr "%-m月%-d日"
+
+#: client/src/files.rs:159
+msgid "%-d %b %Y"
+msgstr "%Y年%-m月%-d日"
+
+#: client/src/files.rs:172
+msgid "{file}, {sender}, {date}, {size}"
+msgstr "{file}、{sender}、{date}、{size}"
+
+#: client/src/files.rs:195
+msgid "{count} file"
+msgid_plural "{count} files"
+msgstr[0] "{count} 個のファイル"
+
+#: client/src/files.rs:207
+msgid "Looking through older mail, {done} of {total} message"
+msgid_plural "Looking through older mail, {done} of {total} messages"
+msgstr[0] "過去のメールを確認中（{total} 件中 {done} 件）"
+
+#: client/src/files.rs:218
+msgid "No files yet"
+msgstr "ファイルはまだありません"
+
+#: client/src/files.rs:219
+msgid "No files match."
+msgstr "一致するファイルはありません。"
+
 #: client/src/filing/organize.rs:55
 msgid "Delete “{name}”?"
 msgstr "「{name}」を削除しますか？"
@@ -11746,18 +11819,6 @@ msgid "{position} of {total} match"
 msgid_plural "{position} of {total} matches"
 msgstr[0] "{total}件中{position}件目"
 
-#: client/src/format.rs:40
-msgid "%H:%M"
-msgstr "%H:%M"
-
-#: client/src/format.rs:41 client/src/format.rs:248
-msgid "Yesterday"
-msgstr "昨日"
-
-#: client/src/format.rs:44 client/src/format.rs:86
-msgid "%-d %b"
-msgstr "%-m月%-d日"
-
 #: client/src/format.rs:45
 msgid "%Y-%m-%d"
 msgstr "%Y-%m-%d"
@@ -11781,10 +11842,6 @@ msgstr "%-m月%-d日（%a）%H:%M"
 #: client/src/format.rs:64 client/src/format.rs:128
 msgid "%-d %b %Y at %H:%M"
 msgstr "%Y年%-m月%-d日 %H:%M"
-
-#: client/src/format.rs:65 client/src/format.rs:87
-msgid "%-d %b %Y"
-msgstr "%Y年%-m月%-d日"
 
 #: client/src/format.rs:75
 msgid "%a, %-d %b"
@@ -13407,15 +13464,15 @@ msgstr[0] ""
 msgid "Copy Link Without Trackers"
 msgstr "トラッカーなしでリンクをコピー"
 
-#: client/src/open_thread/links.rs:120
+#: client/src/open_thread/links.rs:132
 msgid "The displayed address points to a different site."
 msgstr "表示されているアドレスとリンク先のサイトが異なります。"
 
-#: client/src/open_thread/links.rs:123
+#: client/src/open_thread/links.rs:135
 msgid "This address contains a username that can disguise the destination."
 msgstr "このアドレスには、リンク先を偽装できるユーザー名が含まれています。"
 
-#: client/src/open_thread/links.rs:126
+#: client/src/open_thread/links.rs:138
 msgid "This link contains hidden or direction-changing characters."
 msgstr "このリンクには、見えない文字や文字の方向を変える文字が含まれています。"
 
@@ -13439,15 +13496,15 @@ msgstr "{sender}からのメッセージ"
 msgid "This Message"
 msgstr "このメッセージ"
 
-#: client/src/open_thread/run/receipt.rs:143
+#: client/src/open_thread/run/receipt.rs:167
 msgid "Read receipt sent"
 msgstr "開封通知を送信しました"
 
-#: client/src/open_thread/run/receipt.rs:160
+#: client/src/open_thread/run/receipt.rs:184
 msgid "The receipt was not sent, and you can try again: {reason}"
 msgstr "開封通知を送信できませんでした。再試行できます: {reason}"
 
-#: client/src/open_thread/run/receipt.rs:165
+#: client/src/open_thread/run/receipt.rs:189
 msgid ""
 "The receipt may have gone out, so Penguin Mail will not send it again: "
 "{reason}"
@@ -13460,6 +13517,10 @@ msgstr "モデルからメッセージに挿入する内容が返されません
 #: client/src/open_thread/run/translation.rs:197
 msgid "The model could not translate this: {reason}"
 msgstr "モデルで翻訳できませんでした: {reason}"
+
+#: client/src/open_thread/run/warnings.rs:59
+msgid "Could not save this address: {reason}"
+msgstr "このアドレスを保存できませんでした: {reason}"
 
 #: client/src/open_thread/translation_card.rs:41
 msgid "Never Translate {language}"
@@ -14066,19 +14127,19 @@ msgstr "gpg が失敗しました: {reason}"
 msgid "Choose an image smaller than 16 MB with no more than 32 million pixels."
 msgstr "16 MB 未満、3200 万画素以下の画像を選んでください。"
 
-#: client/src/preferences.rs:32 client/src/preferences/account.rs:114
+#: client/src/preferences.rs:34 client/src/preferences/account.rs:114
 msgid "No signature"
 msgstr "署名なし"
 
-#: client/src/preferences.rs:115
+#: client/src/preferences.rs:117
 msgid "100 messages"
 msgstr "100 件"
 
-#: client/src/preferences.rs:116
+#: client/src/preferences.rs:118
 msgid "300 messages"
 msgstr "300 件"
 
-#: client/src/preferences.rs:117
+#: client/src/preferences.rs:119
 msgid "1,000 messages"
 msgstr "1,000 件"
 
@@ -14325,13 +14386,106 @@ msgstr "、"
 msgid "{time}, {days}"
 msgstr "{time}、{days}"
 
-#: client/src/preferences/pane.rs:664
+#: client/src/preferences/pane.rs:595
+msgid "Keep on this computer"
+msgstr "このコンピューターに保存するもの"
+
+#: client/src/preferences/pane.rs:597
+msgid "Attachments are not kept here. They download when you open them."
+msgstr "添付ファイルはここには保存しません。開くときにダウンロードします。"
+
+#: client/src/preferences/pane.rs:602
+msgid "Mail for"
+msgstr "メールの保存期間"
+
+#: client/src/preferences/pane.rs:609
+msgid "Message text up to"
+msgstr "メッセージ本文の上限"
+
+#: client/src/preferences/pane.rs:610
+msgid "For opening mail offline"
+msgstr "オフラインでメールを開くため"
+
+#: client/src/preferences/pane.rs:616
+msgid "Recent inbox messages"
+msgstr "受信トレイの最近のメッセージ"
+
+#: client/src/preferences/pane.rs:617
+msgid "Downloaded ahead for each account"
+msgstr "アカウントごとに先にダウンロードします"
+
+#: client/src/preferences/pane.rs:632
+msgid "What senders can learn"
+msgstr "差出人にわかること"
+
+#: client/src/preferences/pane.rs:636
+msgid "Pictures from the web"
+msgstr "ウェブ上の画像"
+
+#: client/src/preferences/pane.rs:642
+msgid "Read receipts"
+msgstr "開封確認"
+
+#: client/src/preferences/pane.rs:648
+msgid "Remove tracking codes from links"
+msgstr "リンクから追跡コードを取り除く"
+
+#: client/src/preferences/pane.rs:649
+msgid "The link still opens the same page"
+msgstr "リンクは同じページを開きます"
+
+#: client/src/preferences/pane.rs:654
+msgid "Show sender logos"
+msgstr "差出人のロゴを表示"
+
+#: client/src/preferences/pane.rs:656
+msgid ""
+"Asks the sender's website for its logo, once the mail has passed its checks"
+msgstr "メールが検証に通ると、差出人のウェブサイトにロゴを問い合わせます"
+
+#: client/src/preferences/pane.rs:671
 msgid "Menu Bar Icon"
 msgstr "メニューバーのアイコン"
 
-#: client/src/preferences/pane.rs:665
+#: client/src/preferences/pane.rs:672
 msgid "Shows unread mail and the next event"
 msgstr "未読メールと次の予定を表示します"
+
+#: client/src/preferences/privacy.rs:23
+msgid "Messages with web pictures held back"
+msgstr "ウェブ画像を読み込まなかったメッセージ"
+
+#: client/src/preferences/privacy.rs:24
+msgid "Loading them can tell a sender that you opened the message"
+msgstr "読み込むと、開いたことが差出人に伝わる場合があります"
+
+#: client/src/preferences/privacy.rs:28
+msgid "Links cleaned of tracking codes"
+msgstr "追跡コードを取り除いたリンク"
+
+#: client/src/preferences/privacy.rs:29
+msgid "When you opened or copied them"
+msgstr "開いたとき、またはコピーしたとき"
+
+#: client/src/preferences/privacy.rs:33
+msgid "Read receipts you declined"
+msgstr "送らなかった開封確認"
+
+#: client/src/preferences/privacy.rs:34
+msgid "The sender was not told"
+msgstr "差出人には通知していません"
+
+#: client/src/preferences/privacy.rs:43 client/src/preferences/privacy.rs:46
+msgid "Since today"
+msgstr "今日から"
+
+#: client/src/preferences/privacy.rs:50
+msgid "%-d %B %Y"
+msgstr "%Y年%-m月%-d日"
+
+#: client/src/preferences/privacy.rs:53
+msgid "Since {date}"
+msgstr "{date}から"
 
 #: client/src/preferences/protection.rs:45
 msgid ""
@@ -14352,15 +14506,15 @@ msgstr "gpgに問い合わせできませんでした: {reason}"
 msgid "gpgsm could not be asked: {reason}"
 msgstr "gpgsmに問い合わせできませんでした: {reason}"
 
-#: client/src/preferences/search.rs:91
+#: client/src/preferences/search.rs:94
 msgid "Holidays"
 msgstr "祝日"
 
-#: client/src/preferences/search.rs:101
+#: client/src/preferences/search.rs:104
 msgid "Start at Login"
 msgstr "ログイン時に起動"
 
-#: client/src/preferences/search.rs:114
+#: client/src/preferences/search.rs:120
 msgid "Rules"
 msgstr "ルール"
 
@@ -14383,6 +14537,50 @@ msgstr "この接続ではメールボックスの使用容量を取得できま
 #: client/src/preferences/space.rs:57
 msgid "The server has not reported its storage usage."
 msgstr "サーバーが使用容量を報告していません。"
+
+#: client/src/preferences/storage.rs:33
+msgid "Keep only {window} of mail here?"
+msgstr "このコンピューターのメールを{window}分だけにしますか？"
+
+#: client/src/preferences/storage.rs:35
+msgid ""
+"Older mail outside your inbox leaves this computer and stays on the server. "
+"Finding words in it, or opening it, will need the internet. POP3 mail, "
+"imported mail, drafts not saved to the server and mail waiting to go out are "
+"not touched."
+msgstr ""
+"受信トレイ以外の古いメールはこのコンピューターから削除され、サーバーに残りま"
+"す。その中の語句を検索したり開いたりするにはインターネットが必要です。POP3の"
+"メール、インポートしたメール、サーバーに保存していない下書き、送信待ちのメー"
+"ルは変更されません。"
+
+#: client/src/preferences/storage.rs:45
+msgid "Keep 2 Weeks"
+msgstr "2 週間分を保存"
+
+#: client/src/preferences/storage.rs:46
+msgid "Keep 30 Days"
+msgstr "30 日分を保存"
+
+#: client/src/preferences/storage.rs:47
+msgid "Keep 90 Days"
+msgstr "90 日分を保存"
+
+#: client/src/preferences/storage.rs:48
+msgid "Keep 6 Months"
+msgstr "6か月分を保存"
+
+#: client/src/preferences/storage.rs:49
+msgid "Keep 1 Year"
+msgstr "1 年分を保存"
+
+#: client/src/preferences/storage.rs:50
+msgid "Keep 2 Years"
+msgstr "2 年分を保存"
+
+#: client/src/preferences/storage.rs:51
+msgid "Keep 5 Years"
+msgstr "5 年分を保存"
 
 #: client/src/preferences/typed_servers.rs:53
 msgid "Calendar and Contacts Servers"
@@ -15101,52 +15299,52 @@ msgstr ""
 "いずれも送信しません。一部は下書きにあり、サーバーが受け取れなかったものは保"
 "存できるように開いています。"
 
-#: client/src/render.rs:181
+#: client/src/render.rs:188
 msgid "{count} message"
 msgid_plural "{count} messages"
 msgstr[0] "{count} 件のメッセージ"
 
-#: client/src/render.rs:189
+#: client/src/render.rs:196
 msgid "Summarize"
 msgstr "要約"
 
-#: client/src/render.rs:190
+#: client/src/render.rs:197
 msgid "Explain"
 msgstr "説明"
 
-#: client/src/render.rs:319
+#: client/src/render.rs:326
 msgid "Show or hide this message"
 msgstr "このメッセージの表示を切り替え"
 
-#: client/src/render.rs:326
+#: client/src/render.rs:333
 msgid "Contact card for {person}"
 msgstr "{person} の連絡先カード"
 
-#: client/src/render.rs:376
+#: client/src/render.rs:383
 msgid "Has an attachment"
 msgstr "添付ファイルあり"
 
-#: client/src/render.rs:429
+#: client/src/render.rs:436
 msgid "{date}, {time}"
 msgstr "{date}、{time}"
 
-#: client/src/render.rs:450
+#: client/src/render.rs:457
 msgid "Loading…"
 msgstr "読み込み中…"
 
-#: client/src/render.rs:455
+#: client/src/render.rs:462
 msgid "This message could not be loaded: {reason}"
 msgstr "このメッセージを読み込めませんでした: {reason}"
 
-#: client/src/render.rs:467
+#: client/src/render.rs:474
 msgid "This message could not be displayed"
 msgstr "このメッセージを表示できませんでした"
 
-#: client/src/render.rs:485
+#: client/src/render.rs:496
 msgid "Possible phishing links"
 msgstr "フィッシングの疑いがあるリンク"
 
-#: client/src/render.rs:487
+#: client/src/render.rs:498
 msgid ""
 "This message contains potentially deceptive links. Check the destination "
 "before opening them."
@@ -15154,85 +15352,85 @@ msgstr ""
 "このメッセージには偽装の疑いがあるリンクが含まれています。開く前にリンク先を"
 "確認してください。"
 
-#: client/src/render.rs:564
+#: client/src/render.rs:575
 msgid "from"
 msgstr "差出人"
 
-#: client/src/render.rs:575
+#: client/src/render.rs:586
 msgid "to"
 msgstr "宛先"
 
-#: client/src/render.rs:589
+#: client/src/render.rs:600
 msgid "delivered-to"
 msgstr "配信先"
 
-#: client/src/render.rs:592
+#: client/src/render.rs:603
 msgid "cc"
 msgstr "cc"
 
-#: client/src/render.rs:596
+#: client/src/render.rs:607
 msgid "date"
 msgstr "日付"
 
-#: client/src/render.rs:598
+#: client/src/render.rs:609
 msgid "subject"
 msgstr "件名"
 
-#: client/src/render.rs:600
+#: client/src/render.rs:611
 msgid "mailed-by"
 msgstr "送信元"
 
-#: client/src/render.rs:603
+#: client/src/render.rs:614
 msgid "signed-by"
 msgstr "署名元"
 
-#: client/src/render.rs:607
+#: client/src/render.rs:618
 msgid "security"
 msgstr "セキュリティ"
 
-#: client/src/render.rs:609
+#: client/src/render.rs:620
 msgid "Standard encryption (TLS)"
 msgstr "標準の暗号化（TLS）"
 
-#: client/src/render.rs:614
+#: client/src/render.rs:625
 msgid "Not encrypted in transit"
 msgstr "転送中の暗号化なし"
 
-#: client/src/render.rs:684
+#: client/src/render.rs:695
 msgid "Quick Look"
 msgstr "クイックルック"
 
-#: client/src/render.rs:687
+#: client/src/render.rs:698
 msgid "Open {file}, {size}"
 msgstr "{file} を開く、{size}"
 
-#: client/src/render.rs:694
+#: client/src/render.rs:705
 msgid "Save {file}…"
 msgstr "{file}を保存…"
 
-#: client/src/render.rs:701
+#: client/src/render.rs:712
 msgid "Save All ({count})"
 msgid_plural "Save All ({count})"
 msgstr[0] "すべて保存（{count}）"
 
-#: client/src/render.rs:712
+#: client/src/render.rs:723
 msgid "Save every attachment to a folder"
 msgstr "すべての添付ファイルをフォルダーに保存"
 
-#: client/src/render.rs:790
+#: client/src/render.rs:770
 msgid "undisclosed recipients"
 msgstr "非公開の宛先"
 
-#: client/src/render.rs:793
+#: client/src/render.rs:773
 msgid "{named}, and {count} other"
 msgid_plural "{named}, and {count} others"
 msgstr[0] "{named}、他 {count} 人"
 
-#: client/src/render.rs:812
+#: client/src/render.rs:792
 msgid "me ({address})"
 msgstr "自分 ({address})"
 
-#: client/src/render.rs:814
+#: client/src/render.rs:794
 msgid "me"
 msgstr "自分"
 
@@ -15876,6 +16074,69 @@ msgstr "{who} が {when} に開封"
 msgid "Deleted by {who} without being read"
 msgstr "{who} が未読のまま削除"
 
+#: client/src/render/sender.rs:141 client/src/render/sender.rs:151
+msgid "This address only looks like one you know"
+msgstr "このアドレスは知っているアドレスに似せただけのものです"
+
+#: client/src/render/sender.rs:143
+msgid "You write to {known}. This came from {address}."
+msgstr ""
+"あなたがメールを送る相手は {known} です。このメールは {address} から届きまし"
+"た。"
+
+#: client/src/render/sender.rs:153
+msgid "Your own address ends in @{domain}. This came from {address}."
+msgstr ""
+"あなたのアドレスは @{domain} で終わります。このメールは {address} から届きま"
+"した。"
+
+#: client/src/render/sender.rs:162
+msgid "This may not be from {name}"
+msgstr "{name} からのメールではないかもしれません"
+
+#: client/src/render/sender.rs:167
+msgid ""
+"It says it came from {address}, but the check of the sender failed. Contact "
+"them in a way you already know before you reply or open a link."
+msgstr ""
+"送信元は {address} とされていますが、送信者の確認に失敗しました。返信したりリ"
+"ンクを開いたりする前に、すでに知っている方法で相手に連絡してください。"
+
+#: client/src/render/sender.rs:179
+msgid "You know {name} at {known}. This is the first message from {address}."
+msgstr ""
+"あなたの知っている {name} のアドレスは {known} です。{address} からのメールは"
+"これが最初です。"
+
+#: client/src/render/sender.rs:182
+msgid "You know {name} at {known}. You have never written to {address}."
+msgstr ""
+"あなたの知っている {name} のアドレスは {known} です。{address} にメールを送っ"
+"たことはありません。"
+
+#. Older mail is not all here, so neither can be said.
+#: client/src/render/sender.rs:185
+msgid "You know {name} at {known}. This came from {address}."
+msgstr ""
+"あなたの知っている {name} のアドレスは {known} です。このメールは {address} "
+"から届きました。"
+
+#: client/src/render/sender.rs:189
+msgid "This may not be the {name} you know"
+msgstr "あなたの知っている {name} ではないかもしれません"
+
+#: client/src/render/sender.rs:226
+msgid "No more warnings for this address."
+msgstr "このアドレスの警告は今後表示されません。"
+
+#: client/src/render/sender.rs:245
+msgid "Move to Junk"
+msgstr "迷惑メールに移動"
+
+#: client/src/render/sender.rs:248
+msgid "I Know This Address"
+msgstr "このアドレスは知っています"
+
 #: client/src/richtext/choices.rs:28
 msgid "Black"
 msgstr "黒"
@@ -16482,238 +16743,242 @@ msgstr "{host} で見つかりました。使いますか？"
 msgid "{host} refused the login: {reason}"
 msgstr "{host} がログインを拒否しました: {reason}"
 
-#: client/src/settings/mod.rs:348
+#: client/src/settings/mod.rs:351
 msgid "Local Server"
 msgstr "ローカルサーバー"
 
-#: client/src/settings/mod.rs:349
+#: client/src/settings/mod.rs:352
 msgid "Anthropic API"
 msgstr "Anthropic API"
 
-#: client/src/settings/mod.rs:350
+#: client/src/settings/mod.rs:353
 msgid "Claude Subscription"
 msgstr "Claude サブスクリプション"
 
-#: client/src/settings/mod.rs:354
+#: client/src/settings/mod.rs:357
 msgid "API Key"
 msgstr "API キー"
 
 #. The assistant's running label says "Unsubscribing" too, and
 #. means the act rather than the feature, which Portuguese
 #. words differently.
-#: client/src/settings/mod.rs:407
+#: client/src/settings/mod.rs:410
 msgctxt "ai feature"
 msgid "Unsubscribing"
 msgstr "配信停止"
 
-#: client/src/settings/mod.rs:414
+#: client/src/settings/mod.rs:417
 msgid "Answers questions and acts on your mail"
 msgstr "メールに関する質問に答え、操作します"
 
-#: client/src/settings/mod.rs:415
+#: client/src/settings/mod.rs:418
 msgid "Translates a message when you ask"
 msgstr "要求に応じてメッセージを翻訳します"
 
-#: client/src/settings/mod.rs:417
+#: client/src/settings/mod.rs:420
 msgid "Reads a newsletter's unsubscribe page when the rules cannot"
 msgstr "ルールで処理できないニュースレターの配信停止ページを読み取ります"
 
-#: client/src/settings/mod.rs:420
+#: client/src/settings/mod.rs:423
 msgid "Fills in a card for booking mail that has no details built in"
 msgstr "予約情報が埋め込まれていない予約メールのカードを作成します"
 
-#: client/src/settings/mod.rs:458
+#: client/src/settings/mod.rs:461
 msgid "Same as the Assistant"
 msgstr "アシスタントと同じ"
 
-#: client/src/settings/mod.rs:604
+#: client/src/settings/mod.rs:607
 msgid "Claude's own only"
 msgstr "Claude 内蔵のみ"
 
-#: client/src/settings/mod.rs:605
+#: client/src/settings/mod.rs:608
 msgid "Brave Search"
 msgstr "Brave Search"
 
-#: client/src/settings/mod.rs:606
+#: client/src/settings/mod.rs:609
 msgid "SearXNG"
 msgstr "SearXNG"
 
-#: client/src/settings/mod.rs:607
+#: client/src/settings/mod.rs:610
 msgid "Keenable"
 msgstr "Keenable"
 
-#: client/src/settings/mod.rs:860
+#: client/src/settings/mod.rs:864
 msgid "Rich text"
 msgstr "リッチテキスト"
 
-#: client/src/settings/mod.rs:861
+#: client/src/settings/mod.rs:865
 msgid "Markdown"
 msgstr "Markdown"
 
-#: client/src/settings/mod.rs:903
+#: client/src/settings/mod.rs:907
 msgid "12-hour (AM/PM)"
 msgstr "12時間制（AM/PM）"
 
-#: client/src/settings/mod.rs:904
+#: client/src/settings/mod.rs:908
 msgid "24-hour"
 msgstr "24時間制"
 
-#: client/src/settings/mod.rs:942
+#: client/src/settings/mod.rs:946
 msgid "When opened"
 msgstr "開いたとき"
 
-#: client/src/settings/mod.rs:943
+#: client/src/settings/mod.rs:947
 msgid "After 2 seconds"
 msgstr "2 秒後"
 
-#: client/src/settings/mod.rs:944
+#: client/src/settings/mod.rs:948
 msgid "Only when I choose"
 msgstr "自分で選んだときのみ"
 
-#: client/src/settings/mod.rs:960 client/src/settings/mod.rs:978
+#: client/src/settings/mod.rs:964 client/src/settings/mod.rs:982
 msgid "Ask each time"
 msgstr "毎回確認"
 
-#: client/src/settings/mod.rs:961
+#: client/src/settings/mod.rs:965
 msgid "Always load"
 msgstr "常に読み込む"
 
-#: client/src/settings/mod.rs:979
+#: client/src/settings/mod.rs:983
 msgid "Never ask"
 msgstr "確認しない"
 
-#: client/src/settings/mod.rs:1006
+#: client/src/settings/mod.rs:1010
 msgid "No Preview"
 msgstr "プレビューなし"
 
-#: client/src/settings/mod.rs:1007
+#: client/src/settings/mod.rs:1011
 msgid "1 Line"
 msgstr "1 行"
 
-#: client/src/settings/mod.rs:1008
+#: client/src/settings/mod.rs:1012
 msgid "2 Lines"
 msgstr "2 行"
 
-#: client/src/settings/mod.rs:1041
+#: client/src/settings/mod.rs:1045
 msgid "Comfortable"
 msgstr "標準"
 
-#: client/src/settings/mod.rs:1042
+#: client/src/settings/mod.rs:1046
 msgid "Compact"
 msgstr "コンパクト"
 
-#: client/src/settings/mod.rs:1069
+#: client/src/settings/mod.rs:1073
 msgid "Beside the Message"
 msgstr "メッセージの横"
 
 #
-#: client/src/settings/mod.rs:1070
+#: client/src/settings/mod.rs:1074
 msgid "Above the Message"
 msgstr "メッセージの上"
 
-#: client/src/settings/mod.rs:1071
+#: client/src/settings/mod.rs:1075
 msgid "Full Window Width"
 msgstr "ウィンドウ全体"
 
-#: client/src/settings/mod.rs:1098
+#: client/src/settings/mod.rs:1102
 msgid "Short (80 Characters)"
 msgstr "短い（80文字）"
 
-#: client/src/settings/mod.rs:1099
+#: client/src/settings/mod.rs:1103
 msgid "Medium (140 Characters)"
 msgstr "中くらい（140文字）"
 
-#: client/src/settings/mod.rs:1100
+#: client/src/settings/mod.rs:1104
 msgid "Long (280 Characters)"
 msgstr "長い（280文字）"
 
-#: client/src/settings/mod.rs:1118
+#: client/src/settings/mod.rs:1122
 msgid "With Unread Count"
 msgstr "未読数つき"
 
-#: client/src/settings/mod.rs:1119
+#: client/src/settings/mod.rs:1123
 msgid "Icon Only"
 msgstr "アイコンのみ"
 
-#: client/src/settings/mod.rs:1120
+#: client/src/settings/mod.rs:1124
 msgid "Hidden"
 msgstr "非表示"
 
-#: client/src/settings/mod.rs:1154
+#: client/src/settings/mod.rs:1158
 msgid "Small"
 msgstr "小"
 
-#: client/src/settings/mod.rs:1156
+#: client/src/settings/mod.rs:1160
 msgid "Large"
 msgstr "大"
 
-#: client/src/settings/mod.rs:1157
+#: client/src/settings/mod.rs:1161
 msgid "Larger"
 msgstr "特大"
 
-#: client/src/settings/mod.rs:1195
+#: client/src/settings/mod.rs:1199
 msgid "5 seconds"
 msgstr "5 秒"
 
-#: client/src/settings/mod.rs:1196
+#: client/src/settings/mod.rs:1200
 msgid "10 seconds"
 msgstr "10 秒"
 
-#: client/src/settings/mod.rs:1197
+#: client/src/settings/mod.rs:1201
 msgid "20 seconds"
 msgstr "20 秒"
 
-#: client/src/settings/mod.rs:1198
+#: client/src/settings/mod.rs:1202
 msgid "30 seconds"
 msgstr "30 秒"
 
-#: client/src/settings/mod.rs:1215
+#: client/src/settings/mod.rs:1219
 msgid "Follow system"
 msgstr "システムに従う"
 
-#: client/src/settings/mod.rs:1216
+#: client/src/settings/mod.rs:1220
 msgid "Light"
 msgstr "ライト"
 
-#: client/src/settings/mod.rs:1217
+#: client/src/settings/mod.rs:1221
 msgid "Dark"
 msgstr "ダーク"
 
-#: client/src/settings/mod.rs:1305
+#: client/src/settings/mod.rs:1309
 msgid "Every second"
 msgid_plural "Every {count} seconds"
 msgstr[0] "{count} 秒ごと"
 
-#: client/src/settings/mod.rs:1313
+#: client/src/settings/mod.rs:1317
 msgid "Every minute"
 msgid_plural "Every {count} minutes"
 msgstr[0] "{count} 分ごと"
 
-#: client/src/settings/mod.rs:1330
+#: client/src/settings/mod.rs:1334
 msgid "2 weeks"
 msgstr "2 週間"
 
-#: client/src/settings/mod.rs:1331
+#: client/src/settings/mod.rs:1335
 msgid "30 days"
 msgstr "30 日"
 
-#: client/src/settings/mod.rs:1332
+#: client/src/settings/mod.rs:1336
 msgid "90 days"
 msgstr "90 日"
 
-#: client/src/settings/mod.rs:1333
+#: client/src/settings/mod.rs:1337
+msgid "6 months"
+msgstr "6か月"
+
+#: client/src/settings/mod.rs:1338
 msgid "1 year"
 msgstr "1 年"
 
-#: client/src/settings/mod.rs:1334
+#: client/src/settings/mod.rs:1339
 msgid "2 years"
 msgstr "2 年"
 
-#: client/src/settings/mod.rs:1335
+#: client/src/settings/mod.rs:1340
 msgid "5 years"
 msgstr "5 年"
 
-#: client/src/settings/mod.rs:1357
+#: client/src/settings/mod.rs:1362
 msgid ""
 "Every message stays on this computer. A large account takes a lot of disk "
 "space and memory, and its older mail downloads in the background."
@@ -16722,19 +16987,19 @@ msgstr ""
 "のディスク容量とメモリーを使い、古いメールはバックグラウンドでダウンロードし"
 "ます。"
 
-#: client/src/settings/mod.rs:1359
-msgid "Everything in your inbox stays too, and older mail remains searchable"
-msgstr "受信トレイのメールもすべて保存し、古いメールも検索できます"
+#: client/src/settings/mod.rs:1364
+msgid "Your whole inbox stays. Older mail stays on the server."
+msgstr "受信トレイはすべて残ります。古いメールはサーバーに残ります。"
 
-#: client/src/settings/mod.rs:1366
+#: client/src/settings/mod.rs:1371
 msgid "256 MB"
 msgstr "256 MB"
 
-#: client/src/settings/mod.rs:1367
+#: client/src/settings/mod.rs:1372
 msgid "1 GB"
 msgstr "1 GB"
 
-#: client/src/settings/mod.rs:1368
+#: client/src/settings/mod.rs:1373
 msgid "4 GB"
 msgstr "4 GB"
 
@@ -17106,10 +17371,6 @@ msgstr[0] "送信しました。{count} 件のタスクを完了しました"
 msgid "in {count} days"
 msgstr "{count} 日後"
 
-#: client/src/tasks/page.rs:248
-msgid "This week"
-msgstr "今週"
-
 #: client/src/tasks/page.rs:249
 msgid "Later"
 msgstr "後で"
@@ -17252,10 +17513,6 @@ msgstr "「{title}」を明日に移動しました"
 msgid "Moved “{title}” to {date}"
 msgstr "「{title}」を {date} に移動しました"
 
-#: client/src/templates.rs:29
-msgid "%-d %B %Y"
-msgstr "%Y年%-m月%-d日"
-
 #: client/src/templates.rs:244
 msgid "Template saved without its pictures"
 msgstr "画像なしでテンプレートを保存しました"
@@ -17320,21 +17577,21 @@ msgstr "中国語"
 msgid "English"
 msgstr "英語"
 
-#: client/src/translation.rs:938 client/src/translation.rs:954
-#: client/src/translation.rs:963
+#: client/src/translation.rs:949 client/src/translation.rs:965
+#: client/src/translation.rs:974
 msgid "The message goes to {host}, for {model} to read."
 msgstr "メッセージを {host} に送り、{model} が読み取ります。"
 
-#: client/src/translation.rs:942
+#: client/src/translation.rs:953
 msgid "The message goes to {model} on this computer and no further."
 msgstr ""
 "このコンピューターの {model} がメッセージを読み取り、外部には送りません。"
 
-#: client/src/translation.rs:947
+#: client/src/translation.rs:958
 msgid "The message goes to Anthropic, for {model} to read."
 msgstr "メッセージを Anthropic に送り、{model} が読み取ります。"
 
-#: client/src/translation.rs:951
+#: client/src/translation.rs:962
 msgid ""
 "The message goes to Anthropic, for Claude to read through your subscription."
 msgstr ""
@@ -19017,17 +19274,17 @@ msgid "This mailbox is already added, or its sign-in account was removed."
 msgstr ""
 "このメールボックスは追加済みか、サインイン用のアカウントが削除されています。"
 
-#: sync/src/sign_in.rs:396
+#: sync/src/sign_in.rs:415
 msgid ""
 "You signed in to a different account than {address}, so nothing changed."
 msgstr "{address}とは別のアカウントにログインしたため、変更していません。"
 
-#: sync/src/sign_in.rs:411
+#: sync/src/sign_in.rs:430
 msgid "{address} is already in Penguin Mail as a {provider} account."
 msgstr ""
 "{address}はすでに{provider}アカウントとしてPenguin Mailに登録されています。"
 
-#: sync/src/sign_in.rs:579
+#: sync/src/sign_in.rs:598
 msgid ""
 "A calendar account named {name} is already here, for the server at "
 "{address}. Remove it to add this server under that name."
@@ -19035,7 +19292,7 @@ msgstr ""
 "{name}というカレンダーアカウントが、サーバー{address}用に登録されています。こ"
 "の名前で別のサーバーを追加するには、既存のアカウントを削除してください。"
 
-#: sync/src/sign_in.rs:588
+#: sync/src/sign_in.rs:607
 msgid ""
 "A calendar account named {name} is already here, signed in to this server as "
 "{user}. Type {user} to sign it in again, or remove it to sign in as someone "
@@ -19045,7 +19302,7 @@ msgstr ""
 "インしています。再ログインするには{user}と入力してください。別のユーザーでロ"
 "グインするには、既存のアカウントを削除してください。"
 
-#: sync/src/sign_in.rs:597
+#: sync/src/sign_in.rs:616
 msgid ""
 "Sign In Again keeps {name} on the server at {address}. To use another server "
 "or user name, add it as a calendar account of its own."
@@ -19053,16 +19310,16 @@ msgstr ""
 "再ログインでは、{name}のサーバー{address}を維持します。別のサーバーやユーザー"
 "名を使うには、別のカレンダーアカウントとして追加してください。"
 
-#: sync/src/sign_in/browser.rs:103
+#: sync/src/sign_in/browser.rs:105
 msgid "This address is already in Penguin Mail."
 msgstr "このアドレスはすでにPenguin Mailに登録されています。"
 
 #. The JMAP server publishes no sign-in a browser can run.
-#: sync/src/sign_in/browser.rs:129
+#: sync/src/sign_in/browser.rs:131
 msgid "This server does not offer a sign-in in the browser."
 msgstr "このサーバーはブラウザーでのログインに対応していません。"
 
-#: sync/src/sign_in/browser.rs:136
+#: sync/src/sign_in/browser.rs:138
 msgid ""
 "The server did not let Penguin Mail stay signed in. Sign in with a password "
 "or a token instead."
@@ -19071,11 +19328,11 @@ msgstr ""
 "ログインしてください。"
 
 #. Nobody came back from the browser within the wait.
-#: sync/src/sign_in/browser.rs:151
+#: sync/src/sign_in/browser.rs:153
 msgid "Gave up waiting for the browser after ten minutes."
 msgstr "ブラウザーでの操作を10分待ったため、中止しました。"
 
-#: sync/src/sign_in/browser.rs:164
+#: sync/src/sign_in/browser.rs:166
 msgid ""
 "Penguin Mail can't find your Google project on this computer. Give it the "
 "key again to sign in."
@@ -19083,7 +19340,7 @@ msgstr ""
 "このコンピューターにあなたの Google プロジェクトが見つかりません。ログインす"
 "るにはキーをもう一度渡してください。"
 
-#: sync/src/sign_in/browser.rs:176
+#: sync/src/sign_in/browser.rs:182
 msgid ""
 "This copy of Penguin Mail was built without Google sign-in. Get a release "
 "from github.com/c9dev/penguin-mail/releases."
@@ -19091,13 +19348,13 @@ msgstr ""
 "この Penguin Mail は Google へのログインに対応せずにビルドされています。"
 "github.com/c9dev/penguin-mail/releases からリリースを入手してください。"
 
-#: sync/src/sign_in/browser.rs:189
+#: sync/src/sign_in/browser.rs:195
 msgid "You signed in as {account}. Choose {wanted} to reconnect that account."
 msgstr ""
 "{account}でログインしました。{wanted}を選んで、そのアカウントに再接続してくだ"
 "さい。"
 
-#: sync/src/sign_in/browser.rs:199
+#: sync/src/sign_in/browser.rs:205
 msgid ""
 "Penguin Mail cannot work without access to your mail. Sign in again and "
 "leave the Gmail permission ticked."
@@ -19105,11 +19362,11 @@ msgstr ""
 "Penguin Mailはメールへのアクセスなしでは動作できません。再ログインして、Gmail"
 "へのアクセス許可を選択したままにしてください。"
 
-#: sync/src/sign_in/browser.rs:209
+#: sync/src/sign_in/browser.rs:215
 msgid "Your organization's administrator must approve Penguin Mail."
 msgstr "組織の管理者によるPenguin Mailの承認が必要です。"
 
-#: sync/src/sign_in/browser.rs:212
+#: sync/src/sign_in/browser.rs:218
 msgid ""
 "Penguin Mail cannot work without access to your mail. Sign in again and "
 "allow it."
@@ -19187,6 +19444,25 @@ msgid "Penguin Mail can't open this file. Choose another."
 msgstr ""
 "Penguin Mail はこのファイルを開けません。別のファイルを選んでください。"
 
+#: sync/src/sign_in/own_microsoft_client.rs:56
+msgid ""
+"PENGUIN_MAIL_MICROSOFT_OWN_TENANT_ID is set but "
+"PENGUIN_MAIL_MICROSOFT_OWN_CLIENT_ID is not. Set both to sign in with your "
+"own Microsoft client, or neither to use Penguin Mail's."
+msgstr ""
+"PENGUIN_MAIL_MICROSOFT_OWN_TENANT_IDは設定されていますが、"
+"PENGUIN_MAIL_MICROSOFT_OWN_CLIENT_IDは未設定です。独自のMicrosoftクライアント"
+"でログインするには両方を設定し、Penguin Mailのクライアントを使うには両方を未"
+"設定にしてください。"
+
+#: sync/src/sign_in/own_microsoft_client.rs:63
+msgid ""
+"{tenant} is not a tenant. Use a directory id or a domain name, like "
+"contoso.com."
+msgstr ""
+"{tenant}はテナントではありません。ディレクトリIDか、contoso.comのようなドメイ"
+"ン名を使ってください。"
+
 #: sync/src/triage.rs:53
 msgid "Mark read"
 msgstr "既読にする"
@@ -19228,12 +19504,81 @@ msgid "Move to {folder}"
 msgstr "{folder}に移動"
 
 #~ msgid ""
+#~ "Older mail outside your inbox leaves this computer and stays on the "
+#~ "server. Finding words in it, or opening it, will need the internet. POP3 "
+#~ "mail, drafts not saved to the server and mail waiting to go out are not "
+#~ "touched."
+#~ msgstr ""
+#~ "受信トレイ以外の古いメールはこのコンピューターから削除され、サーバーに残り"
+#~ "ます。その中の語句を検索したり開いたりするにはインターネットが必要です。"
+#~ "POP3のメール、サーバーに保存していない下書き、送信待ちのメールは変更されま"
+#~ "せん。"
+
+#~ msgid ""
 #~ "A calendar with Google Calendar, Outlook and any CalDAV server: Day, "
 #~ "Week, Month and Agenda views, invitations answered in the mail, and "
 #~ "reminders"
 #~ msgstr ""
 #~ "Google カレンダー、Outlook、CalDAV サーバーに対応したカレンダー。日・週・"
 #~ "月・予定リスト表示、メール内での招待への返信、リマインダー"
+
+#~ msgid "Images and Receipts"
+#~ msgstr "画像と開封通知"
+
+#~ msgid "Remote Images"
+#~ msgstr "外部画像"
+
+#~ msgid "Loading them can tell senders when you read their mail"
+#~ msgstr "読み込むと、メールを読んだことが差出人に伝わる場合があります"
+
+#~ msgid "Show Sender Logos"
+#~ msgstr "送信者のロゴを表示"
+
+#~ msgid ""
+#~ "Show a sender's logo, looked up once for each sender domain, for mail "
+#~ "that passed the sender checks"
+#~ msgstr ""
+#~ "送信者ドメインごとに一度だけ取得した送信者のロゴを、送信者の確認に合格した"
+#~ "メッセージに表示します"
+
+#~ msgid "Remove Trackers From Links"
+#~ msgstr "リンクからトラッカーを削除"
+
+#~ msgid "Open links without the tracking codes senders add to them"
+#~ msgstr "送信者が付けた追跡コードを除いてリンクを開きます"
+
+#~ msgid "Read Receipts"
+#~ msgstr "開封通知"
+
+#~ msgid "When a sender asks to know you read their message"
+#~ msgstr "差出人がメッセージの開封確認を求めた場合の動作"
+
+#~ msgid "Keep Mail on This Computer For"
+#~ msgstr "このコンピューターにメールを保存する期間"
+
+#~ msgid "Message text kept for opening offline"
+#~ msgstr "オフラインで開くために保存するメッセージ本文"
+
+#~ msgid "Message Cache"
+#~ msgstr "メッセージキャッシュ"
+
+#~ msgid "Download Recent Inbox Messages"
+#~ msgstr "受信トレイの最近のメッセージをダウンロード"
+
+#~ msgid ""
+#~ "Download message text in each account for faster opening and offline "
+#~ "reading. Attachments and remote images aren't downloaded."
+#~ msgstr ""
+#~ "各アカウントのメッセージ本文をダウンロードして、すばやく開けるようにし、オ"
+#~ "フラインでも読めるようにします。添付ファイルとリモート画像はダウンロードし"
+#~ "ません。"
+
+#~ msgid "Senders Who May Load Images"
+#~ msgstr "画像の読み込みを許可する差出人"
+
+#~ msgid ""
+#~ "Everything in your inbox stays too, and older mail remains searchable"
+#~ msgstr "受信トレイのメールもすべて保存し、古いメールも検索できます"
 
 #~ msgid ""
 #~ "Google may say \"Google hasn't verified this app\". Click Advanced, then "
@@ -19242,12 +19587,6 @@ msgstr "{folder}に移動"
 #~ "Google に「このアプリは Google で確認されていません」と表示されることがあ"
 #~ "ります。その場合は「詳細」をクリックし、「Penguin Mail（安全ではないペー"
 #~ "ジ）に移動」をクリックしてください。"
-
-#~ msgid "The mail went away"
-#~ msgstr "メールが見つからなくなりました"
-
-#~ msgid "It is a link to somewhere else, which is not followed."
-#~ msgstr "別の場所へのリンクのため、たどりません。"
 
 #~ msgid ""
 #~ "Lets Claude Desktop, Claude Code and other MCP apps on this computer "
@@ -19616,9 +19955,18 @@ msgstr "{folder}に移動"
 #~ msgid "Could not print the week: {reason}"
 #~ msgstr "週を印刷できませんでした: {reason}"
 
+#~ msgid "Keep {window}"
+#~ msgstr "{window}分を保存"
+
 #, fuzzy
 #~| msgid "{count} task"
 #~| msgid_plural "{count} tasks"
 #~ msgid "{count} Task"
 #~ msgid_plural "{count} Tasks"
 #~ msgstr[0] "{count} 件のタスク"
+
+#~ msgid "The mail went away"
+#~ msgstr "メールが見つからなくなりました"
+
+#~ msgid "It is a link to somewhere else, which is not followed."
+#~ msgstr "別の場所へのリンクのため、たどりません。"

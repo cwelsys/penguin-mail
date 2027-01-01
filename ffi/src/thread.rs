@@ -24,7 +24,7 @@ use mailrs_client::inline::{Address, Served};
 use mailrs_client::open_thread::run::{Fetched, InlinePictures, ThreadRun};
 use mailrs_client::open_thread::{BodyState, Cleaned, ImagesAsked, OpenThread, Page, Unsent};
 use mailrs_client::press::aftermath::Flag;
-use mailrs_client::render::{self, Theme};
+use mailrs_client::render::Theme;
 use mailrs_domain::translate::{fill, gettext, with_reason};
 use mailrs_domain::{ChangeEvent, FlagColor, MessageMeta, Target, ThreadSummary};
 
@@ -427,7 +427,10 @@ impl ThreadHandle {
     /// it when open, as a click on its header does, and sends the page's
     /// article for it as a patch.
     pub fn toggle(&self, message_id: String) {
-        self.on_thread(move |open| open.view.toggle(&message_id));
+        self.on_thread(move |open| {
+            open.view.toggle(&message_id);
+            open.count_pictures();
+        });
     }
 
     /// Draws what is on screen again in `theme`, as the window's
@@ -636,6 +639,14 @@ impl OpenConversation {
         ThreadRun::new(desk, Rc::clone(&self.ports) as _)
     }
 
+    /// Counts again after a folded message opened or the pictures were
+    /// let load.
+    fn count_pictures(&self) {
+        let run = self.run();
+        self.ports
+            .spawn(Box::pin(async move { run.pictures_changed().await }));
+    }
+
     fn show(&self, key: ThreadKey) {
         self.leave_previews();
         // The row's other fields only stand in for what the store lacks:
@@ -830,7 +841,9 @@ impl View {
 
     /// Puts a thread on screen. Swift hears the offer and the files
     /// afresh with it, whatever the thread before said.
-    pub(crate) fn show(&self, thread: OpenThread) {
+    pub(crate) fn show(&self, mut thread: OpenThread) {
+        // Swift reads no `mailrs:sender/` link, so the warning has no buttons.
+        thread.bare_warnings = true;
         *self.open.borrow_mut() = Some(thread);
         self.offered.replace(None);
         self.held.take();
@@ -897,10 +910,12 @@ impl View {
         self.render();
     }
 
-    /// The pictures change no article: the page asks for them by address.
+    /// The page asks for the pictures by address. The redraw gives a row
+    /// to one that would not come.
     pub(crate) fn images_arrived(&self, found: InlinePictures) {
         self.change(|open| open.take_images(found));
         self.release_held();
+        self.render();
     }
 
     /// What the page gets for the picture at `address`, from the thread
@@ -1069,7 +1084,7 @@ fn attachments(open: &OpenThread) -> Vec<AttachmentRow> {
         .iter()
         .filter_map(|meta| Some((meta, open.bodies.get(&meta.id)?.as_ref().ok()?)))
         .flat_map(|(meta, body)| {
-            let shown = render::shown_images(body);
+            let shown = open.shown(&meta.id, body);
             body.attachments
                 .iter()
                 .enumerate()

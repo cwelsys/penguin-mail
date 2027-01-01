@@ -70,6 +70,7 @@ pub(crate) use customize_mailboxes::check_released;
 mod attention;
 mod detached;
 mod export;
+mod files;
 mod flags;
 mod followup;
 mod gates;
@@ -88,6 +89,7 @@ mod outbox;
 mod pgp;
 mod pictures;
 pub(super) mod previews;
+pub(crate) use previews::folder as previews_folder;
 mod reach;
 mod read_folder;
 mod reminders;
@@ -162,6 +164,8 @@ pub struct MainWindow {
     /// switch stay on screen with either.
     spaces: gtk::Stack,
     nav: adw::NavigationSplitView,
+    /// The All Attachments page, in the mail space's place.
+    files: Rc<super::files::FilesPage>,
     /// The same two pages with the list above the message.
     above: Rc<above::Above>,
     pub calendar: Rc<CalendarView>,
@@ -738,6 +742,26 @@ impl MainWindow {
                 )
             };
             spaces.add_named(&tasks.page, Some("tasks"));
+            let files = super::files::FilesPage::new(
+                Rc::clone(&app.core),
+                Box::new({
+                    let weak = weak.clone();
+                    move |file| {
+                        if let Some(win) = weak.upgrade() {
+                            win.open_file_dialog(file);
+                        }
+                    }
+                }),
+            );
+            spaces.add_named(&files.page, Some("files"));
+            sidebar.connect_files({
+                let weak = weak.clone();
+                move || {
+                    if let Some(win) = weak.upgrade() {
+                        win.show_files();
+                    }
+                }
+            });
             let split = adw::OverlaySplitView::builder()
                 .sidebar_width_unit(adw::LengthUnit::Px)
                 .sidebar(&sidebar.page)
@@ -814,6 +838,12 @@ impl MainWindow {
                 tip(button);
                 button.connect_active_notify(tip);
             }
+            mailboxes_hidden::offer(&split, &files.sidebar_button);
+            split
+                .bind_property("show-sidebar", &files.sidebar_button, "active")
+                .bidirectional()
+                .sync_create()
+                .build();
             mailboxes_hidden::offer(&split, &tasks.sidebar_button);
             split
                 .bind_property("show-sidebar", &tasks.sidebar_button, "active")
@@ -1134,6 +1164,7 @@ impl MainWindow {
                 split,
                 spaces,
                 nav,
+                files,
                 above,
                 calendar,
                 space_restored: Cell::new(false),
@@ -1515,6 +1546,9 @@ impl MainWindow {
     // ---- Engine events -------------------------------------------------
 
     fn handle(self: &Rc<Self>, event: &ChangeEvent) {
+        if self.files_up() {
+            self.files.refresh();
+        }
         match event {
             // An account going offline and back changes the banner and the
             // sidebar, not the rows. Listing again would cost a Gmail
@@ -1527,6 +1561,8 @@ impl MainWindow {
             }
             ChangeEvent::LabelsChanged { .. } => self.refresh_accounts(Reload::Yes),
             ChangeEvent::LabelsPlaced { .. } => {}
+            // `handle` refreshes the page for any change.
+            ChangeEvent::FilesChanged { .. } => {}
             ChangeEvent::ThreadsChanged {
                 account_id,
                 thread_ids,
@@ -2000,6 +2036,7 @@ impl MainWindow {
 
     /// Puts `mailbox` on screen.
     fn show_mailbox(self: &Rc<Self>, mailbox: Mailbox) {
+        self.leave_files();
         let search_open = self.list.search_open();
         self.listing
             .change(|screen| Some(screen.show(mailbox, search_open)));
@@ -2046,6 +2083,7 @@ impl MainWindow {
     }
 
     fn search(self: &Rc<Self>, query: String) {
+        self.leave_files();
         self.listing.search(query);
     }
 
@@ -2055,6 +2093,20 @@ impl MainWindow {
         self.account(account_id)
             .map(|a| vec![a.email])
             .unwrap_or_default()
+    }
+
+    /// Every address of every account, the ones they send as among them.
+    fn every_address(&self) -> Vec<String> {
+        let Some(app) = self.app.upgrade() else {
+            return Vec::new();
+        };
+        let settings = app.settings();
+        app.accounts()
+            .iter()
+            // The account's own address is among them.
+            .flat_map(|account| settings.senders(&account.email))
+            .map(|sender| sender.email)
+            .collect()
     }
 
     /// Whether the person gets mail at more than one address: across the
@@ -2140,6 +2192,8 @@ impl MainWindow {
             Action::Summarize => self.analyze(view, mailrs_client::assistant::Analysis::Summarize),
             Action::Explain => self.analyze(view, mailrs_client::assistant::Analysis::Explain),
             Action::Receipt { message_id, send } => self.answer_receipt(view, message_id, send),
+            Action::KnowSender { message_id, known } => self.know_sender(view, message_id, known),
+            Action::MoveToJunk => self.press(view, Press::Label(TriageAction::Junk)),
             Action::Card(act) => self.card_action(view, act),
             Action::Reply(kind) => self.reply(view, kind),
             Action::EditDraft => self.edit_draft_from(view),
@@ -2163,6 +2217,7 @@ impl MainWindow {
                 }
             }
             Action::LoadImages => self.load_images_once(view),
+            Action::Unfolded => self.count_pictures(view),
             Action::SaveAttachment { message_id, index } => {
                 self.save_attachment_from(view, message_id, index)
             }
@@ -3059,6 +3114,8 @@ impl MainWindow {
         else {
             return;
         };
+        // Before the line is picked, which the page would take back.
+        self.leave_files();
         self.sidebar.select(&mailbox);
         self.show_mailbox(mailbox);
     }
@@ -4286,8 +4343,9 @@ impl MainWindow {
     /// search the mailbox everywhere else. The two share the key and
     /// never the focus. A separate window has no mailbox to search.
     fn find(self: &Rc<Self>, view: &ConversationView) {
-        match view.detached() || view.has_focus() {
+        match view.detached() || view.has_focus() && !self.files_up() {
             true => view.open_find(),
+            false if self.files_up() => self.files.focus_search(),
             false => self.list.open_search(),
         }
     }
@@ -4974,6 +5032,7 @@ impl MainWindow {
     /// assistant does and leaves the list on the mailbox it showed. The
     /// row is selected only when the list holds it.
     fn open_invitation_mail(self: &Rc<Self>, account_id: AccountId, thread_id: String) {
+        self.leave_files();
         self.show_space(mailrs_client::settings::Space::Mail);
         let this = Rc::clone(self);
         glib::spawn_future_local(async move {

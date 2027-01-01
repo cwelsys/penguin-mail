@@ -35,7 +35,7 @@ mailrs-ai = { path = "ai" }
 mailrs-testmail = { path = "testmail" }
 
 adw = { package = "libadwaita", version = "0.9.2" }
-ammonia = "4.2.5"
+ammonia = "4.2.8"
 # Checks the Ed25519 signature on a release. reqwest's TLS already brings it.
 aws-lc-rs = { version = "1.20.0", default-features = false, features = ["alloc", "aws-lc-sys"] }
 anyhow = "1.0.105"
@@ -90,6 +90,10 @@ notify-rust = "4.19.0"
 # one keeps using `keyring-core`, which oo7 never touches then.
 oo7 = "0.7.3"
 png = "0.18.1"
+# Decodes a sender's punycode domain and takes accents off a name, to say
+# when one only reads like another. Both already come in through `url`.
+idna = "1.1.0"
+icu_normalizer = { version = "2.4.0", default-features = false, features = ["compiled_data"] }
 # The Public Suffix List, compiled in, so discovery can tell a registrable
 # domain from a suffix such as `co.uk` without asking anyone.
 psl = "2.1.269"

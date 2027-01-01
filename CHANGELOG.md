@@ -7,6 +7,11 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### New
 
+- You can sign in to Microsoft through an app you registered in your own Microsoft Entra ID, for an organization that does not allow Penguin Mail's. The [setup guide](https://github.com/c9dev/penguin-mail/blob/main/docs/setup.md#your-own-microsoft-client) says how.
+- A warning above a message whose sender is probably not who they seem: an address that only looks like one you write to, a name you know at a different address, or a sender whose check failed. Move it to Junk, or say you know the address. Penguin Mail Preview shows the warning without the buttons.
+- Preferences has a Storage page. It shows how much space each account takes, clears downloaded pictures and previews, and asks before a shorter time removes older mail from this computer. You can now keep 6 months.
+- Preferences has a Privacy page. It counts the messages whose web pictures were held back, the links cleaned of tracking codes and the read receipts you declined. The counts stay on this computer.
+- Attachments, a new line in the sidebar, shows the files from every account on one page, newest first. Search by file name or sender, filter by kind, and open, save or jump to the message. The first time you open it, Penguin Mail looks through older mail for the names of its files. Penguin Mail Preview does not have this page.
 - Import Mail brings your old mail from Thunderbird, from a mailbox exported from Apple Mail, or from saved mail files into a place called On This Computer. It only copies, keeps folders, dates and read, replied and starred marks, and skips what is already here. Find it in the main menu and on the first window. Penguin Mail Preview shows imported mail but has no Import Mail of its own.
 - In a dark window, a message whose sender made a dark design now shows it. A message without one keeps its own light look, and so does one whose dark design would be hard to read. Penguin Mail Preview keeps the light look for every such message.
 - A password can lock Penguin Mail. Turn it on in Preferences, under Privacy. It locks with your screen or after a time away, and on Ctrl+L (Command+L on a Mac). A fingerprint, Touch ID or Windows Hello opens it too, and a recovery code gets you back in if you forget the password. While it is locked, mail keeps arriving and notifications leave out who wrote and what. The lock does not encrypt the mail files on the disk. Penguin Mail Preview does not open while a lock is on.
@@ -34,6 +39,9 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 
 ### Fixed
 
+- The address you type for an AI server is now kept once **Test** or the model list gets an answer from it, and so is its API key. Before, the assistant went back to the old address unless you also pressed Enter or the tick beside it.
+- Some newsletters lost the background and text colors their sender set for the whole message. They now show as designed. Hebrew and Arabic mail that sets its direction for the whole message now reads from right to left.
+- A photo larger than 5 MB sent inside the message now shows. Before, the message looked empty and the photo was not listed as an attachment either. A picture that could not be downloaded is now listed as an attachment, so you can try again.
 - A message whose styles would keep the reading pane busy for minutes now shows after a few seconds, without those styles. It left the pane blank, and every conversation opened after it. Penguin Mail Preview does not do this.
 - Styles a message keeps for printing or for phones no longer apply to it on screen at every width.
 - Printing from a dark window no longer covers the paper in black. The page prints dark on white.

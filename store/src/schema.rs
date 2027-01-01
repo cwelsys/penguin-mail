@@ -1474,6 +1474,85 @@ DROP TABLE sent_as_draft;
     // events stay stored, for when it is switched on again, and no view
     // reads them.
     "ALTER TABLE accounts ADD COLUMN calendar_off INTEGER NOT NULL DEFAULT 0 CHECK (calendar_off IN (0, 1));",
+    // The All Attachments page. A row of `attachments` now outlives its
+    // body, `drawn` says the HTML draws the picture (unknown until the
+    // message is read or looked through again), `thumb` holds a small
+    // copy of a picture seen here, and `files_tries` follows the look
+    // through older mail: NULL not yet, -1 done, then failures.
+    r#"
+ALTER TABLE attachments ADD COLUMN drawn INTEGER;
+ALTER TABLE attachments ADD COLUMN thumb BLOB;
+ALTER TABLE messages ADD COLUMN files_tries INTEGER;
+CREATE INDEX messages_to_look_through ON messages(account_id, date DESC)
+    WHERE has_attachments = 1 AND (files_tries IS NULL OR files_tries > 0);
+"#,
+    // What the Privacy page counts. A message is remembered by its id
+    // alone, so that it counts once.
+    r#"
+CREATE TABLE privacy_counts (
+    kind  TEXT PRIMARY KEY CHECK (kind IN ('pictures', 'links', 'receipts')),
+    count INTEGER NOT NULL DEFAULT 0
+) WITHOUT ROWID;
+CREATE TABLE privacy_since (id INTEGER PRIMARY KEY CHECK (id = 1), at INTEGER NOT NULL);
+CREATE TABLE pictures_held (
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL,
+    loaded     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (account_id, message_id)
+) WITHOUT ROWID;
+CREATE TABLE receipts_held (
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    message_id TEXT NOT NULL,
+    PRIMARY KEY (account_id, message_id)
+) WITHOUT ROWID;
+-- A trigger, not a foreign key: a file opened from disk and a queued send
+-- count too, and neither has a message row. The totals stay.
+CREATE TRIGGER privacy_message_gone AFTER DELETE ON messages BEGIN
+    DELETE FROM pictures_held WHERE account_id = old.account_id AND message_id = old.id;
+    DELETE FROM receipts_held WHERE account_id = old.account_id AND message_id = old.id;
+END;
+"#,
+    // What the sender warnings read (`sender_facts`). Pruning, a sweep and
+    // a recount of the tally leave these alone, so whom the person knows
+    // outlasts the mail that told it: a row only gains. Each address by
+    // account, whether it was written to and when it first wrote, and each
+    // domain with whether it was written to and wrote back. The tally is
+    // counted again to fill them. `known_senders` holds the addresses the
+    // person said they know.
+    r#"
+CREATE TABLE sender_history (
+    address        TEXT NOT NULL,
+    account_id     INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    email          TEXT NOT NULL,
+    name_key       TEXT,
+    domain         TEXT NOT NULL,
+    written        INTEGER NOT NULL,
+    first_received INTEGER,
+    last_seen      INTEGER NOT NULL,
+    PRIMARY KEY (address, account_id)
+) WITHOUT ROWID;
+CREATE INDEX sender_history_by_name ON sender_history(name_key)
+    WHERE written AND name_key IS NOT NULL;
+CREATE INDEX sender_history_by_domain ON sender_history(domain, last_seen) WHERE written;
+CREATE TABLE sender_domains (
+    domain          TEXT NOT NULL,
+    account_id      INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    suffix          TEXT NOT NULL,
+    skeleton        TEXT NOT NULL,
+    skeleton_length INTEGER NOT NULL,
+    length          INTEGER NOT NULL,
+    written         INTEGER NOT NULL,
+    received        INTEGER NOT NULL,
+    PRIMARY KEY (domain, account_id)
+) WITHOUT ROWID;
+CREATE INDEX sender_domains_by_look ON sender_domains(suffix, skeleton);
+CREATE INDEX sender_domains_by_length ON sender_domains(suffix, skeleton_length, length, skeleton);
+CREATE TABLE known_senders (
+    address  TEXT PRIMARY KEY,
+    added_at INTEGER NOT NULL
+);
+UPDATE contact_marks SET stale = 1, counted_row = 0;
+"#,
 ];
 
 /// How long the copy taken before a migration stays once the store has
@@ -1752,6 +1831,15 @@ pub(crate) fn configure(conn: &Connection) -> Result<()> {
                 .get::<Option<String>>(0)?
                 .unwrap_or_default()
                 .to_lowercase())
+        },
+    )?;
+    conn.create_scalar_function(
+        crate::files::KIND,
+        2,
+        FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| {
+            let (mime, name): (String, String) = (ctx.get(0)?, ctx.get(1)?);
+            Ok(mailrs_domain::files::Kind::of(&mime, &name) as i64)
         },
     )?;
     // An event description may be the HTML Google Calendar's own editor

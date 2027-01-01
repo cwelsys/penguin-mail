@@ -597,6 +597,7 @@ impl OpenThread {
                         .as_deref()
                         .and_then(|id| self.thumbnails.get(id))
                         .hash(&mut hasher);
+                    self.lacks(&meta.id, attachment).hash(&mut hasher);
                 }
                 let stamp = cleaned.map(|copy| copy.stamp);
                 (Shows::Body(Arc::clone(body), stamp), hasher.finish())
@@ -620,6 +621,9 @@ impl OpenThread {
                 Some(Receipt::Asked { to, working }) => Asks::Card(to.to_string(), working),
             },
             read_by: self.read_by(&meta.id).is_some(),
+            warning: self
+                .sender_note(&meta.id)
+                .map(|note| (note.warned.clone(), note.known)),
             drawing: self.drawing,
         }
     }
@@ -688,11 +692,16 @@ impl OpenThread {
             Showing::Unreadable => (BodyState::Unreadable, None),
             Showing::Body(body, cleaned) => (BodyState::Loaded(body), cleaned),
         };
+        let shown = match &body {
+            BodyState::Loaded(body) => self.shown(&meta.id, body),
+            _ => Vec::new(),
+        };
         MessageView {
             meta,
             body,
             expanded: self.expanded.contains(&meta.id),
             thumbnails: &self.thumbnails,
+            shown,
             sanitized: cleaned.map(|cleaned| Sanitized {
                 html: &cleaned.html,
                 paints: cleaned.paints,
@@ -704,6 +713,7 @@ impl OpenThread {
             images: self.images_allowed,
             receipt: self.receipt_view(meta),
             read_by: self.read_by(&meta.id),
+            warning: self.sender_note(&meta.id),
         }
     }
 
@@ -727,12 +737,15 @@ impl OpenThread {
     /// does not count: the offer would push the page down for pictures the
     /// reader cannot see.
     pub fn has_remote_images(&self) -> bool {
-        self.messages.iter().any(|meta| {
-            self.expanded.contains(&meta.id)
-                && self
-                    .cleaned_of(&meta.id)
-                    .is_some_and(|cleaned| cleaned.remote)
-        })
+        self.messages
+            .iter()
+            .any(|meta| self.expanded.contains(&meta.id) && self.loads_from_web(&meta.id))
+    }
+
+    /// Whether this message's cleaned body loads anything from the web.
+    pub(super) fn loads_from_web(&self, message_id: &str) -> bool {
+        self.cleaned_of(message_id)
+            .is_some_and(|cleaned| cleaned.remote)
     }
 }
 
@@ -829,13 +842,15 @@ struct Inputs {
     expanded: bool,
     /// The photo and whether this article carries the rule that paints it.
     face: Option<(Rc<str>, bool)>,
-    /// Which attachment rows have their picture.
+    /// Which attachment rows have their picture, and which inline pictures
+    /// would not come.
     thumbnails: u64,
     event_slot: bool,
     cards: Vec<crate::render::cards::Card>,
     images: bool,
     receipt: Asks,
     read_by: bool,
+    warning: Option<(crate::sender_warning::Warned, bool)>,
     drawing: Drawing,
 }
 
@@ -855,6 +870,7 @@ impl PartialEq for Inputs {
             && self.images == other.images
             && self.receipt == other.receipt
             && self.read_by == other.read_by
+            && self.warning == other.warning
             && self.drawing == other.drawing
             && self.meta == other.meta
     }
