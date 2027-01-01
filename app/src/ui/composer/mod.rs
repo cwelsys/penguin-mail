@@ -37,6 +37,7 @@ use super::autocomplete::Contacts;
 use super::{labelled_by, name, name_with_shortcut, roving};
 use crate::ui::sealed_page::SealedPage;
 use mailrs_client::attachcheck::Promise;
+use mailrs_client::compose::original_quote;
 use mailrs_client::compose::saving::{self, Saving};
 use mailrs_client::compose::{
     Asking, Built, Draft, FileBytes, Forwarded, Gate, OutgoingAttachment, SendWhen, build,
@@ -1549,13 +1550,9 @@ impl Composer {
     /// under it, as it goes out: an untouched HTML signature of the address
     /// it goes out from stands as its HTML, as it does in the sent message.
     fn html(&self) -> String {
-        let (quoted, quoted_html, separator) = {
+        let ((quoted, original), separator) = {
             let base = self.base.borrow();
-            (
-                base.quoted.clone(),
-                base.quoted_html.clone(),
-                base.signature_separator,
-            )
+            (original_quote::to_preview(&base), base.signature_separator)
         };
         let written = self.written();
         let signature = self.identity().and_then(|identity| {
@@ -1568,10 +1565,10 @@ impl Composer {
             &written.markdown,
             written.rich.as_ref(),
             quoted.as_deref(),
-            quoted_html.as_deref(),
             signature.as_ref(),
             separator,
         );
+        html.push_str(&original);
         if let Some(forwarded) = &self.base.borrow().forwarded {
             html.push_str(&forwarded.to_html());
         }

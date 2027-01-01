@@ -163,7 +163,7 @@ impl Answering {
                         .into_iter()
                         .map(|i| (i, body.attachments[i].clone()))
                         .collect(),
-                    false => crate::compose::inline_files(body),
+                    false => crate::compose::original_quote::inline_files(body),
                 })
                 .unwrap_or_default(),
             secret,

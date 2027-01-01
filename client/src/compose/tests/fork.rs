@@ -2,7 +2,7 @@
 
 use mail_parser::MessageParser;
 
-use super::tests::{addr, folded_reply, me, message, parts, saved_and_reopened};
+use super::super::original_quote::{inline_files, plain_quote, quoted_html};
 use super::*;
 
 #[test]
@@ -451,4 +451,23 @@ fn a_folded_html_quote_in_rich_text_goes_out_under_the_words() {
     let words = html.find("Thanks.").expect("the words");
     let quote = html.find("gmail_quote").expect("the quote");
     assert!(words < quote, "{html}");
+}
+
+#[test]
+fn the_preview_shows_the_original_html_as_it_goes_out() {
+    let mut draft = folded_html_reply();
+    draft.quoted_html = Some(quoted_html("Ann wrote:", None, Some("<p>Noon</p>"), "Noon"));
+    for rich in [None, Some(RichBody::from_markdown("Thanks."))] {
+        draft.rich = rich;
+        let (quoted, original) = original_quote::to_preview(&draft);
+        let shown = html_to_send(
+            &draft.markdown,
+            draft.rich.as_ref(),
+            quoted.as_deref(),
+            None,
+            true,
+        ) + &original;
+        let (_, sent) = parts(&build_mime(&draft, 0, "id@example.com").unwrap());
+        assert_eq!(shown, sent.replace("\r\n", "\n"));
+    }
 }

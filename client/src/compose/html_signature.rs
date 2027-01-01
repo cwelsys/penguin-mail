@@ -698,7 +698,6 @@ mod tests {
             &draft.markdown,
             draft.rich.as_ref(),
             draft.quoted.as_deref(),
-            draft.quoted_html.as_deref(),
             draft.html_signature.as_ref(),
             draft.signature_separator,
         )

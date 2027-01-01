@@ -20,6 +20,14 @@ pub mod signature_marks;
 pub mod web_picture;
 pub mod writing;
 
+mod escaping;
+mod forwarded_header;
+pub mod original_quote;
+mod widened;
+
+use escaping::plain_as_markdown;
+pub use widened::widened;
+
 pub use html_signature::{
     HtmlSignature, expand as expand_html_signature, is_html as is_html_signature,
     names_local_file as signature_names_local_file,
@@ -31,13 +39,11 @@ use std::sync::Arc;
 use mail_builder::MessageBuilder;
 use mail_builder::headers::address::Address as MimeAddress;
 use mail_builder::headers::content_type::ContentType;
-use mail_builder::headers::message_id::MessageId;
 use mail_builder::headers::raw::Raw;
 use mail_builder::mime::MimePart;
 use mailrs_domain::{AccountId, Address, EpochMillis, MessageBody, MessageMeta};
 use mailrs_mime::address::parse_address_list_keeping_invalid;
-use mailrs_mime::head::FORWARDED_HEADER;
-use mailrs_mime::html::{Piece as HtmlPiece, refers_to_cid, refers_to_cids, walk as walk_html};
+use mailrs_mime::html::{Piece as HtmlPiece, refers_to_cid, walk as walk_html};
 use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd, html};
 use serde::{Deserialize, Serialize};
 
@@ -663,10 +669,10 @@ fn header_of(text: &str, name: &str) -> String {
         .to_string()
 }
 
-/// A file of the message a forward or a reply carries, with the bytes
-/// fetched for it. An image the original's HTML shows keeps its id, so the
-/// `cid:` in that HTML still finds it. One the HTML never names travels as
-/// a file, which is how it arrived.
+/// A file of the message a forward carries, with the bytes fetched for it.
+/// An image the forwarded HTML shows keeps its id, so the `cid:` in that
+/// HTML still finds it. One the HTML never names travels as a file, which
+/// is how it arrived.
 pub fn forwarded_file(
     found: mailrs_domain::Attachment,
     data: Vec<u8>,
@@ -680,87 +686,6 @@ pub fn forwarded_file(
         mime_type: found.mime_type,
         data: data.into(),
     }
-}
-
-/// The files a reply carries into its quote: the pictures the original's
-/// HTML shows inline, each with its place in the original's list of files,
-/// which is how the window finds the bytes it already holds. The
-/// original's other files stay behind, as in every other mail client's
-/// reply.
-pub fn inline_files(original: &MessageBody) -> Vec<(usize, mailrs_domain::Attachment)> {
-    let named: Vec<(usize, &str)> = original
-        .attachments
-        .iter()
-        .enumerate()
-        .filter_map(|(at, file)| Some((at, file.content_id.as_deref()?)))
-        .collect();
-    let cids: Vec<&str> = named.iter().map(|(_, cid)| *cid).collect();
-    let shown = refers_to_cids(original.html.as_deref().unwrap_or_default(), &cids);
-    named
-        .into_iter()
-        .zip(shown)
-        .filter(|(_, shown)| *shown)
-        .map(|((at, _), _)| (at, original.attachments[at].clone()))
-        .collect()
-}
-
-/// `html` with the source taken off every picture whose file is not among
-/// `attachments`: one the window could not fetch, or one the writer took
-/// off. A `cid:` that names no part would show as a broken picture. The
-/// HTML is the cleaner's, which writes every attribute in double quotes.
-fn without_lost_pictures(html: &str, attachments: &[OutgoingAttachment]) -> String {
-    let mut lost = Vec::new();
-    mailrs_mime::html::walk(html, |piece| {
-        if let mailrs_mime::html::Piece::Tag(tag) = piece {
-            lost.extend(
-                tag.values()
-                    .filter_map(|value| value.strip_prefix("cid:"))
-                    .filter(|cid| {
-                        !attachments
-                            .iter()
-                            .any(|a| a.content_id.as_deref() == Some(cid))
-                    })
-                    .map(|cid| format!("\"cid:{cid}\"")),
-            );
-        }
-    });
-    lost.iter()
-        .fold(html.to_string(), |html, value| html.replace(value, "\"\""))
-}
-
-/// Plain text ready to render as Markdown: what Markdown reads as syntax
-/// is escaped, so a line of dashes stays a line of dashes and `*` keeps
-/// its asterisks. Only what counts is escaped, because a writer in
-/// Markdown and the text part see this text as it is: a mark that opens
-/// a block is escaped at the start of its line, a number's `.` or `)`
-/// where it would open a list, a run's marks wherever they fall, and an
-/// `&` where it would read as a character reference.
-fn plain_as_markdown(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + text.len() / 8);
-    for line in text.replace("\r\n", "\n").lines() {
-        let words = line.trim_start();
-        out.push_str(&line[..line.len() - words.len()]);
-        let digits = words.bytes().take_while(u8::is_ascii_digit).count();
-        let list_mark = (digits > 0 && words[digits..].starts_with(['.', ')'])).then_some(digits);
-        for (at, ch) in words.char_indices() {
-            let opens_block = at == 0 && matches!(ch, '#' | '>' | '-' | '+' | '=' | '|' | ':');
-            let styles = matches!(ch, '\\' | '`' | '*' | '_' | '[' | ']' | '<' | '~');
-            let reference = ch == '&' && character_reference_follows(&words[at..]);
-            if opens_block || list_mark == Some(at) || styles || reference {
-                out.push('\\');
-            }
-            out.push(ch);
-        }
-        out.push('\n');
-    }
-    out
-}
-
-/// Whether `text`, which starts with `&`, goes on like `&amp;` or `&#160;`.
-fn character_reference_follows(text: &str) -> bool {
-    let name = text[1..].trim_start_matches('#');
-    let len = name.bytes().take_while(u8::is_ascii_alphanumeric).count();
-    len > 0 && name[len..].starts_with(';')
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -786,17 +711,17 @@ pub struct Draft {
     pub forwarded: Option<Box<Forwarded>>,
     /// The attribution line and the quote a reply carries, as Markdown,
     /// while they stay folded out of the editor. They go out under the
-    /// writer's words all the same, as the text part and, without
-    /// `quoted_html`, rendered as the HTML too. `None` once the writer
-    /// unfolds them, which puts them in `markdown`, or drops them.
+    /// writer's words all the same. `None` once the writer unfolds them,
+    /// which puts them in `markdown`, or drops them.
     #[serde(default)]
     pub quoted: Option<String>,
-    /// The quote as its HTML goes out while `quoted` stays folded: the
-    /// attribution line over the original's own HTML in a cite block, so
-    /// the reader's client folds it and shows the original as it was. Set
-    /// once by [`respond`] and never cleared, it counts only while `quoted`
-    /// is `Some`. `None` for a draft built without it, whose quote goes
-    /// out as `quoted` renders.
+    /// The quote as its HTML goes out while `quoted` stays folded, which
+    /// then goes out as the text part alone: the attribution line over the
+    /// original's own HTML in a cite block, so the reader's client folds it
+    /// and shows the original as it was. Set once by [`respond`] and never
+    /// cleared, it counts only while `quoted` is `Some`. `None` for a draft
+    /// built without it, whose quote goes out as `quoted` renders. A saved
+    /// draft gives it back (see [`original_quote`]).
     #[serde(default)]
     pub quoted_html: Option<String>,
     /// The address and the sender's name when a reply goes to a `Reply-To`
@@ -935,8 +860,8 @@ impl Draft {
     /// saved draft is a round trip like any other.
     ///
     /// A quote saved folded comes back folded: the HTML says where it
-    /// starts with [`QUOTE_MARK`] and gives back the HTML it goes out as,
-    /// and the text part gives back the Markdown it was.
+    /// starts with [`QUOTE_MARK`], and the text part gives it back as the
+    /// Markdown it was.
     pub fn take_body(&mut self, body: &MessageBody) {
         let (html, forwarded_html) = match body.html.as_deref() {
             Some(html) => {
@@ -994,7 +919,7 @@ impl Draft {
     }
 
     /// Whether the message still shows the inline image `cid`, in what the
-    /// writer wrote, in the folded quote or in the message being forwarded.
+    /// writer wrote or in the message being forwarded.
     pub fn shows_image(&self, cid: &str) -> bool {
         let needle = format!("cid:{cid}");
         let written = match &self.rich {
@@ -1005,13 +930,8 @@ impl Draft {
                 .any(|s| s.image.as_deref() == Some(needle.as_str())),
             None => self.markdown.contains(&needle),
         };
-        let quoted = self
-            .quoted
-            .as_ref()
-            .and(self.quoted_html.as_deref())
-            .is_some_and(|html| refers_to_cid(html, cid));
         written
-            || quoted
+            || original_quote::shows_image(self, cid)
             || self
                 .forwarded
                 .as_ref()
@@ -1262,9 +1182,8 @@ pub enum ReplyKind {
 /// the account sends as, preferred first: the reply comes from whichever one
 /// the original was written to, and none of them lands in To or Cc.
 /// `thread` is the whole conversation, oldest first. `original_text` and
-/// `original_html` are the original's body; a reply quotes the HTML
-/// cleaned, and a forward carries it through unchanged, so what goes out
-/// is the message that arrived.
+/// `original_html` are the original's body; a forward carries the HTML
+/// through unchanged, so what goes out is the message that arrived.
 /// `reply_to` is the original's `Reply-To` header: a reply goes to the
 /// addresses in it that are usable and not the person's own, and to the
 /// sender when none is.
@@ -1332,7 +1251,7 @@ pub fn respond(
                 ),
             };
             draft.quoted = Some(format!("{attributed}\n{}", quote(original_text)));
-            draft.quoted_html = Some(quoted_html(
+            draft.quoted_html = Some(original_quote::quoted_html(
                 &attributed,
                 original.rfc822_msgid.as_deref(),
                 original_html,
@@ -1364,29 +1283,6 @@ pub fn respond(
         }
     }
     draft
-}
-
-/// The To and Cc a reply to `original` gains by becoming Reply All: the
-/// people Reply All starts with that are not in `present` yet, wherever
-/// the writer put them.
-pub fn widened(
-    mine: &[Address],
-    original: &MessageMeta,
-    reply_to: &[Address],
-    present: &[Address],
-) -> (Vec<Address>, Vec<Address>) {
-    let all = respond(
-        ReplyKind::ReplyAll,
-        original.account_id,
-        mine,
-        original,
-        "",
-        None,
-        &[],
-        reply_to,
-    );
-    let present: Vec<&Address> = present.iter().collect();
-    (dedupe(all.to, &present), dedupe(all.cc, &present))
 }
 
 /// The part of an address after its last `@`, in lower case.
@@ -1430,15 +1326,13 @@ const MARKDOWN: Options = Options::ENABLE_TABLES.union(Options::ENABLE_STRIKETHR
 /// `text` as a Markdown quote that reads back as the same words. What a
 /// line says is escaped, so `5*3` and `2. Mahnung` stay as written; the
 /// marks it opens with stay Markdown, so an earlier quote's `>` lines are
-/// quoted again as a level deeper and a `- ` item stays an item. The marks
-/// of a deeper line stand together, as RFC 3676 §4.5 counts them.
+/// quoted again as a level deeper and a `- ` item stays an item.
 fn quote(text: &str) -> String {
     let lines = text.trim_end().lines().map(|line| {
-        let mark = if line.starts_with('>') { ">" } else { "> " };
         let (escaped, raw) = marked_up(line);
         (
-            format!("{mark}{escaped}").trim_end_matches(' ').to_string(),
-            format!("{mark}{raw}"),
+            format!("> {escaped}").trim_end_matches(' ').to_string(),
+            format!("> {raw}"),
         )
     });
     code_as_written(lines.collect())
@@ -1451,11 +1345,8 @@ fn marked_up(line: &str) -> (String, String) {
     let mut rest = line;
     let mut out = String::new();
     while let Some(after) = rest.strip_prefix('>') {
-        out.push('>');
+        out.push_str("> ");
         rest = after.strip_prefix(' ').unwrap_or(after);
-    }
-    if !out.is_empty() {
-        out.push(' ');
     }
     let raw = format!("{out}{rest}");
     let words = rest.trim_start_matches([' ', '\t']);
@@ -1479,6 +1370,7 @@ fn marked_up(line: &str) -> (String, String) {
 /// same reason the words go back only when the parser still reads the same
 /// lines as code or table after.
 fn code_as_written(lines: Vec<(String, String)>) -> String {
+    let lines = escaping::marks_together(lines);
     let (escaped, raw): (Vec<String>, Vec<String>) = lines.into_iter().unzip();
     // Markdown ends a line at a bare carriage return, so one of ours could
     // be words and code at once.
@@ -1726,12 +1618,10 @@ fn quote_prefix(line: &str) -> (String, &str) {
     let mut rest = line;
     let mut prefix = String::new();
     while let Some(after) = rest.strip_prefix('>') {
-        prefix.push('>');
+        prefix.push_str("> ");
         rest = after.strip_prefix(' ').unwrap_or(after);
     }
-    if !prefix.is_empty() {
-        prefix.push(' ');
-    }
+    let prefix = escaping::line_marks_together(&prefix);
     (prefix, rest)
 }
 
@@ -1936,7 +1826,15 @@ fn plain_quote(markdown: &str) -> String {
     match markdown.split_once('\n') {
         // The first line says who wrote it and holds no Markdown of ours.
         Some((attribution, quoted)) => {
-            format!("{attribution}\n{}", unescaped_markdown(quoted))
+            // The blank that keeps a table at the quote's head apart from
+            // the attribution is spacing, not a quoted empty line. Markdown
+            // does not carry it into the blocks, so keep it beside them.
+            let blank = usize::from(quoted.starts_with('\n'));
+            format!(
+                "{attribution}\n{}{}",
+                "\n".repeat(blank),
+                RichBody::from_markdown(quoted).to_plain()
+            )
         }
         None => markdown.to_string(),
     }
@@ -1950,95 +1848,6 @@ fn requote(plain: &str) -> String {
         false => (line.to_string(), line.to_string()),
     });
     code_as_written(lines.collect())
-}
-
-/// `text` with its Markdown escapes taken out, for the text part: the
-/// words as the original had them. Code holds no escapes of ours, and a
-/// table row keeps the ones on its pipes, which hold its cells together.
-fn unescaped_markdown(text: &str) -> String {
-    let lines: Vec<String> = text.split('\n').map(str::to_string).collect();
-    let code = indented_code(&lines);
-    let tables = table_lines(&lines);
-    let plain: Vec<String> = lines
-        .into_iter()
-        .zip(code.into_iter().zip(tables))
-        .map(|(line, (code, table))| match code {
-            true => line,
-            false => unescaped_line(&line, table),
-        })
-        .collect();
-    plain.join("\n")
-}
-
-fn unescaped_line(line: &str, table: bool) -> String {
-    let mut out = String::with_capacity(line.len());
-    let mut chars = line.chars().peekable();
-    while let Some(ch) = chars.next() {
-        match chars.next_if(|next| ch == '\\' && next.is_ascii_punctuation()) {
-            Some('|') if table => out.push_str("\\|"),
-            Some(escaped) => out.push(escaped),
-            None => out.push(ch),
-        }
-    }
-    out
-}
-
-/// The quote block a reply's HTML carries under the writer's words, in the
-/// shape Gmail writes and every client folds: the attribution over a
-/// `<blockquote type="cite">` holding the original's own HTML, cleaned
-/// of anything that runs or submits, and of its `<style>` elements, whose
-/// rules were written for a whole page and would restyle the reply
-/// around them. Its inline pictures keep their `cid:` sources, so the
-/// files the reply carries still show. `cite` names the original by its
-/// Message-ID (RFC 2392). An original with no HTML is quoted from its
-/// text.
-fn quoted_html(attribution: &str, msgid: Option<&str>, html: Option<&str>, text: &str) -> String {
-    let original = match html.filter(|html| !html.trim().is_empty()) {
-        Some(html) => without_styles(&crate::sanitize::sanitize_html(html, Some("cid:"))),
-        None => markdown_to_html(&outermost_mark_off(&quote(text))),
-    };
-    let cite = msgid
-        .map(|id| {
-            let id = url::form_urlencoded::byte_serialize(bare_id(id).as_bytes())
-                .collect::<String>()
-                .replace("%40", "@");
-            format!(" cite=\"mid:{id}\"")
-        })
-        .unwrap_or_default();
-    format!(
-        "<div class=\"gmail_quote gmail_quote_container\"><div class=\"gmail_attr\">{}<br></div>\
-         <blockquote class=\"gmail_quote\" type=\"cite\"{cite} style=\"{}\">{original}</blockquote></div>",
-        richtext::escape(attribution),
-        richtext::QUOTE,
-    )
-}
-
-/// The Markdown of a [`quote`] as it reads inside its outermost blockquote.
-fn outermost_mark_off(quoted: &str) -> String {
-    let lines: Vec<&str> = quoted
-        .lines()
-        .map(|line| {
-            let inner = line.strip_prefix('>').unwrap_or(line);
-            inner.strip_prefix(' ').unwrap_or(inner)
-        })
-        .collect();
-    lines.join("\n")
-}
-
-/// `html` without its `<style>` elements. The HTML is the cleaner's, so
-/// every one of them is closed.
-fn without_styles(html: &str) -> String {
-    let mut out = String::with_capacity(html.len());
-    let mut rest = html;
-    while let Some(start) = rest.find("<style") {
-        out.push_str(&rest[..start]);
-        rest = match rest[start..].find("</style>") {
-            Some(end) => &rest[start + end + "</style>".len()..],
-            None => "",
-        };
-    }
-    out.push_str(rest);
-    out
 }
 
 /// Message ids of the thread up to and including `original`.
@@ -2792,7 +2601,7 @@ pub async fn off_thread<T: Send + 'static>(
 /// The RFC 822 bytes for `draft`.
 pub fn build_mime(draft: &Draft, date_secs: i64, message_id: &str) -> Result<Vec<u8>, String> {
     let (text, html, pictures) = written(draft, Purpose::Send);
-    forwarding(envelope(draft, date_secs, message_id), draft)
+    forwarded_header::naming(envelope(draft, date_secs, message_id), draft)
         .body(body_tree(draft, text, html, &pictures))
         .write_to_vec()
         .map_err(|e| e.to_string())
@@ -2888,25 +2697,10 @@ pub fn build_protected(
     message_id: &str,
     entity: Vec<u8>,
 ) -> Result<Vec<u8>, String> {
-    forwarding(envelope(draft, date_secs, message_id), draft)
+    forwarded_header::naming(envelope(draft, date_secs, message_id), draft)
         .body(MimePart::raw(entity))
         .write_to_vec()
         .map_err(|e| e.to_string())
-}
-
-/// `builder` with [`FORWARDED_HEADER`] naming the message `draft`
-/// forwards, when it forwards one it can name. Only a message on its way
-/// out carries it: the account reads it, marks the original, and strips
-/// it, and a draft a server keeps never gets it.
-fn forwarding<'a>(builder: MessageBuilder<'a>, draft: &Draft) -> MessageBuilder<'a> {
-    match draft
-        .forwarded
-        .as_ref()
-        .and_then(|f| f.message_id.as_deref())
-    {
-        Some(id) => builder.header(FORWARDED_HEADER, MessageId::new(bare_id(id))),
-        None => builder,
-    }
 }
 
 /// A draft for Gmail to keep while its message is meant to go out
@@ -2936,26 +2730,23 @@ enum Purpose {
 /// The two ways of reading what the writer wrote, with the folded quote
 /// or whatever the draft forwards after them.
 ///
-/// A folded quote goes out under the writer's words as the original's
-/// HTML when the draft holds it, and as the Markdown quote rendered when
-/// it does not; an unfolded one goes out as the writer left it. A draft
-/// kept in Gmail renders the words and the quote apart, with
-/// [`QUOTE_MARK`] between them, so reopening it can fold the quote again.
+/// A folded quote goes out as the same body the writer would have sent
+/// with it unfolded and untouched. A draft kept in Gmail renders the words
+/// and the quote apart, with [`QUOTE_MARK`] between them, so reopening it
+/// can fold the quote again.
 ///
 /// A message going out with its HTML signature untouched carries that HTML
 /// where the signature's text stood, and the pictures it shows as parts.
 /// The text part keeps the text. A draft kept in Gmail keeps the text too,
 /// so it reopens the way the composer showed it.
 fn written(draft: &Draft, purpose: Purpose) -> (String, String, Vec<OutgoingAttachment>) {
-    let quoted_html = draft
-        .quoted_html
-        .as_deref()
-        .map(|html| without_lost_pictures(html, &draft.attachments));
+    if let Some(whole) = original_quote::written(draft, purpose) {
+        return whole;
+    }
     let (mut text, mut html) = written_body(
         &draft.markdown,
         draft.rich.as_ref(),
         draft.quoted.as_deref(),
-        quoted_html.as_deref(),
         purpose,
     );
     let mut pictures = Vec::new();
@@ -2965,7 +2756,6 @@ fn written(draft: &Draft, purpose: Purpose) -> (String, String, Vec<OutgoingAtta
             &draft.markdown,
             draft.rich.as_ref(),
             draft.quoted.as_deref(),
-            quoted_html.as_deref(),
             draft.html_signature.as_ref(),
             draft.signature_separator,
         )
@@ -2988,13 +2778,12 @@ fn signed_html(
     markdown: &str,
     rich: Option<&RichBody>,
     quoted: Option<&str>,
-    quoted_html: Option<&str>,
     signature: Option<&HtmlSignature>,
     separator: bool,
 ) -> Option<(String, Vec<OutgoingAttachment>)> {
     let signature = signature?;
     let (markdown, rich) = html_signature::marked(markdown, rich, &signature.shown, separator)?;
-    let (_, marked) = written_body(&markdown, rich.as_ref(), quoted, quoted_html, Purpose::Send);
+    let (_, marked) = written_body(&markdown, rich.as_ref(), quoted, Purpose::Send);
     let (html, pictures) = html_signature::with_inline_pictures(&signature.html);
     Some((html_signature::put(&marked, &html), pictures))
 }
@@ -3008,13 +2797,12 @@ pub fn html_to_send(
     markdown: &str,
     rich: Option<&RichBody>,
     quoted: Option<&str>,
-    quoted_html: Option<&str>,
     signature: Option<&HtmlSignature>,
     separator: bool,
 ) -> String {
-    match signed_html(markdown, rich, quoted, quoted_html, signature, separator) {
+    match signed_html(markdown, rich, quoted, signature, separator) {
         Some((html, pictures)) => with_parts_as_data(html, &pictures),
-        None => written_body(markdown, rich, quoted, quoted_html, Purpose::Send).1,
+        None => written_body(markdown, rich, quoted, Purpose::Send).1,
     }
 }
 
@@ -3024,7 +2812,7 @@ pub fn html_to_send(
 pub fn signature_html(template: &str, email: &str) -> String {
     let markdown = with_signature("", &expand_signature(template, email), false);
     let html = expand_html_signature(template, email);
-    html_to_send(&markdown, None, None, None, html.as_ref(), false)
+    html_to_send(&markdown, None, None, html.as_ref(), false)
 }
 
 /// The sealed page a signature box's Preview shows: what `template` makes
@@ -3055,24 +2843,12 @@ fn written_body(
     markdown: &str,
     rich: Option<&RichBody>,
     quoted: Option<&str>,
-    quoted_html: Option<&str>,
     purpose: Purpose,
 ) -> (String, String) {
-    match (rich, quoted, quoted_html) {
-        (Some(rich), None, _) => (rich.to_plain(), rich.to_html()),
-        (None, None, _) => (markdown.to_string(), markdown_to_html(markdown)),
-        (rich, Some(quoted), Some(quoted_html)) => {
-            let (plain, html) = match rich {
-                Some(rich) => (rich.to_plain(), rich.to_html()),
-                None => (markdown.to_string(), markdown_to_html(markdown)),
-            };
-            let html = match purpose {
-                Purpose::Send => format!("{html}{quoted_html}"),
-                Purpose::Keep => format!("{html}{QUOTE_MARK}{quoted_html}"),
-            };
-            (unfolded_markdown(&plain, &plain_quote(quoted)), html)
-        }
-        (Some(rich), Some(quoted), None) => {
+    match (rich, quoted) {
+        (Some(rich), None) => (rich.to_plain(), rich.to_html()),
+        (None, None) => (markdown.to_string(), markdown_to_html(markdown)),
+        (Some(rich), Some(quoted)) => {
             let history = RichBody::from_markdown(quoted);
             let whole = unfolded_rich(rich, &history);
             let html = match purpose {
@@ -3081,7 +2857,7 @@ fn written_body(
             };
             (whole.to_plain(), html)
         }
-        (None, Some(quoted), None) => {
+        (None, Some(quoted)) => {
             let html = match purpose {
                 Purpose::Send => markdown_to_html(&unfolded_markdown(markdown, quoted)),
                 Purpose::Keep => format!(
@@ -3226,10 +3002,9 @@ fn file_part(attachment: &OutgoingAttachment) -> MimePart<'_> {
 }
 
 #[cfg(test)]
-mod fork;
-
-#[cfg(test)]
 mod tests {
+    mod fork;
+
     use mail_parser::MessageParser;
 
     use super::*;
@@ -3362,14 +3137,14 @@ mod tests {
         assert_eq!(mailto_link(&Mailto::default()), "mailto:");
     }
 
-    pub(super) fn addr(name: Option<&str>, email: &str) -> Address {
+    fn addr(name: Option<&str>, email: &str) -> Address {
         Address {
             name: name.map(str::to_string),
             email: email.into(),
         }
     }
 
-    pub(super) fn me() -> Address {
+    fn me() -> Address {
         addr(Some("Dana Reyes"), "dana@example.com")
     }
 
@@ -3462,12 +3237,7 @@ mod tests {
         assert!(page.contains("<title>R&amp;D &lt;b&gt;</title>"), "{page}");
     }
 
-    pub(super) fn message(
-        id: &str,
-        from: Address,
-        to: Vec<Address>,
-        cc: Vec<Address>,
-    ) -> MessageMeta {
+    fn message(id: &str, from: Address, to: Vec<Address>, cc: Vec<Address>) -> MessageMeta {
         MessageMeta {
             account_id: 1,
             id: id.into(),
@@ -6308,7 +6078,7 @@ mod tests {
 
     /// A reply from Dana to Ann's "Noon works.", with "Thanks." typed and
     /// Dana's signature under it, the quote still folded.
-    pub(super) fn folded_reply() -> Draft {
+    fn folded_reply() -> Draft {
         let original = message(
             "m2",
             addr(Some("Ann"), "ann@example.com"),
@@ -6331,7 +6101,7 @@ mod tests {
     }
 
     /// The text and HTML parts of `raw`, line ends as the composer writes them.
-    pub(super) fn parts(raw: &[u8]) -> (String, String) {
+    fn parts(raw: &[u8]) -> (String, String) {
         let parsed = MessageParser::default().parse(raw).unwrap();
         (
             parsed.body_text(0).unwrap().replace("\r\n", "\n"),
@@ -6341,7 +6111,7 @@ mod tests {
 
     /// Saves `draft` the way the composer does and reads it back the way
     /// Drafts reopens it.
-    pub(super) fn saved_and_reopened(draft: &Draft) -> (Draft, (String, String)) {
+    fn saved_and_reopened(draft: &Draft) -> (Draft, (String, String)) {
         let raw = build_saved_draft(draft, 0, "id@example.com").unwrap();
         let (text, html) = parts(&raw);
         let mut reopened = Draft::new(1, me());
