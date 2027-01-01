@@ -204,36 +204,41 @@ impl ksni::Tray for MailTray {
         self.icon_theme_path.clone()
     }
 
-    /// The envelope sends a pixmap only in the unread state: Plasma reads it
-    /// before the name, and the read state's themed glyph must follow the
-    /// panel colour.
+    /// Only the unread state sends a pixmap: Plasma reads it before the
+    /// name, and the read state's themed glyph must follow the panel colour.
     fn icon_pixmap(&self) -> Vec<ksni::Icon> {
-        let hatted = !self.season.is_empty();
-        let penguin = if hatted { &self.season } else { &self.pixmaps };
-        match (self.penguin, self.unread > 0) {
-            (true, true) => penguin.iter().map(penguin::badged).collect(),
-            (true, false) => penguin.clone(),
-            (false, true) if hatted => self.season.iter().map(with_dot).collect(),
-            (false, false) if hatted => self.season.clone(),
-            (false, true) => PIXMAPS.get().cloned().unwrap_or_default(),
-            (false, false) => Vec::new(),
+        if self.penguin {
+            return penguin::icons(self);
+        }
+        if !self.season.is_empty() {
+            return if self.unread > 0 {
+                self.season.iter().map(with_dot).collect()
+            } else {
+                self.season.clone()
+            };
+        }
+        match (self.unread > 0, PIXMAPS.get()) {
+            (true, Some(icons)) => icons.clone(),
+            _ => Vec::new(),
         }
     }
 
     /// A complete color icon keeps the unread dot orange on hosts that
     /// recolor symbolic icons or omit overlays. The read icon follows the
-    /// panel's foreground color. With no name, every host draws the
-    /// penguin from the pixmaps.
+    /// panel's foreground color.
     fn icon_name(&self) -> String {
+        // With no name, every host draws the penguin from the pixmaps.
+        if self.penguin {
+            return String::new();
+        }
         // A host draws a name it finds before a pixmap, so a holiday's hat
         // goes out with no name.
         if !self.season.is_empty() {
             return String::new();
         }
-        match (self.penguin, self.unread) {
-            (true, _) => String::new(),
-            (false, ..=0) => format!("{APP_ID}-symbolic"),
-            (false, _) => format!("{APP_ID}-unread"),
+        match self.unread {
+            ..=0 => format!("{APP_ID}-symbolic"),
+            _ => format!("{APP_ID}-unread"),
         }
     }
 
@@ -302,6 +307,8 @@ impl ksni::Tray for MailTray {
 
 #[cfg(test)]
 mod tests {
+    mod fork;
+
     use mailrs_domain::AccountId;
 
     use super::AccountUnread;
@@ -385,24 +392,6 @@ mod tests {
                 assert!(icon.data.as_chunks::<4>().0.iter().any(|p| p[0] > 0));
             }
         }
-    }
-
-    #[test]
-    fn the_penguin_names_no_icon_and_carries_the_dot_while_mail_is_unread() {
-        use ksni::Tray;
-        let mut tray = tray(0);
-        tray.penguin = true;
-        tray.pixmaps = vec![ksni::Icon {
-            width: 22,
-            height: 22,
-            data: vec![0; 22 * 22 * 4],
-        }];
-        assert_eq!(tray.icon_name(), "");
-        assert_eq!(tray.icon_pixmap()[0].data, tray.pixmaps[0].data);
-        tray.unread = 2;
-        assert_eq!(tray.icon_name(), "");
-        assert_ne!(tray.icon_pixmap()[0].data, tray.pixmaps[0].data);
-        assert_eq!(tray.x_ayatana_label(), "2");
     }
 
     #[test]
@@ -584,22 +573,6 @@ mod tests {
         assert_eq!(tray.icon_pixmap().len(), 1);
         tray.unread = 0;
         assert_eq!(tray.icon_pixmap().len(), 1, "read or unread, the hat stays");
-    }
-
-    #[test]
-    fn a_hatted_penguin_still_carries_the_dot_while_mail_is_unread() {
-        use ksni::Tray;
-        let mut tray = tray(0);
-        tray.penguin = true;
-        tray.season = vec![ksni::Icon {
-            width: 22,
-            height: 22,
-            data: vec![0; 22 * 22 * 4],
-        }];
-        assert_eq!(tray.icon_name(), "");
-        assert_eq!(tray.icon_pixmap()[0].data, tray.season[0].data);
-        tray.unread = 2;
-        assert_ne!(tray.icon_pixmap()[0].data, tray.season[0].data);
     }
 
     #[test]

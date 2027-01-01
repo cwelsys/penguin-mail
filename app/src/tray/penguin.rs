@@ -20,6 +20,19 @@ pub fn pixmaps() -> Vec<ksni::Icon> {
     super::pixmaps(&PIXMAPS)
 }
 
+/// What the tray draws for the penguin: the hatted one while a holiday is
+/// on, with a dot while mail is unread.
+pub(super) fn icons(tray: &super::MailTray) -> Vec<ksni::Icon> {
+    let icons = match tray.season.is_empty() {
+        true => &tray.pixmaps,
+        false => &tray.season,
+    };
+    match tray.unread > 0 {
+        true => icons.iter().map(badged).collect(),
+        false => icons.clone(),
+    }
+}
+
 /// The badge's red, GNOME's red 3.
 const BADGE: [f32; 3] = [224.0, 27.0, 36.0];
 
