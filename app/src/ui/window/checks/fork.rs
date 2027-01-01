@@ -53,11 +53,15 @@ pub(super) fn hidden_mailboxes_stay_hidden_when_room_comes_back(win: &MainWindow
     assert!(split.shows_sidebar(), "folding hid mailboxes left in view");
     assert!(kept(), "folding counted as the person hiding them");
     assert!(!win.tasks.sidebar_button.is_visible());
+    assert!(!win.files.sidebar_button.is_visible());
+    assert!(win.list.sidebar_button.is_visible());
+    assert!(win.calendar.sidebar_button.is_visible());
 
     split.set_show_sidebar(false);
     assert!(!kept());
     assert!(win.tasks.sidebar_button.is_visible());
     assert!(win.contacts.sidebar_button.is_visible());
+    assert!(win.files.sidebar_button.is_visible());
     refold();
     assert!(!split.shows_sidebar(), "hidden mailboxes came back");
 

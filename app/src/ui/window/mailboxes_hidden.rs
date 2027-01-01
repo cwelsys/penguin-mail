@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 use mailrs_client::settings::Change;
+use mailrs_domain::translate::gettext;
 
 use crate::app::App;
 
@@ -34,6 +35,41 @@ pub(super) fn remember(split: &adw::OverlaySplitView, app: &Rc<App>) {
             app.change_settings(Change::ShowMailboxes(shown));
         }
     });
+}
+
+/// Keeps the button in the headers of the `mail` list and the `calendar`
+/// on screen at every width. The open sidebar already shows the state, so
+/// the button keeps its flat look and says what a click does next.
+///
+/// This and [`offer`] come after the window has bound each button to the
+/// fold, and have the last word on it.
+pub(super) fn keep(
+    split: &adw::OverlaySplitView,
+    mail: &gtk::ToggleButton,
+    calendar: &gtk::ToggleButton,
+) {
+    for (button, show, hide) in [
+        (mail, gettext("Show Mailboxes"), gettext("Hide Mailboxes")),
+        (
+            calendar,
+            gettext("Show Calendars"),
+            gettext("Hide Calendars"),
+        ),
+    ] {
+        button.set_visible(true);
+        let weak = button.downgrade();
+        split.connect_collapsed_notify(move |_| {
+            if let Some(button) = weak.upgrade() {
+                button.set_visible(true);
+            }
+        });
+        button.add_css_class("sidebar-toggle");
+        let tip = move |button: &gtk::ToggleButton| {
+            button.set_tooltip_text(Some(if button.is_active() { &hide } else { &show }));
+        };
+        tip(button);
+        button.connect_active_notify(tip);
+    }
 }
 
 /// Shows `button` while the mailboxes are hidden or folded.

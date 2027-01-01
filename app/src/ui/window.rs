@@ -53,6 +53,11 @@ use mailrs_client::settings::{Change, Effect, Settings, Space};
 use mailrs_client::tasks::from_mail::FromMail;
 use mailrs_client::unread::Counted;
 
+mod dark_messages;
+mod mailboxes_hidden;
+mod text_size;
+mod under_way;
+
 mod above;
 mod across;
 mod aftermath;
@@ -80,7 +85,6 @@ mod in_flight;
 mod invitation;
 mod link_menu;
 mod loose;
-mod mailboxes_hidden;
 mod message_actions;
 mod message_menu;
 mod notice;
@@ -391,45 +395,9 @@ impl MainWindow {
             }
             mailrs_client::settings::MailColumn::Messages => self.nav.width() - reading - controls,
         };
-        let available = (f64::from(available) / self.text_factor()).round() as i32;
+        let available = super::text_scale::at_normal(available);
         let (least, most) = column.limits();
         width.clamp(least, available.clamp(least, most))
-    }
-
-    /// How many pixels a pane width at Normal text takes now.
-    fn text_factor(&self) -> f64 {
-        text_factor_of(&self.app)
-    }
-
-    /// Puts the mailbox sidebar and the message list at the widths the
-    /// person chose, or their defaults, scaled for the text size.
-    fn scale_columns(&self) {
-        let factor = self.text_factor();
-        let (mailboxes, messages) = self.settings_with(|s| (s.mailbox_width, s.message_list_width));
-        let (least, most) = match mailboxes {
-            Some(width) => {
-                let width = mailrs_client::settings::MailColumn::Mailboxes.clamp(width);
-                (width, width)
-            }
-            None => (256, 256),
-        };
-        let (least, most) = (f64::from(least) * factor, f64::from(most) * factor);
-        self.split
-            .set_max_sidebar_width(most.max(self.split.min_sidebar_width()));
-        self.split.set_min_sidebar_width(least);
-        self.split.set_max_sidebar_width(most);
-        let (least, most) = match messages {
-            Some(width) => {
-                let width = mailrs_client::settings::MailColumn::Messages.clamp(width);
-                (width, width)
-            }
-            None => (300, 420),
-        };
-        let (least, most) = (f64::from(least) * factor, f64::from(most) * factor);
-        self.nav
-            .set_max_sidebar_width(most.max(self.nav.min_sidebar_width()));
-        self.nav.set_min_sidebar_width(least);
-        self.nav.set_max_sidebar_width(most);
     }
 
     pub fn new(app: &Rc<App>) -> Rc<MainWindow> {
@@ -499,21 +467,25 @@ impl MainWindow {
                 // the sidebar in a 1,440 px window.
                 .sidebar_width_fraction(0.331)
                 .build();
+            if let Some(width) = settings.message_list_width {
+                let width = f64::from(mailrs_client::settings::MailColumn::Messages.clamp(width));
+                nav.set_max_sidebar_width(width.max(nav.min_sidebar_width()));
+                nav.set_min_sidebar_width(width);
+                nav.set_max_sidebar_width(width);
+            }
             let content = list.page.child().expect("the list has its toolbar");
             list.page.set_child(None::<&gtk::Widget>);
             let (columns, owner, window) = (nav.downgrade(), Rc::downgrade(app), weak.clone());
-            let measure = Rc::downgrade(app);
             let (list_body, list_divider) = column_width::wrap(
                 &content,
                 &nav,
                 mailrs_client::settings::MailColumn::Messages,
-                move || text_factor_of(&measure),
                 move |width, save| {
                     let width = window.upgrade().map_or(width, |win| {
                         win.fit_column_width(mailrs_client::settings::MailColumn::Messages, width)
                     });
                     if let Some(nav) = columns.upgrade() {
-                        let width = f64::from(width) * text_factor_of(&owner);
+                        let width = super::text_scale::on_screen(width);
                         nav.set_max_sidebar_width(width.max(nav.min_sidebar_width()));
                         nav.set_min_sidebar_width(width);
                         nav.set_max_sidebar_width(width);
@@ -771,21 +743,25 @@ impl MainWindow {
                 .max_sidebar_width(256.0)
                 .sidebar_width_fraction(0.178)
                 .build();
+            if let Some(width) = settings.mailbox_width {
+                let width = f64::from(mailrs_client::settings::MailColumn::Mailboxes.clamp(width));
+                split.set_max_sidebar_width(width.max(split.min_sidebar_width()));
+                split.set_min_sidebar_width(width);
+                split.set_max_sidebar_width(width);
+            }
             mailboxes_hidden::remember(&split, app);
             split.set_sidebar(None::<&gtk::Widget>);
             let (panes, owner, window) = (split.downgrade(), Rc::downgrade(app), weak.clone());
-            let measure = Rc::downgrade(app);
             let (sidebar_body, sidebar_divider) = column_width::wrap(
                 &sidebar.page,
                 &split,
                 mailrs_client::settings::MailColumn::Mailboxes,
-                move || text_factor_of(&measure),
                 move |width, save| {
                     let width = window.upgrade().map_or(width, |win| {
                         win.fit_column_width(mailrs_client::settings::MailColumn::Mailboxes, width)
                     });
                     if let Some(split) = panes.upgrade() {
-                        let width = f64::from(width) * text_factor_of(&owner);
+                        let width = super::text_scale::on_screen(width);
                         split.set_max_sidebar_width(width.max(split.min_sidebar_width()));
                         split.set_min_sidebar_width(width);
                         split.set_max_sidebar_width(width);
@@ -805,57 +781,59 @@ impl MainWindow {
                 .invert_boolean()
                 .sync_create()
                 .build();
-            list.sidebar_button.set_visible(true);
+            split
+                .bind_property("collapsed", &list.sidebar_button, "visible")
+                .sync_create()
+                .build();
             split
                 .bind_property("show-sidebar", &list.sidebar_button, "active")
                 .bidirectional()
                 .sync_create()
                 .build();
-            calendar.sidebar_button.set_visible(true);
+            split
+                .bind_property("collapsed", &calendar.sidebar_button, "visible")
+                .sync_create()
+                .build();
             split
                 .bind_property("show-sidebar", &calendar.sidebar_button, "active")
                 .bidirectional()
                 .sync_create()
                 .build();
-            // The open sidebar already shows the state, so the button keeps
-            // its flat look and says what a click does next.
-            for (button, show, hide) in [
-                (
-                    &list.sidebar_button,
-                    gettext("Show Mailboxes"),
-                    gettext("Hide Mailboxes"),
-                ),
-                (
-                    &calendar.sidebar_button,
-                    gettext("Show Calendars"),
-                    gettext("Hide Calendars"),
-                ),
-            ] {
-                button.add_css_class("sidebar-toggle");
-                let tip = move |button: &gtk::ToggleButton| {
-                    button.set_tooltip_text(Some(if button.is_active() { &hide } else { &show }));
-                };
-                tip(button);
-                button.connect_active_notify(tip);
-            }
-            mailboxes_hidden::offer(&split, &files.sidebar_button);
+            split
+                .bind_property("collapsed", &files.sidebar_button, "visible")
+                .sync_create()
+                .build();
             split
                 .bind_property("show-sidebar", &files.sidebar_button, "active")
                 .bidirectional()
                 .sync_create()
                 .build();
-            mailboxes_hidden::offer(&split, &tasks.sidebar_button);
+            split
+                .bind_property("collapsed", &tasks.sidebar_button, "visible")
+                .sync_create()
+                .build();
             split
                 .bind_property("show-sidebar", &tasks.sidebar_button, "active")
                 .bidirectional()
                 .sync_create()
                 .build();
-            mailboxes_hidden::offer(&split, &contacts.sidebar_button);
+            split
+                .bind_property("collapsed", &contacts.sidebar_button, "visible")
+                .sync_create()
+                .build();
             split
                 .bind_property("show-sidebar", &contacts.sidebar_button, "active")
                 .bidirectional()
                 .sync_create()
                 .build();
+            mailboxes_hidden::keep(&split, &list.sidebar_button, &calendar.sidebar_button);
+            for button in [
+                &tasks.sidebar_button,
+                &files.sidebar_button,
+                &contacts.sidebar_button,
+            ] {
+                mailboxes_hidden::offer(&split, button);
+            }
 
             let w = weak.clone();
             let microsoft = super::add_account::signs_in_to_microsoft(&app.core);
@@ -961,9 +939,8 @@ impl MainWindow {
                 .hhomogeneous(false)
                 .build();
             let room = {
-                let least =
-                    |widget: &gtk::Widget| widget.measure(gtk::Orientation::Horizontal, -1).0;
-                let mailboxes = sidebar_body.downgrade();
+                let least = |widget: &gtk::Widget| column_width::least(widget);
+                let mailboxes = sidebar_body.clone().upcast::<gtk::Widget>().downgrade();
                 let list_page = list.page.clone().upcast::<gtk::Widget>().downgrade();
                 let panel = assistant.page.clone().upcast::<gtk::Widget>().downgrade();
                 let sidebar_panes = split.downgrade();
@@ -1005,14 +982,11 @@ impl MainWindow {
                         days.upgrade().map_or((0, 0), |view| view.least_width());
                     buttons.set(buttons.get().max(bar_buttons).max(calendar_buttons));
                     room::Needs {
-                        mailboxes: mailboxes
-                            .upgrade()
-                            .map_or(0, |w| column_width::least(&w))
-                            .max(
-                                sidebar_panes
-                                    .upgrade()
-                                    .map_or(0, |split| split.min_sidebar_width() as i32),
-                            ),
+                        mailboxes: mailboxes.upgrade().map_or(0, |w| least(&w)).max(
+                            sidebar_panes
+                                .upgrade()
+                                .map_or(0, |split| split.min_sidebar_width() as i32),
+                        ),
                         // Contacts folds to its list alone, so it asks for
                         // little and leaves the mailboxes in view.
                         space: match contacts_on
@@ -1053,17 +1027,9 @@ impl MainWindow {
             stack.set_vexpand(true);
             let toasts = adw::ToastOverlay::new();
             toasts.set_child(Some(&content));
-            // The window opens at the mockup's size for Normal text, and
-            // grows with the text so the panes keep their shape.
-            let factor = text_factor_of(&Rc::downgrade(app));
-            let remembered = app.settings_with(|s| s.window_size);
-            let (width, height) = remembered.map_or(
-                (
-                    (1320.0 * factor).round() as i32,
-                    (840.0 * factor).round() as i32,
-                ),
-                |size| size.fit(monitor_size()),
-            );
+            let remembered = settings.window_size;
+            let (width, height) = remembered.map_or((1320, 840), |size| size.fit(monitor_size()));
+            let (width, height) = text_size::opening(&settings, width, height);
             let window = adw::Window::builder()
                 .title(if app.core.demo {
                     gettext("Penguin Mail (Demo)")
@@ -1452,23 +1418,12 @@ impl MainWindow {
             .set_zoom(app.settings_with(|s| s.text_size.zoom()));
         super::text_scale::apply(app.settings_with(|s| s.text_size));
         window.scale_columns();
+        window.follow_dark_style();
         window
             .conversation
             .set_hidden_lists(app.settings_with(|s| s.hidden_list_notices.clone()));
         app.unread()
             .show_in(Box::new(ShownCounts(Rc::downgrade(&window))));
-        let weak = Rc::downgrade(&window);
-        let dark = adw::StyleManager::default().connect_dark_notify(move |_| {
-            if let Some(win) = weak.upgrade() {
-                win.clean_messages_again();
-            }
-        });
-        let dark = Cell::new(Some(dark));
-        window.window.connect_destroy(move |_| {
-            if let Some(handler) = dark.take() {
-                adw::StyleManager::default().disconnect(handler);
-            }
-        });
         window.refresh_accounts(Reload::Yes);
         window.reload_image_senders();
         window.check_keyring_plug();
@@ -3179,7 +3134,7 @@ impl MainWindow {
             Some(BodyState::Failed) => self.toast(&gettext(
                 "The message did not load, so only its preview is quoted.",
             )),
-            Some(BodyState::Loaded) => {}
+            Some(_) => {}
         }
         // Imported mail is answered from a real account, when there is one.
         if app.default_account(None).is_none() {
@@ -3208,12 +3163,9 @@ impl MainWindow {
         if let Some(words) = words {
             draft.begin_with(words);
         }
-        let under_way = match kind {
-            ReplyKind::Forward => None,
-            _ => self.reply_under_way(view, &answering.target, &answering.thread),
-        };
+        let under_way = self.reply_under_way(view, kind, &answering);
         if answering.attachments.is_empty() {
-            open_reply(&app, draft, under_way);
+            under_way::open_reply(&app, draft, under_way);
             return;
         }
         let held = view
@@ -3226,42 +3178,8 @@ impl MainWindow {
             for line in files.missing {
                 this.toast(&line);
             }
-            open_reply(&app, draft, under_way);
+            under_way::open_reply(&app, draft, under_way);
         });
-    }
-
-    /// What brings up the reply already under way in `thread`, the
-    /// conversation of `target`: an open composer answering one of its
-    /// messages, or else the draft `view` holds while it shows that
-    /// conversation.
-    fn reply_under_way(
-        self: &Rc<Self>,
-        view: &ConversationView,
-        target: &mailrs_domain::MessageMeta,
-        thread: &[mailrs_domain::MessageMeta],
-    ) -> Option<Box<dyn Fn()>> {
-        let app = self.app.upgrade()?;
-        let msgids: Vec<String> = thread
-            .iter()
-            .filter_map(|m| m.rfc822_msgid.clone())
-            .collect();
-        if let Some(composer) = app.composer_answering(&msgids) {
-            let weak = Rc::downgrade(&composer);
-            return Some(Box::new(move || {
-                if let Some(composer) = weak.upgrade() {
-                    composer.window().present();
-                }
-            }));
-        }
-        let found = Self::draft_in(view).filter(|(account_id, thread_id, in_thread, _)| {
-            *in_thread && *account_id == target.account_id && *thread_id == target.thread_id
-        })?;
-        let weak = Rc::downgrade(self);
-        Some(Box::new(move || {
-            if let Some(this) = weak.upgrade() {
-                this.edit_draft(found.clone());
-            }
-        }))
     }
 
     /// Waits for the body of the message to answer, then answers it. A reader
@@ -3298,17 +3216,10 @@ impl MainWindow {
 
     /// Opens the draft in `view` in the composer.
     pub(super) fn edit_draft_from(self: &Rc<Self>, view: &ConversationView) {
-        if let Some(found) = Self::draft_in(view) {
-            self.edit_draft(found);
-        }
-    }
-
-    /// The newest draft in `view`, with its account, its thread, and
-    /// whether it sits in a thread with other messages.
-    fn draft_in(
-        view: &ConversationView,
-    ) -> Option<(AccountId, String, bool, mailrs_domain::MessageMeta)> {
-        view.find(|open| {
+        let Some(app) = self.app.upgrade() else {
+            return;
+        };
+        let found = view.find(|open| {
             let draft = open
                 .messages
                 .iter()
@@ -3321,22 +3232,20 @@ impl MainWindow {
                 open.messages.len() > 1,
                 draft,
             ))
-        })
-    }
-
-    /// Opens a draft found by [`Self::draft_in`] in the composer.
-    fn edit_draft(
-        self: &Rc<Self>,
-        (account_id, thread_id, in_thread, message): (
-            AccountId,
-            String,
-            bool,
-            mailrs_domain::MessageMeta,
-        ),
-    ) {
-        let Some(app) = self.app.upgrade() else {
+        });
+        let Some((account_id, thread_id, in_thread, message)) = found else {
             return;
         };
+        self.edit_draft(&app, (account_id, thread_id, in_thread, message));
+    }
+
+    /// Opens a draft found in a conversation in the composer.
+    fn edit_draft(
+        self: &Rc<Self>,
+        app: &Rc<App>,
+        (account_id, thread_id, in_thread, message): under_way::Found,
+    ) {
+        let app = Rc::clone(app);
         let claim = match app.editing.ask(editing::key(account_id, &message.id)) {
             Ask::Free(claim) => claim,
             Ask::Open(composer) => return composer.window().present(),
@@ -5425,12 +5334,12 @@ impl MainWindow {
                 self.reopen_for_photos();
             }
             // The windows restyle themselves; an open message is a web page,
-            // which takes its colours when it is drawn. Dark message mode
-            // cleans the open messages again.
+            // which takes its colours when it is drawn.
             Effect::Theme => {
                 for view in self.views() {
                     view.render(false);
                 }
+                // Dark message mode cleans the open messages again.
                 self.clean_messages_again();
             }
             // The app swaps the icon theme; every icon redraws itself.
@@ -5453,16 +5362,6 @@ impl MainWindow {
                     self.thread_run(&view).offer_translation_again();
                 }
             }
-        }
-    }
-
-    /// Cleans the open messages again for dark message mode, which follows
-    /// the window's light or dark style as well as the setting.
-    fn clean_messages_again(self: &Rc<Self>) {
-        mailrs_client::dark_messages::set_window_dark(adw::StyleManager::default().is_dark());
-        for view in self.views() {
-            let run = self.thread_run(&view);
-            glib::spawn_future_local(async move { run.clean_again().await });
         }
     }
 
@@ -5788,12 +5687,6 @@ fn panel_in_view(split: &adw::OverlaySplitView) -> bool {
 /// Wraps the assistant's split view in a [`room::Room`] that folds the
 /// mailboxes and lays the assistant over the space as the window's width
 /// requires, from what `needs` measures.
-fn text_factor_of(app: &Weak<App>) -> f64 {
-    app.upgrade().map_or(1.0, |app| {
-        app.settings_with(|s| super::text_scale::factor(s.text_size))
-    })
-}
-
 fn arranged_room(
     split: &adw::OverlaySplitView,
     assistant_split: &adw::OverlaySplitView,
@@ -5870,15 +5763,6 @@ fn arranged_room(
         }
     };
     room::Room::new(assistant_split, decide, apply)
-}
-
-/// Opens `draft` as a new reply, saying so when the conversation already
-/// has one under way that `under_way` brings up.
-fn open_reply(app: &Rc<App>, draft: compose::Draft, under_way: Option<Box<dyn Fn()>>) {
-    let composer = app.open_composer(draft, Signature::Add);
-    if let (Some(composer), Some(open)) = (composer, under_way) {
-        composer.offer_reply_under_way(open);
-    }
 }
 
 /// What a reply waiting for its conversation does at one look.

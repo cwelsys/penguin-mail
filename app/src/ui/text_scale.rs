@@ -14,11 +14,14 @@ thread_local! {
     /// The factor the last `apply` set, for layout code that measures
     /// text in pixels and has no settings to ask.
     static CURRENT: Cell<f64> = const { Cell::new(1.0) };
+    /// The size the last `apply` was for.
+    static SIZE: Cell<TextSize> = const { Cell::new(TextSize::Normal) };
 }
 
 /// Sizes every window's text for `size`.
 pub fn apply(size: TextSize) {
     CURRENT.set(factor(size));
+    SIZE.set(size);
     SHEET.with(|sheet| {
         let provider = sheet.get_or_init(|| {
             let provider = gtk::CssProvider::new();
@@ -54,6 +57,16 @@ pub fn factor(size: TextSize) -> f64 {
 /// one, as in tests.
 pub fn current() -> f64 {
     CURRENT.get()
+}
+
+/// The pixels a pane `width` at Normal text takes now.
+pub fn on_screen(width: i32) -> f64 {
+    f64::from(width) * factor(SIZE.get())
+}
+
+/// The width at Normal text of a pane `pixels` wide now.
+pub fn at_normal(pixels: i32) -> i32 {
+    (f64::from(pixels) / factor(SIZE.get())).round() as i32
 }
 
 fn scale(zoom: f64, xft_dpi: i32) -> f64 {

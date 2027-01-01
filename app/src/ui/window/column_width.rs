@@ -9,29 +9,28 @@ use mailrs_domain::translate::gettext;
 
 use mailrs_client::settings::MailColumn;
 
-/// The narrowest a row from [`wrap`] can go, its divider counted while it
-/// is hidden too. A folded sidebar hides its divider, and a width that
-/// left it out would let the window unfold a sidebar it has no room for,
-/// then fold it again, without end.
-pub(super) fn least(row: &gtk::Box) -> i32 {
-    let child = row
-        .first_child()
-        .map_or(0, |child| child.measure(gtk::Orientation::Horizontal, -1).0);
-    child
-        + row
-            .last_child()
-            .map_or(0, |divider| divider.width_request())
+use crate::ui::text_scale::at_normal;
+
+/// The narrowest `widget` can go. A row from [`wrap`] counts its divider
+/// while it is hidden too. A folded sidebar hides its divider, and a width
+/// that left it out would let the window unfold a sidebar it has no room
+/// for, then fold it again, without end.
+pub(super) fn least(widget: &impl IsA<gtk::Widget>) -> i32 {
+    let hidden = widget
+        .as_ref()
+        .last_child()
+        .filter(|last| last.has_css_class("column-resizer") && !last.get_visible());
+    widget.measure(gtk::Orientation::Horizontal, -1).0
+        + hidden.map_or(0, |divider| divider.width_request())
 }
 
 /// The separator owns keyboard focus; its split view measures drags,
 /// because a right-to-left pane moves its origin while being resized.
-/// Widths pass through `changed` at Normal text size; `factor` says how
-/// many pixels one of those takes now (`text_scale::factor`).
+/// Widths pass through `changed` at Normal text size.
 pub(super) fn wrap(
     child: &impl IsA<gtk::Widget>,
     split: &impl IsA<gtk::Widget>,
     column: MailColumn,
-    factor: impl Fn() -> f64 + 'static,
     changed: impl Fn(i32, bool) -> i32 + 'static,
 ) -> (gtk::Box, gtk::Separator) {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 0);
@@ -70,12 +69,9 @@ pub(super) fn wrap(
         }
         width
     });
-    let at_normal: Rc<dyn Fn(i32) -> i32> =
-        Rc::new(move |pixels| (f64::from(pixels) / factor()).round() as i32);
-    let shown = at_normal.clone();
-    divider.connect_state_flags_changed(move |divider, _| {
+    divider.connect_state_flags_changed(|divider, _| {
         if let Some(parent) = divider.parent() {
-            divider.update_property(&[gtk::accessible::Property::ValueNow(f64::from(shown(
+            divider.update_property(&[gtk::accessible::Property::ValueNow(f64::from(at_normal(
                 parent.width(),
             )))]);
         }
@@ -86,12 +82,11 @@ pub(super) fn wrap(
         .button(1)
         .propagation_phase(gtk::PropagationPhase::Capture)
         .build();
-    let (pane, handle, began, current, dragged) = (
+    let (pane, handle, began, current) = (
         row.downgrade(),
         divider.downgrade(),
         start.clone(),
         width.clone(),
-        at_normal.clone(),
     );
     drag.connect_drag_begin(move |gesture, x, y| {
         let (Some(pane), Some(handle)) = (pane.upgrade(), handle.upgrade()) else {
@@ -116,15 +111,14 @@ pub(super) fn wrap(
         tracing::debug!(?column, direction = ?pane.direction(), "mail column drag began");
         handle.grab_focus();
         began.set(Some(pane.width()));
-        current.set(dragged(pane.width()));
+        current.set(at_normal(pane.width()));
         gesture.set_state(gtk::EventSequenceState::Claimed);
     });
-    let (pane, began, current, change, dragged) = (
+    let (pane, began, current, change) = (
         row.downgrade(),
         start.clone(),
         width.clone(),
         changed.clone(),
-        at_normal.clone(),
     );
     drag.connect_drag_update(move |_, dx, _| {
         let (Some(pane), Some(start)) = (pane.upgrade(), began.get()) else {
@@ -135,7 +129,7 @@ pub(super) fn wrap(
         } else {
             1.0
         };
-        let next = column.clamp(dragged(
+        let next = column.clamp(at_normal(
             start.saturating_add((dx * direction).round() as i32),
         ));
         current.set(change(next, false));
