@@ -110,6 +110,7 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - Import from Gmail refuses a signature whose picture is a file on this computer, and says so.
 - A message you open or mark as read in Junk, Trash, a search or another list the server keeps shows as read at once.
 - After Undo, a booking card offers Remove from Calendar only when its events are back on the calendar.
+- A booking card you reported as wrong no longer comes back when its mail was still being read in the background.
 - On a Mac, a message action finds programs from Homebrew and MacPorts when Penguin Mail was opened from the Finder.
 - Deleting a contact takes the birthday off the calendar at once.
 - Forwarding a message with files from an account that is not connected opens the message and names the files it could not include, instead of doing nothing.
@@ -128,6 +129,12 @@ the [releases page](https://github.com/c9dev/penguin-mail/releases).
 - On a slow connection, a file you put in Google Drive is no longer given up after 30 seconds.
 - A reply to a message with a table that has no header row and no border keeps a space between the cells. Their words ran together before.
 - On a computer without graphics acceleration, such as some virtual machines, a holiday picture no longer shows a pink block.
+- The calendar of a JMAP account keeps up with changes made somewhere else. After a check that found nothing new, it could miss every new, changed or deleted event until you restarted Penguin Mail.
+- On a JMAP account, an event or a contact deleted somewhere else no longer stays when the server lists it as changed and then no longer has it.
+- The row titles on the Preferences pages now start at the same place. Rows that fold open and **Space on the Server** sat 2 and 4 pixels further in. In an account, a row that folds open now lights up across its whole width when you point at it.
+- An event or a contact deleted on a CalDAV or CardDAV server now goes here too when the server reports the deletion in a less common way. Each such calendar is read again once after the update, which clears deleted events that stayed.
+- Birthdays and Tasks line up with the calendars under them in the calendar's sidebar, and a screen reader no longer finds notices that are not showing, such as the one about hidden images.
+- In Day and Week, the calendar now finishes updating when new events arrive while the box for a new event is open. It stopped partway, and the time you had picked lost its mark.
 
 ## 1.1.4 (2026-12-24)
 
